@@ -237,13 +237,38 @@ def register_pc03_cards():
 
 def expand_pc03_evolution_pairs(upgrades: dict[str, str]) -> dict[str, str]:
     """Map every lower face in each declared level chain to its target face."""
+    predecessors = dict(_PC03_LEVEL_PREDECESSORS)
+    if "colorless_00_00_04_00" in CARD_REGISTRY:
+        from zz.pc04 import _MODULES as pc04_modules
+        for _, module_name in pc04_modules:
+            module = import_module(module_name)
+            for old, target in getattr(module, "LEVEL_UPGRADES", ()):
+                if old not in CARD_REGISTRY or target not in CARD_REGISTRY or old == target:
+                    raise ValueError(f"invalid PC04 level link {old!r} -> {target!r}")
+                if target in predecessors and predecessors[target] != old:
+                    raise ValueError(f"ambiguous PC04 level link for {target}")
+                predecessors[target] = old
+    if "blue_00_01_EX03_00" in CARD_REGISTRY:
+        from zz.ex03 import _MODULES as ex03_modules
+        for _, module_name in ex03_modules:
+            module = import_module(module_name)
+            for old, target in getattr(module, "LEVEL_UPGRADES", ()):
+                if old not in CARD_REGISTRY or old == target:
+                    raise ValueError(f"invalid EX03 level link {old!r} -> {target!r}")
+                if target not in CARD_REGISTRY:
+                    continue
+                if target in predecessors and predecessors[target] != old:
+                    raise ValueError(f"ambiguous EX03 level link for {target}")
+                predecessors[target] = old
     expanded: dict[str, str] = {}
     for old, target in upgrades.items():
-        current = _PC03_LEVEL_PREDECESSORS.get(target)
+        current = predecessors.get(target)
         ancestors = []
         while current is not None:
+            if current in ancestors:
+                raise ValueError(f"cycle in level links at {current}")
             ancestors.append(current)
-            current = _PC03_LEVEL_PREDECESSORS.get(current)
+            current = predecessors.get(current)
         if old not in ancestors:
             raise ValueError(f"invalid PC03 evolution pair {old} -> {target}")
         for ancestor in ancestors:

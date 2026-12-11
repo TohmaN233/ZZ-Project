@@ -38,7 +38,7 @@ def _apply_protection_to_white_dragons(source: CardInstance, state: Any, _ctx: C
     marker = _turn_marker(source, state)
     for target in source.owner.field:
         if _eligible_white_dragon_minion(target, source.owner):
-            target.flags.add(marker)
+            state.engine.apply_status_flag(target, marker, "buff")
 
 
 def _clear_protection_from_white_dragons(source: CardInstance, state: Any, _ctx: Context) -> None:

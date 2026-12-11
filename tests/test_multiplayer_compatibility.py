@@ -60,6 +60,14 @@ def test_checksum_scope_covers_the_authoritative_card_and_rules_sources() -> Non
     }
     assert len(pc03_modules) == 172
     assert pc03_modules <= set(AUTHORITATIVE_DEFINITION_PATHS)
+    for pack, count in (("ex03", 62), ("pc04", 194)):
+        modules = {
+            path.relative_to(ROOT).as_posix()
+            for path in (ROOT / f"zz/{pack}_cards").glob("*.py")
+        }
+        assert len(modules) == count
+        assert modules | {f"zz/{pack}.py", f"zz/{pack}_data.tsv"} <= set(AUTHORITATIVE_DEFINITION_PATHS)
+    assert "zz/ex03_helpers.py" in AUTHORITATIVE_DEFINITION_PATHS
     assert all((ROOT / path).is_file() for path in AUTHORITATIVE_DEFINITION_PATHS)
 
 

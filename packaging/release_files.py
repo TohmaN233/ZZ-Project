@@ -35,10 +35,14 @@ SOURCE_TOOLS = (
     "multiplayer_external_smoke.py", "multiplayer_soak.py",
     "multiplayer_network_diagnostic.py",
 )
+PC04_SMOKE_SCENARIOS = (
+    "purple_03_02_04_02", "purple_09_01_04_01", "red_00_00_04_06", "red_05_01_04_00",
+    "red_09_01_04_00", "white_00_01_04_00", "white_04_02_04_00", "yellow_01_02_04_00",
+)
 SERVER_ZZ_MODULES = (
     "__init__", "ai", "basic", "cards", "codeman_memory", "deckcode0", "decks",
-    "card_identity", "effects", "engine", "enums", "ex01", "ex02", "ex02c", "forces",
-    "house_rules", "keyword_rules", "model", "pc01", "pc01r", "pc02", "pc02r", "pc03",
+    "card_identity", "effects", "engine", "enums", "ex01", "ex02", "ex02c", "ex03", "ex03_helpers", "forces",
+    "house_rules", "keyword_rules", "model", "pc01", "pc01r", "pc02", "pc02r", "pc03", "pc04",
     "transformations", "triggers",
 )
 SERVER_WEB_MODULES = (
@@ -51,7 +55,7 @@ NORMAL_MODEL_RELATIVE = Path("data/ai_training/quality_tactical_latest/best_leag
 FORBIDDEN_PARTS = {
     ".git", ".agents", ".codex", ".codegraph", ".pytest_cache", "__pycache__",
     "node_modules", "asserts", "dist", "project_memory", "public_release_work",
-    "local_ai_training", "codeman_ai", "ai_challenges",
+    "local_ai_training", "codeman_ai", "ai_challenges", "work",
 }
 
 
@@ -104,6 +108,24 @@ def pc03_module_names(root: Path) -> tuple[str, ...]:
     return modules
 
 
+def new_pack_module_names(root: Path, pack: str) -> tuple[str, ...]:
+    declaration_name, expected_count = {"ex03": ("EX03_CARD_IDS", 61), "pc04": ("_MODULES", 193)}[pack]
+    tree = ast.parse((root / f"zz/{pack}.py").read_text(encoding="utf-8"))
+    declaration = next(
+        node.value for node in tree.body if isinstance(node, ast.Assign)
+        and any(isinstance(target, ast.Name) and target.id == declaration_name for target in node.targets)
+    )
+    values = ast.literal_eval(declaration)
+    names = tuple(values) if pack == "ex03" else tuple(
+        module.removeprefix("zz.pc04_cards.") for _, module in values
+    )
+    if len(names) != expected_count or len(set(names)) != expected_count or not all(
+        name.isidentifier() for name in names
+    ):
+        raise ValueError(f"Invalid {pack.upper()} release card inventory")
+    return names
+
+
 def release_files(root: Path, kind: str) -> list[Path]:
     if kind not in {"linux", "source", "multiplayer"}:
         raise ValueError(f"Unknown release package kind: {kind!r}")
@@ -115,6 +137,11 @@ def release_files(root: Path, kind: str) -> list[Path]:
     paths.update(Path("zz/pc02r_cards") / f"{name}.py" for name in ("__init__", *pc02r_module_names(root)))
     paths.update(Path("zz/ex02c_cards") / f"{name}.py" for name in ("__init__", *ex02c_module_names(root)))
     paths.update(Path("zz/pc03_cards") / f"{name}.py" for name in ("__init__", *pc03_module_names(root)))
+    for pack in ("ex03", "pc04"):
+        paths.update(Path(f"zz/{pack}_cards") / f"{name}.py"
+                     for name in ("__init__", *new_pack_module_names(root, pack)))
+        paths.update((Path(f"zz/{pack}.py"), Path(f"zz/{pack}_data.tsv")))
+    paths.add(Path("zz/ex03_helpers.py"))
     paths.update(Path("zz/web/translations") / name for name in TRANSLATIONS)
     paths.update(Path("data") / name for name in PUBLIC_TSVS)
     paths.update(Path("docs/rules") / name for name in RULEBOOKS)
@@ -134,6 +161,9 @@ def release_files(root: Path, kind: str) -> list[Path]:
         paths.update(Path("tests") / name for name in (*FOCUSED_TESTS, "test_release_archive_inventory.py"))
         paths.add(Path("tests/test_ex02c_cards.py"))
         paths.add(Path("tests/test_ex02_cards.py"))
+        paths.update(Path("tests") / name for name in (
+            "test_ex03_hooks.py", "test_ex03_shared_hooks.py", "test_pc04_shared_integration.py",
+        ))
         paths.update(Path("tests") / name for name in ("test_pc03_evolution_core.py", "test_pc03_shared_phase_rules.py", "test_pc03_final_integration.py", "test_pc03_outside_selection.py", "test_pc03_authoritative_hash.py", "test_pc03_cards.py"))
         paths.update(Path("tests") / name for name in ("test_field_entry_capacity.py", "test_lahrs_placement.py", "test_pc03_live_regressions.py", "test_transform_visuals.py"))
         paths.add(Path("tests/test_deck_root_migration.py"))
@@ -156,6 +186,7 @@ def release_files(root: Path, kind: str) -> list[Path]:
         paths.update(Path("tests/semantic_scenarios/pc03") / f"{name}-{case}.json" for name in pc03_module_names(root) for case in ("positive", "boundary"))
         paths.update(Path("tests/semantic_scenarios/ex02c") / f"{name}-{case}.json" for name in ex02c_module_names(root) for case in ("positive", "boundary"))
         paths.add(Path("tests/semantic_scenarios/ex02c/green_08_02_02c_01-trash-boundary.json"))
+        paths.update(Path(f"tests/semantic_scenarios/pc04/{name}-positive.json") for name in PC04_SMOKE_SCENARIOS)
         paths.add(DEEP_SOURCE_RELATIVE)
     files = sorted(paths, key=lambda path: path.as_posix())
     for relative in files:
@@ -218,7 +249,7 @@ def prepare_embedded_manifest(destination: Path) -> None:
             artifact.pop("bytes", None)
             artifact.pop("sha256", None)
     manifest["artifactIntegrity"] = {
-        "checksumFile": "SHA256SUMS-PC02.txt",
+        "checksumFile": "SHA256SUMS.txt",
         "location": "alongside the distributed release archives",
     }
     path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

@@ -710,6 +710,73 @@ addEventListener("message", ({data}) => { if (!data.fxPayload) return;
     return payload
 
 
+def test_status_cues_play_at_each_target_once_and_are_removed(duel_fx_fixture, tmp_path):
+    if BROWSER is None:
+        pytest.skip("headless Chrome/Chromium is required for real browser FX integration")
+    child = r"""<!doctype html><html><head><meta charset="utf-8"><base href="ORIGIN/">
+<link rel="stylesheet" href="/static/styles.css"><link rel="stylesheet" href="/static/fx.css"></head>
+<body><main id="app" class="app duel-app"></main><script>window.ZZ_DEFER_BOOT=true;
+window.requestAnimationFrame=callback=>setTimeout(()=>callback(performance.now()),16);
+window.cancelAnimationFrame=clearTimeout;</script>
+<script src="/static/api-client.js"></script><script src="/static/multiplayer-card-policy.js"></script>
+<script src="/static/duel-layout.js"></script><script src="/static/duel-dom.js"></script>
+<script src="/static/fx-core.js"></script><script src="/static/app.js"></script><script>
+const postResult=value=>parent.postMessage({fxPayload:btoa(unescape(encodeURIComponent(JSON.stringify(value))))},"*");
+(async()=>{
+  const fixture=FIXTURE;
+  const assert=(condition,message)=>{if(!condition)throw new Error(message);};
+  catalog=fixture.catalog;state=fixture.main;appView="duel";settings.reducedMotion=false;
+  // The procedural defaults must work without the optional native FX runtime.
+  ZZFx.afterRender=()=>{};
+  const human=state.players.human;
+  const played=[];
+  window.ZZ_BATTLE_SFX_MAP={status_applied:"sfx_heal"};
+  window.Audio=class {
+    constructor(url){this.url=url;}
+    play(){played.push(this.url);return Promise.resolve();}
+  };
+  const targets=[
+    {side:human.side,area:"field",cardIid:human.field[0].iid,polarity:"buff"},
+    {side:human.side,area:"base",cardIid:human.base[0].iid,polarity:"buff"},
+    {side:human.side,forceId:human.forces[0].id,polarity:"debuff",applySfx:"sfx_heal"},
+  ];
+  const event={type:"status_applied",targets};
+  setAppHtml(renderDuelView());
+  enqueueAnimationEvents([event]);
+  assert(played.length===0,"status events stay silent, including old sound overrides");
+  setAppHtml(renderDuelView());
+  const cues=[...app.querySelectorAll(".board-status-apply")];
+  assert(cues.length===3,"every visible recipient gets its own cue");
+  for(const [index,target] of targets.entries()){
+    const anchor=target.forceId
+      ? app.querySelector(`[data-board-force-anchor="${target.side}:force:${target.forceId}"]`)
+      : app.querySelector(`[data-board-card-anchor="${target.side}:card:${target.cardIid}"]`);
+    const rect=anchor.getBoundingClientRect(), cue=cues[index].getBoundingClientRect();
+    assert(Math.abs(rect.left+rect.width/2-cue.left-cue.width/2)<3,"exact target x");
+    assert(Math.abs(rect.top+rect.height/2-cue.top-cue.height/2)<3,"exact target y");
+    assert(Math.abs(rect.width-cue.width)<3&&Math.abs(rect.height-cue.height)<3,"impact fits the full target");
+  }
+  for(const cue of cues){
+    for(const animation of cue.getAnimations({subtree:true})){
+      animation.pause();animation.currentTime=100;
+    }
+    const impact=getComputedStyle(cue.querySelector(".status-impact"));
+    assert(Number(impact.opacity)>.8&&impact.borderTopWidth==="3px","bright impact is visible at its peak");
+  }
+  assert(getComputedStyle(cues[0]).getPropertyValue("--status-travel").trim()==="-65%","buff sweeps up");
+  assert(getComputedStyle(cues[2]).getPropertyValue("--status-travel").trim()==="57%","debuff presses down");
+  setAppHtml(renderDuelView());
+  assert(app.querySelector(".board-status-apply")===cues[0],"rerender preserves the running cue");
+  showNextAnimationEvent(true);
+  assert(!app.querySelector(".board-status-apply"),"cue nodes end with the queue event");
+  playBattleSfx({type:"heal"});
+  assert(played.join()==="/audio/sfx_heal","ordinary battle audio still uses the same mixer");
+  return {ok:true};
+})().then(postResult).catch(error=>postResult({error:String(error&&error.stack||error)}));
+</script></body></html>"""
+    _run_fx_test_page(duel_fx_fixture, tmp_path, child)
+
+
 def test_duel_fx_no_webgl_resize_is_guarded(duel_fx_fixture, tmp_path):
     if BROWSER is None:
         pytest.skip("headless Chrome/Chromium is required for real browser FX integration")
@@ -1070,3 +1137,93 @@ addEventListener("message", ({data}) => { if (!data.fxPayload) return;
     assert "error" not in payload, payload.get("error")
     assert payload.get("ok") is True and payload.get("reducedPreference") is True, payload
     assert payload["activeHandles"] == 0 and payload["running"] is False and payload["renderedEvents"] == 0, payload
+
+
+def test_core_base_destroy_renders_shatter_at_base_anchor_with_native_particles(duel_fx_fixture, tmp_path):
+    if BROWSER is None:
+        pytest.skip("headless Chrome/Chromium is required for real browser FX integration")
+    child = r'''<!doctype html><html><head><meta charset="utf-8"><base href="ORIGIN/">
+<link rel="stylesheet" href="/static/styles.css"><link rel="stylesheet" href="/static/fx.css"></head>
+<body><main id="app" class="app duel-app"></main><script>window.ZZ_DEFER_BOOT=true;
+window.requestAnimationFrame=callback=>setTimeout(()=>callback(performance.now()),16);
+window.cancelAnimationFrame=clearTimeout;
+window.__gpuCounters={draws:0,stateQueries:0};
+const append=document.head.append.bind(document.head);document.head.append=(...nodes)=>{
+  for(const node of nodes)if(node.tagName==="SCRIPT"&&node.src.endsWith("effekseer.min.js")){
+    node.addEventListener("load",()=>{
+      const createContext=effekseer.createContext.bind(effekseer);
+      effekseer.createContext=()=>{
+        const context=createContext(),init=context.init.bind(context),draw=context.draw.bind(context);
+        let drawing=false;
+        context.init=(gl,...args)=>{
+          const result=init(gl,...args),getParameter=gl.getParameter.bind(gl);
+          gl.getParameter=parameter=>{
+            if(drawing&&[gl.DEPTH_FUNC,gl.CULL_FACE_MODE].includes(parameter))window.__gpuCounters.stateQueries++;
+            return getParameter(parameter);
+          };
+          return result;
+        };
+        context.draw=(...args)=>{
+          drawing=true;window.__gpuCounters.draws++;
+          try{return draw(...args);}finally{drawing=false;}
+        };
+        return context;
+      };
+    });
+  }
+  return append(...nodes);
+};
+</script><script src="/static/api-client.js"></script><script src="/static/multiplayer-card-policy.js"></script>
+<script src="/static/duel-layout.js"></script><script src="/static/duel-dom.js"></script>
+<script src="/static/fx-core.js"></script><script src="/static/app.js"></script><script>
+const postResult=value=>parent.postMessage({fxPayload:btoa(unescape(encodeURIComponent(JSON.stringify(value))))},"*");
+(async()=>{
+  const fixture=FIXTURE,delay=ms=>new Promise(r=>setTimeout(r,ms));
+  const assert=(condition,message)=>{if(!condition)throw Error(message);};
+  catalog=fixture.catalog;state=structuredClone(fixture.main);appView="duel";settings.reducedMotion=false;
+  const human=state.players.human;
+  const coreCard={...human.base[0],cardId:"colorless_00_00_04_03",name:"コア",manaColor:"COLORLESS"};
+  human.base[0]=coreCard;
+  setAppHtml(renderDuelView());
+  await ZZFx.prepare();
+  assert(ZZFx.inspect().ready,"FX readiness: "+JSON.stringify(ZZFx.inspect()));
+  const coreAnchor=app.querySelector(`[data-board-card-anchor="${human.side}:card:${coreCard.iid}"]`);
+  assert(coreAnchor,"Core must be rendered in Base before destroy");
+  const coreRect=coreAnchor.getBoundingClientRect();
+  const destroyEvent={
+    type:"destroy",side:human.side,fromArea:"base",cause:"effect",card:coreCard,
+    sourceCard:{...human.field[0],cardId:"green_10_01_EX03_00",manaColor:"GREEN"},
+  };
+  const nextState=structuredClone(state);
+  nextState.players.human.base=nextState.players.human.base.filter(c=>c.iid!==coreCard.iid);
+  refreshPlayerZoneCounts(nextState.players.human);
+  nextState.animationEvents=[destroyEvent];
+  stageDuelState(nextState);
+  setAppHtml(renderDuelView());
+  await delay(120);
+  const shatter=app.querySelector(".board-destroy.core-shatter");
+  assert(shatter,"Core destroy must render .board-destroy.core-shatter");
+  assert(shatter.querySelectorAll(".core-shard").length===6,"Core shatter must render 6 crystal shards");
+  const shatterRect=shatter.getBoundingClientRect();
+  assert(Math.abs((coreRect.left+coreRect.width/2)-(shatterRect.left+shatterRect.width/2))<4,"Core shatter centered on Base Core x");
+  assert(Math.abs((coreRect.top+coreRect.height/2)-(shatterRect.top+shatterRect.height/2))<4,"Core shatter centered on Base Core y");
+  const inspect=ZZFx.inspect();
+  assert(inspect.activeHandles>0&&inspect.activeEffects.includes("destroy-green"),
+    "Hououga Core destroy must play destroy-green particles: "+JSON.stringify(inspect));
+  assert(window.__gpuCounters.draws>0&&window.__gpuCounters.stateQueries===0,
+    "native draws must not synchronously query GPU state: "+JSON.stringify(window.__gpuCounters));
+  const canvas=document.querySelector(".fx-canvas"),gl=canvas.getContext("webgl");
+  assert(gl&&gl.getError()===gl.NO_ERROR,"WebGL context must have no errors");
+  settings.reducedMotion=true;
+  setAppHtml(renderDuelView());
+  assert(getComputedStyle(app.querySelector(".core-shatter-shards")).display==="none",
+    "reduced motion must hide Core shatter shards");
+  ZZFx.onEventEnd(destroyEvent);
+  activeAnimationEvent=null;animationEventQueue.length=0;pendingVisualState=null;
+  setAppHtml(renderDuelView());
+  return {ok:true,activeEffects:inspect.activeEffects,draws:window.__gpuCounters.draws};
+})().then(postResult).catch(error=>postResult({error:String(error&&error.stack||error)}));
+</script></body></html>'''
+    result = _run_fx_test_page(duel_fx_fixture, tmp_path, child)
+    assert "destroy-green" in result["activeEffects"] and result["draws"] > 0, result
+

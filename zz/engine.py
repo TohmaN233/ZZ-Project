@@ -6,7 +6,7 @@ from typing import Optional, Callable, Iterable, Any
 
 from zz.enums import AreaType, CardType, Color, Keyword, Phase, Side, Step, TriggerTiming
 from zz import keyword_rules
-from zz.effects import EffectTiming, EffectSpec, effect_once_per_turn_used
+from zz.effects import TEAM_ARMOR_FLAG, EffectTiming, EffectSpec, StatusPolarity, effect_once_per_turn_used
 from zz.model import (Action, AttackTarget, Card, CardInstance, Context,
                        ForceInstance, GameState, MagicCastFrame, Player)
 from zz.triggers import TriggerRegistry
@@ -17,6 +17,19 @@ BASE_CAP = 10
 FIELD_CAP = 5
 LIFE_CAP = 10
 MAX_TURNS_SAFETY = 100
+
+
+def _is_printed_summon_timing(official_timing: object) -> bool:
+    """Accept unlabeled and compound summon timings such as 召喚時＆スイッチ.
+
+    Continuous, evolution, and Switch headers stay exempt even when the rest of
+    the label mentions 召喚時.
+    """
+    if official_timing in (None, "召喚時"):
+        return True
+    if not isinstance(official_timing, str) or "召喚時" not in official_timing:
+        return False
+    return not official_timing.strip().startswith(("常時", "進化", "スイッチ：", "スイッチ:"))
 
 
 class IllegalActionError(Exception):
@@ -45,6 +58,36 @@ class _GrantedForceAbilitySource:
     @property
     def rested(self) -> bool:
         return False
+
+
+def _scheduled_damage_target_matches(source: CardInstance, _state: Any, ctx: Context) -> bool:
+    if getattr(ctx, "damage_amount", 0) <= 0:
+        return False
+    target = ctx.target
+    return target is source.owner or (
+        isinstance(target, ForceInstance) and target.owner is source.owner
+    )
+
+
+def _resolve_scheduled_damage_place_core(source: CardInstance, state: Any, ctx: Context) -> None:
+    engine = state.engine
+    if engine is None:
+        return
+    entry = next(
+        (
+            item
+            for item in engine._scheduled_player_triggers
+            if item["source"] is source and item["active"]
+        ),
+        None,
+    )
+    effect = None if entry is None else entry["effect"]
+    amount = 1 if effect is None else int(effect.params.get("place_outside_base_amount", 1))
+    rested = False if effect is None else bool(effect.params.get("place_outside_base_rested", False))
+    owner = getattr(ctx, "controller", None) or source.owner
+    from zz.ex03_helpers import place_cores_to_base
+
+    place_cores_to_base(source, state, amount, rested=rested, owner=owner)
 
 
 class Engine:
@@ -78,6 +121,7 @@ class Engine:
         self._turn_target_restrictions: list[dict[str, Any]] = []
         self._scheduled_force_damage_reductions: list[dict[str, Any]] = []
         self._effect_resolution_depth = 0
+        self._action_lock_serial = 0
         self._magic_cast_frames: dict[int, MagicCastFrame] = {}
         self._terminal_game_over = False
         self._pending_rest_minions: list[CardInstance] = []
@@ -93,6 +137,9 @@ class Engine:
         self._pending_end_hooks_done = False
         self._turn_stat_modifiers: list[dict[str, Any]] = []
         self._pc03_attack_grants: list[dict[str, Any]] = []
+        self._turn_refresh_minion_buffs: list[dict[str, Any]] = []
+        self._turn_magic_color_restrictions: list[tuple[Player, frozenset[Color]]] = []
+        self._scheduled_player_triggers: list[dict[str, Any]] = []
         self.observed_action_profile_by_player_side: dict[str, dict[str, int]] = {}
 
     def __deepcopy__(self, memo: dict[int, Any]) -> "Engine":
@@ -216,12 +263,128 @@ class Engine:
                     frame.running_callbacks -= 1
                     self._finish_magic_cast_if_ready(frame)
 
+    BATTLE_DOUBLE_MAGIC_FLAG = "battle:double_magic_effects"
+    BATTLE_HAND_CARD_MIN_COST_PREFIX = "battle:hand_card_min_original_cost:"
+    TURN_COLORED_MINIONS_CANNOT_ATTACK_OR_BLOCK_FLAG = "turn:ex03_colored_minions_cannot_attack_or_block"
+    TURN_MAGIC_ONLY_YELLOW_FLAG = "turn:ex03_magic_only_yellow"
+
+    def grant_battle_double_magic(self, player: Player) -> None:
+        """Cause the given player's Magic effects to activate twice during the current battle."""
+        if player not in self.state.players:
+            raise ValueError("player is not part of this game state")
+        player.flags.add(self.BATTLE_DOUBLE_MAGIC_FLAG)
+
+    def apply_turn_colored_minion_action_lock(self, player: Player) -> None:
+        """Prevent player's colored Minions from attacking or blocking until end of turn."""
+        if player not in self.state.players:
+            raise ValueError("player is not part of this game state")
+        player.flags.add(self.TURN_COLORED_MINIONS_CANNOT_ATTACK_OR_BLOCK_FLAG)
+        for ci in player.field:
+            if (
+                ci.area is AreaType.FIELD
+                and ci.card.type in (CardType.F_MINION, CardType.B_MINION)
+                and self._card_color(ci.card) is not Color.COLORLESS
+            ):
+                self.record_status_applied(ci, "debuff")
+
+    def apply_turn_magic_color_restriction(
+        self,
+        player: Player,
+        allowed_colors: Iterable[Color],
+    ) -> None:
+        """Restrict player's Magic casts to allowed_colors until end of turn."""
+        if player not in self.state.players:
+            raise ValueError("player is not part of this game state")
+        allowed = frozenset(allowed_colors)
+        self._turn_magic_color_restrictions.append((player, allowed))
+        if allowed == frozenset({Color.YELLOW}):
+            player.flags.add(self.TURN_MAGIC_ONLY_YELLOW_FLAG)
+
+    def grant_turn_refresh_minion_buff(
+        self,
+        player: Player,
+        *,
+        races_any: Iterable[str],
+        bp_delta: int,
+        dp_delta: int,
+        source: CardInstance | None = None,
+    ) -> None:
+        """Buff own Minions of races_any whenever they become active during this turn."""
+        if player not in self.state.players:
+            raise ValueError("player is not part of this game state")
+        races = tuple(race for race in races_any if race)
+        if not races:
+            raise ValueError("refresh buff requires at least one qualifying race")
+        self._turn_refresh_minion_buffs.append({
+            "owner": player,
+            "races": races,
+            "bp_delta": bp_delta,
+            "dp_delta": dp_delta,
+            "source_card_id": None if source is None else source.card.id,
+            "source_card_iid": None if source is None else source.iid,
+            "source_name": "Turn refresh buff" if source is None else source.card.name_jp,
+        })
+
+    def grant_next_opponent_turn_damage_place_core(
+        self,
+        player: Player,
+        *,
+        source: CardInstance,
+        amount: int = 1,
+        rested: bool = False,
+    ) -> None:
+        """Schedule a next-opponent-turn trigger placing Core(s) when Life/Force takes damage."""
+        if player not in self.state.players or not isinstance(source, CardInstance):
+            raise ValueError("scheduled damage-core trigger requires a valid player and source card")
+        effect = EffectSpec(
+            EffectTiming.ON_DAMAGE_PLAYER,
+            _resolve_scheduled_damage_place_core,
+            params={
+                "place_outside_base_amount": int(amount),
+                "place_outside_base_rested": bool(rested),
+            },
+            official_effect="自分のプレイヤーかフォースにダメージを与えられるたび、「コア」1つをベースに置く。",
+            official_timing="次の相手のターン中",
+        )
+        self._scheduled_player_triggers.append({
+            "owner": player,
+            "source": source,
+            "effect": effect,
+            "timings": (EffectTiming.ON_DAMAGE_PLAYER, EffectTiming.ON_DAMAGE_FORCE),
+            "condition": _scheduled_damage_target_matches,
+            "active": False,
+            "kind": "damage_place_core",
+            "amount": int(amount),
+        })
+
+    def restrict_battle_hand_card_min_cost(self, player: Player, min_cost: int) -> None:
+        """Prevent player from using hand cards with printed original total cost >= min_cost this battle."""
+        if player not in self.state.players:
+            raise ValueError("player is not part of this game state")
+        if isinstance(min_cost, bool) or not isinstance(min_cost, int) or min_cost < 0:
+            raise ValueError(f"min_cost must be a non-negative int, got {min_cost!r}")
+        player.flags.add(f"{self.BATTLE_HAND_CARD_MIN_COST_PREFIX}{min_cost}")
+
+    def _magic_source_clauses(self, source: CardInstance) -> list[Any]:
+        clauses: list[Any] = [
+            effect for effect in source.card.effects if effect.timing is EffectTiming.ON_CAST_MAGIC
+        ]
+        clauses.extend(trigger for trigger in source.card.triggers if trigger.when is TriggerTiming.ON_PLAY)
+        return clauses
+
+    def _magic_activation_count(self, player: Player, source: CardInstance) -> int:
+        if self.BATTLE_DOUBLE_MAGIC_FLAG in player.flags and source.card.type is CardType.MAGIC:
+            return 2
+        return 1
+
     def _begin_magic_cast(self, source: CardInstance, ctx: Context) -> MagicCastFrame:
         if source.iid in self._magic_cast_frames or source in source.owner.resolving:
             raise RuntimeError(f"Magic {source.iid} already resolving")
-        clauses = [effect for effect in source.card.effects if effect.timing is EffectTiming.ON_CAST_MAGIC]
-        clauses.extend(trigger for trigger in source.card.triggers if trigger.when is TriggerTiming.ON_PLAY)
-        frame = MagicCastFrame(source, ctx, clauses)
+        if self._is_blue_arcana_magic(source):
+            source.owner.flags.discard("turn:pc04_next_blue_arcana_magic_zero_cost")
+        clauses = self._magic_source_clauses(source)
+        remaining_activations = self._magic_activation_count(source.owner, source) if clauses else 1
+        frame = MagicCastFrame(source, ctx, clauses, remaining_activations=remaining_activations)
         self._magic_cast_frames[source.iid] = frame
         source.area = AreaType.RESOLVING
         source.owner.resolving.append(source)
@@ -234,8 +397,24 @@ class Engine:
         source = frame.source
         if self._magic_cast_frames.get(source.iid) is not frame:
             return
-        if source.area is not AreaType.RESOLVING or source not in source.owner.resolving:
+        resolving = source.area is AreaType.RESOLVING and source in source.owner.resolving
+        banished = source.area is AreaType.REMOVED and source in source.owner.removed
+        if not resolving and not banished:
             raise RuntimeError(f"Magic {source.iid} left resolving before source completion")
+        if frame.remaining_activations > 1 and not self._terminal_game_over and resolving:
+            next_clauses = self._magic_source_clauses(source)
+            frame.remaining_activations -= 1
+            if next_clauses:
+                frame.context = Context(controller=frame.context.controller, source=source)
+                frame.pending_clauses = next_clauses
+                frame.continuation_queued = False
+                frame.dispatching = True
+                try:
+                    self._resolve_magic_source(frame)
+                finally:
+                    frame.dispatching = False
+                self._finish_magic_cast_if_ready(frame)
+                return
         if not frame.listeners_collected and not self._terminal_game_over:
             # Conditions observe the completed source effects for synchronous,
             # interactive and manually split casts at the same logical instant.
@@ -243,11 +422,22 @@ class Engine:
             self.triggers.emit(EffectTiming.ON_CAST_MAGIC, frame.context, exclude_instance=source)
             self.triggers.emit(TriggerTiming.ON_PLAY, frame.context, exclude_instance=source)
             self.triggers.emit(EffectTiming.ON_CARD_USED, frame.context)
-        source.owner.resolving.remove(source)
-        source.area = AreaType.TRASH
-        source.owner.trash.append(source)
+        if resolving:
+            source.owner.resolving.remove(source)
+            source.area = AreaType.TRASH
+            source.owner.trash.append(source)
         del self._magic_cast_frames[source.iid]
-        self._record_zone_move(source, AreaType.RESOLVING, AreaType.TRASH, cause="cast_complete")
+        if resolving:
+            self._record_zone_move(source, AreaType.RESOLVING, AreaType.TRASH, cause="cast_complete")
+
+    def banish_resolving_magic(self, source: CardInstance) -> None:
+        if (source.iid not in self._magic_cast_frames or source.area is not AreaType.RESOLVING
+                or source not in source.owner.resolving):
+            raise IllegalActionError("Magic is not resolving")
+        source.owner.resolving.remove(source)
+        source.area = AreaType.REMOVED
+        source.owner.removed.append(source)
+        self._record_zone_move(source, AreaType.RESOLVING, AreaType.REMOVED, cause="effect")
 
     def complete_magic_source_effect(self, source: CardInstance, effect: Any, ctx: Context | None = None) -> None:
         """Complete a callback, skipped clause, or Session-owned split clause."""
@@ -325,7 +515,11 @@ class Engine:
             while self._pending_destroy_events:
                 pending = list(self._pending_destroy_events)
                 self._pending_destroy_events.clear()
+                destroyed_group = tuple(ci for ci, _ in pending)
+                claims: set[str] = set()
                 for ci, ctx in pending:
+                    ctx.destroyed_group = destroyed_group
+                    ctx.destroyed_group_claims = claims
                     self._resolve_destroy_event(ci, ctx)
         finally:
             self._flushing_destroy_events = False
@@ -340,6 +534,31 @@ class Engine:
 
     def _record_visual_event(self, event: dict[str, Any]) -> None:
         self.visual_events.append(event)
+
+    def record_status_applied(self, target: CardInstance | ForceInstance, polarity: StatusPolarity) -> None:
+        """Freeze the target's position identity immediately after a status takes effect."""
+        subject: dict[str, Any] = {"side": target.owner.side.name}
+        if isinstance(target, ForceInstance):
+            if target.destroyed or target not in target.owner.forces:
+                return
+            subject["forceId"] = target.force.id
+        else:
+            area = target.area
+            if area not in (AreaType.FIELD, AreaType.BASE, AreaType.HAND) or target not in getattr(target.owner, area.value):
+                return
+            subject.update(cardIid=target.iid, area=area.value)
+        contract = getattr(self, "_effect_target_contract", None)
+        effect = contract[1] if contract is not None else None
+        subject["polarity"] = (effect.polarity if effect is not None else None) or polarity
+        if effect is not None:
+            if effect.apply_vfx:
+                subject["applyVfx"] = effect.apply_vfx
+        self._record_visual_event({"type": "status_applied", "targets": [subject]})
+
+    def apply_status_flag(self, target: CardInstance | ForceInstance, flag: str, polarity: StatusPolarity) -> None:
+        if flag not in target.flags:
+            target.flags.add(flag)
+            self.record_status_applied(target, polarity)
 
     def _visual_source_card(self, source) -> dict[str, Any] | None:
         """Freeze public attribution before zone cleanup changes the source."""
@@ -381,7 +600,9 @@ class Engine:
             record_event: bool = True,
     ) -> bool:
         source_area = from_area or ci.area
-        if source_area is AreaType.TRASH and ci.card.id == "purple_04_02_01_00" and ci in player.trash:
+        if (source_area is AreaType.TRASH and ci in player.trash
+                and (ci.card.id == "purple_04_02_01_00" or any(
+                    effect.params.get("return_from_trash_enters_field") for effect in ci.card.effects))):
             self.summon_from_trash(player, ci)
             return True
         if source_area is AreaType.TRASH and ci in player.trash:
@@ -433,6 +654,21 @@ class Engine:
         card = CARD_REGISTRY[card_id]
         ci = CardInstance(card=card, owner=owner, iid=self.state.allocate_iid(), area=AreaType.OUTSIDE)
         self.add_to_hand(owner, ci, from_area=AreaType.OUTSIDE)
+        return ci
+
+    def add_card_from_outside_to_base(self, owner: Player, card_id: str, *, source: CardInstance,
+                                      rested: bool = False) -> CardInstance:
+        if owner not in self.state.players or not isinstance(source, CardInstance):
+            raise IllegalActionError("outside Base placement requires an owner and card effect source")
+        from zz.cards import CARD_REGISTRY
+
+        replacement = self.select_target(owner, "ally_base", 1, 1) if len(owner.base) >= BASE_CAP else []
+        self._make_base_space(owner, replacement[0].iid if replacement else None)
+        ci = CardInstance(CARD_REGISTRY[self.pc03_current_card_id(owner, card_id)], owner,
+                          iid=self.state.allocate_iid(), area=AreaType.BASE, rested=rested)
+        owner.base.append(ci)
+        self._record_zone_move(ci, AreaType.OUTSIDE, AreaType.BASE)
+        self._record_mana_placement(ci)
         return ci
 
     def can_pc03_evolve(self, player: Player, family_id: str) -> bool:
@@ -584,7 +820,55 @@ class Engine:
             "side": owner.side.name,
             "card": target,
         })
+        if (
+            target.area is AreaType.FIELD
+            and target in owner.field
+            and target.card.type in (CardType.F_MINION, CardType.B_MINION)
+        ):
+            target_races = set((target.card.race_jp or "").split("|"))
+            for grant in list(self._turn_refresh_minion_buffs):
+                if grant["owner"] is owner and target_races.intersection(grant["races"]):
+                    self.modify_stat(
+                        target,
+                        bp_delta=grant["bp_delta"],
+                        dp_delta=grant["dp_delta"],
+                        duration="permanent",
+                    )
         return True
+
+    def activate_all_minions_and_mana(self, owner: Player, *, source: CardInstance) -> None:
+        if owner not in self.state.players or not isinstance(source, CardInstance):
+            raise IllegalActionError("activation requires a player and card effect source")
+        for target in list(owner.field) + list(owner.base):
+            self.refresh_target(target)
+
+    def grant_destroy_return_to_hand(self, target: CardInstance, *, source: CardInstance) -> None:
+        if target.area is not AreaType.FIELD or target not in target.owner.field or not isinstance(source, CardInstance):
+            raise IllegalActionError("destruction return grant requires a Field Minion and card effect source")
+        self.apply_status_flag(target, "pc04:destroy_return_to_hand", "buff")
+
+    def apply_temporary_action_restriction(self, target: CardInstance, *, blocked_actions: Iterable[str],
+                                           expires_after_turn_owner: Player, expires_after_owner_turns: int) -> None:
+        actions = tuple(blocked_actions)
+        if (target.area is not AreaType.FIELD or target not in target.owner.field
+                or expires_after_turn_owner not in self.state.players or expires_after_owner_turns < 1
+                or not actions or any(action not in {"attack", "block", "move"} for action in actions)):
+            raise IllegalActionError("invalid temporary action restriction")
+        self._action_lock_serial += 1
+        markers = {f"pc04:action_lock:{action}:{self._action_lock_serial}" for action in actions}
+        target.flags.update(markers)
+        remaining = expires_after_owner_turns + int(self.state.active is expires_after_turn_owner)
+
+        def expire() -> None:
+            nonlocal remaining
+            remaining -= 1
+            if remaining:
+                self.schedule_turn_end_effect(expires_after_turn_owner, expire)
+            else:
+                target.flags.difference_update(markers)
+
+        self.schedule_turn_end_effect(expires_after_turn_owner, expire)
+        self.record_status_applied(target, "debuff")
 
     def apply_pc03_temporary_attack_grant(self, *, source, context, target_color, target_types, effect, duration):
         if duration != "turn" or effect.timing is not EffectTiming.ON_ATTACK:
@@ -608,6 +892,7 @@ class Engine:
             *,
             dp_set: int | None = None,
             duration: str = "turn",
+            applying_status: bool = True,
     ) -> None:
         bp_delta = self._effect_modified_bp_delta(bp_delta)
         if duration not in {"turn", "battle", "permanent"}:
@@ -621,15 +906,14 @@ class Engine:
         if duration == "permanent":
             ci.permanent_bp_mod += bp_delta
             ci.permanent_dp_mod += dp_delta
-            if self._effect_resolution_depth == 0:
-                self._resolve_state_based_actions()
-            return
-        if duration == "battle":
+        elif duration == "battle":
             ci.battle_bp_mod += bp_delta
             ci.battle_dp_mod += dp_delta
         else:
             ci.bp_mod += bp_delta
             ci.dp_mod += dp_delta
+        if applying_status and (bp_delta or dp_delta):
+            self.record_status_applied(ci, "debuff" if min(bp_delta, dp_delta) < 0 else "buff")
         if self._effect_resolution_depth == 0:
             self._resolve_state_based_actions()
 
@@ -652,7 +936,7 @@ class Engine:
         except ValueError:
             return
         bp_delta = self._effect_modified_bp_delta(bp_delta)
-        self._turn_stat_modifiers.append({
+        modifier = {
             "controller_idx": controller_idx,
             "target_kind": target_kind,
             "bp_delta": bp_delta,
@@ -664,7 +948,14 @@ class Engine:
             "color": self._color_value(color),
             "source_card_id": None if source is None else source.card.id,
             "source_name": "Turn stat modifier" if source is None else source.card.name_jp,
-        })
+        }
+        self._turn_stat_modifiers.append(modifier)
+        if bp_delta or dp_delta:
+            polarity = "debuff" if min(bp_delta, dp_delta) < 0 else "buff"
+            for player in self.state.players:
+                for target in player.field:
+                    if self._turn_stat_modifier_matches(target, modifier):
+                        self.record_status_applied(target, polarity)
         if self._effect_resolution_depth == 0:
             self._resolve_state_based_actions()
 
@@ -693,12 +984,16 @@ class Engine:
         if duration not in {"turn", "permanent"}:
             raise ValueError(f"unsupported keyword duration: {duration!r}")
         marker = f"turn:keyword:{kw.name}"
+        added = kw not in ci.extra_keywords
+        extended = duration == "permanent" and marker in ci.flags
         if duration == "permanent":
             ci.flags.discard(marker)
-        elif kw not in ci.extra_keywords:
+        elif added:
             ci.flags.add(marker)
-        if kw not in ci.extra_keywords:
+        if added:
             ci.extra_keywords.append(kw)
+        if (added or extended) and kw not in ci.card.keywords:
+            self.record_status_applied(ci, "debuff" if kw is Keyword.CANNOT_BLOCK else "buff")
 
     def apply_conditioned_keyword_aura(self, *, source, keyword, target_race, controller_turn_only, source_must_remain_active):
         # The continuous declaration is evaluated on demand by effective_keywords.
@@ -718,6 +1013,41 @@ class Engine:
                         for player in self.state.players for permanent in player.field
                         if permanent.area is AreaType.FIELD
                         for e in permanent.card.effects))
+
+    def is_summon_effect_suppressed(self, source: CardInstance, timing: EffectTiming, effect: Any = None) -> bool:
+        if self.pc03_summon_effect_suppressed(source, timing):
+            return True
+        if timing is not EffectTiming.ON_SUMMON or source.card.type not in (CardType.F_MINION, CardType.B_MINION):
+            return False
+        if effect is not None:
+            official_timing = getattr(effect, "official_timing", None)
+            official_condition = getattr(effect, "official_condition", None) or ""
+            if not _is_printed_summon_timing(official_timing):
+                return False
+            from zz.keyword_rules import cooperation_requirement
+
+            if cooperation_requirement(official_condition) is not None:
+                return False
+        total_cost = sum(source.card.cost.values())
+        for player in self.state.players:
+            for permanent in player.field:
+                if permanent.area is not AreaType.FIELD:
+                    continue
+                for continuous in permanent.card.effects:
+                    if continuous.timing is not EffectTiming.CONTINUOUS:
+                        continue
+                    if continuous.active_areas is not None and permanent.area not in continuous.active_areas:
+                        continue
+                    max_cost = continuous.params.get("suppress_summon_effects_max_cost")
+                    if max_cost is None or total_cost > int(max_cost):
+                        continue
+                    if continuous.condition is None or continuous.condition(
+                        permanent,
+                        self.state,
+                        Context(controller=permanent.owner, source=permanent, target=source),
+                    ):
+                        return True
+        return False
 
     def effective_keywords(self, ci: CardInstance) -> list[Keyword]:
         keywords = list(ci.keywords)
@@ -808,17 +1138,47 @@ class Engine:
         for flag, (kind, source_name) in visible_flags.items():
             if flag in ci.flags:
                 effects.append({"kind": kind, "sourceName": source_name})
+        locked_actions = sorted({flag.split(":")[2] for flag in ci.flags
+                                 if flag.startswith("pc04:action_lock:")})
+        if locked_actions:
+            effects.append({"kind": "action_lock", "actions": locked_actions,
+                            "sourceName": "Action restriction"})
         if self._opponent_effect_target_protected(ci):
             effects.append({"kind": "turn_effect_selection_immunity"})
-        if any(flag.startswith("force_block_iid:") for flag in ci.flags):
+        if any(flag.startswith(("force_block_iid:", "battle:force_block_iid:")) for flag in ci.flags):
             effects.append({"kind": "forced_blocker"})
+        if ci.area is AreaType.FIELD and ci.card.cannot_move_on_own_turn and self.state.active is ci.owner:
+            effects.append({"kind": "cannot_move", "sourceName": "Cannot move during own turn"})
+        if (
+            ci.area is AreaType.FIELD
+            and ci.card.type in (CardType.F_MINION, CardType.B_MINION)
+            and self._card_color(ci.card) is not Color.COLORLESS
+            and self.TURN_COLORED_MINIONS_CANNOT_ATTACK_OR_BLOCK_FLAG in ci.owner.flags
+        ):
+            effects.append({"kind": "cannot_attack_and_block", "sourceName": "Cannot attack or block this turn"})
         if self._skip_refresh_flag(ci.owner.side) in ci.flags:
             effects.append({"kind": "skip_next_refresh"})
+        aura_source = self._opponent_refresh_lock_source(ci)
         if self._standby_activation_lock_flag(ci.owner) in ci.flags:
             effects.append({
                 "kind": "cannot_activate",
                 "sourceName": "Cannot activate until the end of your next Standby Phase",
                 "duration": "until_next_owner_standby_end",
+            })
+        elif aura_source is not None:
+            effects.append({
+                "kind": "cannot_activate_aura",
+                "sourceType": "card",
+                "sourceCardId": aura_source.card.id,
+                "sourceCardIid": aura_source.iid,
+                "sourceName": aura_source.card.name_jp,
+            })
+        elif (ci.area is AreaType.FIELD
+              and ci.card.type in (CardType.F_MINION, CardType.B_MINION)
+              and self._minion_activation_locked(ci)):
+            effects.append({
+                "kind": "cannot_activate",
+                "sourceName": "Cannot become active",
             })
         effects.extend(self._stat_bonus_effects(ci))
         if ci.area is not AreaType.FIELD:
@@ -880,6 +1240,16 @@ class Engine:
         timing = getattr(effect, "timing", getattr(effect, "when", None))
         if timing is EffectTiming.CONTINUOUS:
             return
+        group = effect.params.get("announcement_group") if isinstance(effect, EffectSpec) else None
+        if group and ctx is not None:
+            # A printed ability can span multiple callbacks and player choices.
+            displayed = getattr(ctx, "_displayed_effect_groups", None)
+            if displayed is None:
+                displayed = ctx._displayed_effect_groups = set()
+            group_key = (ci.iid, timing, group)
+            if group_key in displayed:
+                return
+            displayed.add(group_key)
         event = (ci, effect, ctx)
         self.effect_events.append(event)
         self._record_visual_event({
@@ -1011,10 +1381,45 @@ class Engine:
             "turn:pc02_return_damager": "return_enemy_damager",
             "turn:pc02_next_blue_magic_free": "next_blue_magic_free",
             "turn:pc02_draw_enemy_destroy": "draw_on_enemy_destroy",
+            self.BATTLE_DOUBLE_MAGIC_FLAG: "double_magic_effects",
+            self.TURN_COLORED_MINIONS_CANNOT_ATTACK_OR_BLOCK_FLAG: "colored_minions_cannot_attack_or_block",
+            self.TURN_MAGIC_ONLY_YELLOW_FLAG: "magic_only_yellow",
         }
         for flag, kind in visible_flags.items():
             if flag in player.flags:
                 effects.append({"kind": kind, "target": "player"})
+        for grant in self._turn_refresh_minion_buffs:
+            if grant["owner"] is player:
+                effects.append({
+                    "kind": "golem_giant_refresh_buff",
+                    "target": "player",
+                    "sourceType": "card",
+                    "sourceCardId": grant["source_card_id"],
+                    "sourceCardIid": grant["source_card_iid"],
+                    "sourceName": grant["source_name"],
+                    "bpDelta": grant["bp_delta"],
+                    "dpDelta": grant["dp_delta"],
+                })
+        for entry in self._scheduled_player_triggers:
+            if entry["owner"] is player and entry["active"]:
+                source = entry["source"]
+                effects.append({
+                    "kind": entry["kind"],
+                    "target": "player",
+                    "sourceType": "card",
+                    "sourceCardId": source.card.id,
+                    "sourceCardIid": source.iid,
+                    "sourceName": source.card.name_jp,
+                    "amount": entry["amount"],
+                    "scope": "opponent_turn",
+                })
+        for flag in sorted(player.flags):
+            if flag.startswith(self.BATTLE_HAND_CARD_MIN_COST_PREFIX):
+                effects.append({
+                    "kind": "battle_hand_card_min_cost_locked",
+                    "target": "player",
+                    "minOriginalCost": int(flag.removeprefix(self.BATTLE_HAND_CARD_MIN_COST_PREFIX)),
+                })
         if id(player) in self._player_damage_reduction_blocked:
             return effects
         temporary = self._player_damage_reduction.get(id(player), 0)
@@ -1173,6 +1578,9 @@ class Engine:
         active.flags.clear()
         if preserve_activation_lock:
             active.flags.add(activation_lock)
+        for entry in self._scheduled_player_triggers:
+            if entry["owner"] is not active and not entry["active"]:
+                entry["active"] = True
         active.movement_right_count = 0
         active.movement_right_total = 0
         # Snapshot present-at-turn-start IIDs (for direct-player-attack gating)
@@ -1182,12 +1590,9 @@ class Engine:
         # Movement right grant (except first-player turn 1)
         if not (self.state.turn == 1 and active.is_first_player):
             self.grant_movement_right(active, 1)
-        self._fire_turn_start_hooks()
-        self.triggers.emit(EffectTiming.TURN_START, Context(controller=active))
-        self.triggers.emit(TriggerTiming.TURN_START, Context(controller=active))
         self._pending_standby_player = active
-        self._pending_standby_step = Step.REFRESH
-        self.triggers.resolve_all()
+        self._pending_standby_step = Step.START
+        self._resolve_state_based_actions()
         self.continue_standby()
 
     @property
@@ -1205,6 +1610,14 @@ class Engine:
             raise RuntimeError("active player changed during pending Standby")
         self._continuing_standby = True
         try:
+            if self._pending_standby_step is Step.START:
+                self._pending_standby_step = Step.REFRESH
+                self._fire_turn_start_hooks()
+                self.triggers.emit(EffectTiming.TURN_START, Context(controller=active))
+                self.triggers.emit(TriggerTiming.TURN_START, Context(controller=active))
+                self.triggers.resolve_all()
+                if self.triggers.has_pending() or self.standby_resolution_pending():
+                    return False
             if self._pending_standby_step is Step.REFRESH:
                 self._set_step(Step.REFRESH)
                 self._record_phase_visual_event("refresh", active)
@@ -1294,24 +1707,35 @@ class Engine:
             active.colorless_only_streak += 1
         # Drop turn-scoped buffs
         for player in self.state.players:
+            player.flags = {
+                flag for flag in player.flags
+                if not flag.startswith("turn:ex03_")
+            }
             for zone in (player.field, player.base, player.hand, player.trash, player.removed):
                 for ci in zone:
-                    ci.bp_mod = 0
-                    ci.dp_mod = 0
-                    turn_keywords = {
-                        flag.removeprefix("turn:keyword:")
-                        for flag in ci.flags
-                        if flag.startswith("turn:keyword:")
-                    }
-                    if turn_keywords:
-                        ci.extra_keywords = [
-                            keyword for keyword in ci.extra_keywords
-                            if keyword.name not in turn_keywords
-                        ]
-                    ci.flags = {
-                        flag for flag in ci.flags
-                        if not flag.startswith("turn:")
-                    }
+                    for instance in (ci, *ci.blessings):
+                        instance.bp_mod = 0
+                        instance.dp_mod = 0
+                        turn_keywords = {
+                            flag.removeprefix("turn:keyword:")
+                            for flag in instance.flags
+                            if flag.startswith("turn:keyword:")
+                        }
+                        if turn_keywords:
+                            instance.extra_keywords = [
+                                keyword for keyword in instance.extra_keywords
+                                if keyword.name not in turn_keywords
+                            ]
+                        instance.flags = {
+                            flag for flag in instance.flags
+                            if not flag.startswith("turn:")
+                        }
+        self._turn_refresh_minion_buffs.clear()
+        self._turn_magic_color_restrictions.clear()
+        self._scheduled_player_triggers = [
+            entry for entry in self._scheduled_player_triggers
+            if not (entry["active"] and active is not entry["owner"])
+        ]
         self._player_damage_reduction.clear()
         self._player_damage_reduction_blocked.clear()
         self._force_damage_reduction.clear()
@@ -1421,23 +1845,32 @@ class Engine:
         ci.area = AreaType.REMOVED
         # A generated object ceases to exist; it is not a banished card.
 
+    def _vanishes_on_leave_play(self, ci: CardInstance) -> bool:
+        return (
+            ci.card.type is CardType.MANA_TOKEN
+            or ci.card.is_token
+            or ci.card.id == "colorless_00_00_04_03"
+        )
+
     def _eject_base_card(
             self,
             player: Player,
             ci: CardInstance,
             *,
             reason: str = "destroy",
+            record_zone_move: bool = True,
     ) -> None:
         if ci not in player.base:
             raise IllegalActionError("replacement card not in base")
         player.base.remove(ci)
-        if ci.card.type is CardType.MANA_TOKEN or ci.card.is_token:
+        if self._vanishes_on_leave_play(ci):
             self._remove_token_from_game(ci)
         else:
             self._reset_card_zone_state(ci)
             ci.area = AreaType.TRASH
             player.trash.append(ci)
-        self._record_zone_move(ci, AreaType.BASE, ci.area)
+        if record_zone_move:
+            self._record_zone_move(ci, AreaType.BASE, ci.area)
         from zz.pc02 import on_base_mana_removed
 
         on_base_mana_removed(self, player, ci, reason=reason)
@@ -1587,11 +2020,26 @@ class Engine:
     ) -> bool:
         if ci_being_paid_for is None:
             return False
-        return any(
+        return self._pc04_all_colorless_is_wild(player, ci_being_paid_for) or any(
             fn(player, ci_being_paid_for)
             for kind, fn in self._passive_modifiers
             if kind == "chimera_colorless_anycolor"
         )
+
+    def _pc04_all_colorless_is_wild(self, player: Player, card: CardInstance | None) -> bool:
+        if card is None or card.card.type is not CardType.F_MINION:
+            return False
+        return any(
+            effect.timing is EffectTiming.CONTINUOUS
+            and effect.params.get("neutral_mana_any_color_for_field_minion_cost")
+            and (effect.active_areas is None or source.area in effect.active_areas)
+            and (effect.condition is None or effect.condition(source, self.state, Context(controller=player, source=source)))
+            for source in player.field for effect in source.card.effects
+        )
+
+    def _wild_colorless_payment(self, player: Player, mana: CardInstance, card: CardInstance | None) -> bool:
+        return (self._mana_color_of(mana) is Color.COLORLESS
+                and (self._is_colorless_mana_token(mana) or self._pc04_all_colorless_is_wild(player, card)))
 
     def _consume_cost_from_pool(
             self,
@@ -1631,11 +2079,14 @@ class Engine:
             self._available_mana(player, ci_being_paid_for),
             cost,
             colorless_as_any=self._colorless_counts_as_any_mana(player, ci_being_paid_for),
-            colorless_as_any_available=self._ready_colorless_mana_token_count(player),
+            colorless_as_any_available=sum(self._mana_value(mana, ci_being_paid_for) for mana in self._ready_base_cards(player)
+                                           if self._wild_colorless_payment(player, mana, ci_being_paid_for)),
         ) is not None
 
     def effective_cost(self, player: Player, ci: CardInstance) -> dict[Color, int]:
         cost = dict(ci.card.cost)
+        if ci.area is AreaType.HAND and ci.card.cost_lock is not None and ci.card.cost_lock(ci, ci, self.state):
+            return cost
         if any(
             source.area is AreaType.FIELD and source.owner is not player
             and ci.area is AreaType.HAND
@@ -1656,6 +2107,11 @@ class Engine:
             for source in owner.field
         ):
             return cost
+        if "turn:pc04_cost_zero" in ci.flags:
+            return {}
+        if (ci.area is AreaType.HAND and self._is_blue_arcana_magic(ci)
+                and "turn:pc04_next_blue_arcana_magic_zero_cost" in player.flags):
+            return {}
         if ci.card.id == "colorless_04_02_01_04" and "cast_cost_4_magic_this_turn" in player.flags:
             return {}
         if (
@@ -1704,6 +2160,10 @@ class Engine:
                 self._apply_cost_aura(cost, source.card.cost_aura(source, ci, self.state), source.card.id)
         if ci.area is AreaType.HAND and ci.card.cost_aura is not None:
             self._apply_cost_aura(cost, ci.card.cost_aura(ci, ci, self.state), ci.card.id)
+        if ci.area is AreaType.HAND and ci.card.cost_reduction_colors:
+            reduction = self.pc04_cost_reduction(player, frozenset(ci.card.cost_reduction_colors))
+            if reduction > 0:
+                self._apply_cost_aura(cost, -reduction, ci.card.id)
         for kind, fn in self._passive_modifiers:
             if kind == "magic_cost_reduce":
                 cost = fn(ci, cost)
@@ -1717,6 +2177,39 @@ class Engine:
             cost[Color.COLORLESS] = cost.get(Color.COLORLESS, 0) + pc01r_delta
         cost = {color: amount for color, amount in cost.items() if amount > 0}
         return adjust_effective_cost(player, ci, self.state, cost)
+
+    def pc04_cost_reduction(self, owner: Player, colors: set[Color] | frozenset[Color]) -> int:
+        count = 0
+        for minion in owner.field:
+            if minion.area is not AreaType.FIELD or minion.card.type not in (CardType.F_MINION, CardType.B_MINION):
+                continue
+            own_turn = self.state.active is owner
+            any_color = own_turn and (getattr(minion.card, "cost_reduction_any_color", False) or any(
+                effect.timing is EffectTiming.CONTINUOUS
+                and effect.params.get("cost_reduction_counts_as_any_color")
+                and (effect.condition is None or effect.condition(minion, self.state, Context(controller=owner, source=minion)))
+                for effect in minion.card.effects
+            ))
+            actual_color = self._card_color(minion.card)
+            if actual_color not in colors and not any_color:
+                continue
+            count += 1
+            if own_turn:
+                for effect in minion.card.effects:
+                    if (effect.timing is EffectTiming.CONTINUOUS
+                            and effect.params.get("cost_reduction_counts_as_two")
+                            and effect.params.get("cost_reduction_color") in colors
+                            and (effect.condition is None or effect.condition(minion, self.state, Context(controller=owner, source=minion)))):
+                        count += 1
+                        break
+        return count
+
+    def set_cost_to_zero_for_turn(self, card: CardInstance) -> None:
+        self.apply_status_flag(card, "turn:pc04_cost_zero", "buff")
+
+    def _is_blue_arcana_magic(self, card: CardInstance) -> bool:
+        return (card.card.type is CardType.MAGIC and self._card_color(card.card) is Color.BLUE
+                and "アルカナ" in card.card.race_jp.split("|"))
 
     def _apply_cost_aura(self, cost: dict[Color, int], result: Any, card_id: str) -> None:
         if isinstance(result, dict):
@@ -1779,7 +2272,8 @@ class Engine:
         for ci in selected:
             color = self._mana_color_of(ci)
             selected_colors[color] = selected_colors.get(color, 0) + self._mana_value(ci, ci_being_paid_for)
-        selected_colorless_tokens = sum(1 for ci in selected if self._is_colorless_mana_token(ci))
+        selected_colorless_tokens = sum(self._mana_value(ci, ci_being_paid_for) for ci in selected
+                                        if self._wild_colorless_payment(player, ci, ci_being_paid_for))
         if self._consume_cost_from_pool(
             selected_colors,
             cost,
@@ -1814,7 +2308,7 @@ class Engine:
                 )
                 if match is None and colorless_as_any:
                     match = next(
-                        (ci for ci in unused_ready() if self._is_colorless_mana_token(ci)),
+                        (ci for ci in unused_ready() if self._wild_colorless_payment(player, ci, ci_being_paid_for)),
                         None,
                     )
                 if match is None:
@@ -1893,6 +2387,30 @@ class Engine:
 
     # ---- card play -----------------------------------------------------
 
+    def can_use_card(self, player: Player, ci: CardInstance) -> bool:
+        from zz.pc02 import can_use_card
+
+        if not can_use_card(player, ci, self.state):
+            return False
+        if ci.area is AreaType.HAND:
+            original_cost = sum(ci.card.cost.values())
+            for flag in player.flags:
+                if flag.startswith(self.BATTLE_HAND_CARD_MIN_COST_PREFIX):
+                    threshold = int(flag.removeprefix(self.BATTLE_HAND_CARD_MIN_COST_PREFIX))
+                    if original_cost >= threshold:
+                        return False
+        if ci.card.type is CardType.MAGIC:
+            card_color = self._card_color(ci.card)
+            for restricted_player, allowed_colors in self._turn_magic_color_restrictions:
+                if restricted_player is player and card_color not in allowed_colors:
+                    return False
+            for owner in self.state.players:
+                for source in owner.field:
+                    restriction = getattr(source.card, "magic_use_restriction", None)
+                    if restriction is not None and restriction(source, player, ci, self.state):
+                        return False
+        return True
+
     def play_card(self, ci: CardInstance,
                   payment_base_iids: Iterable[int] | None = None,
                   replace_field_iid: int | None = None,
@@ -1910,9 +2428,7 @@ class Engine:
             raise IllegalActionError("magic card is flash-only timing")
         if ci.card.type is CardType.MAGIC and "battle:cannot_activate_magic" in active.flags:
             raise IllegalActionError("magic activation is restricted during battle")
-        from zz.pc02 import can_use_card
-
-        if not can_use_card(active, ci, self.state):
+        if not self.can_use_card(active, ci):
             raise IllegalActionError("card-specific use condition is not met")
         effective_cost = self.effective_cost(active, ci)
         if not self._can_pay(active, effective_cost, ci):
@@ -1927,6 +2443,8 @@ class Engine:
         from zz.pc02 import consume_cost_override
 
         consume_cost_override(active, ci)
+        if "アルカナ" in ci.card.race_jp.split("|"):
+            active.flags.add("turn:pc04_arcana_card_used")
         if field_replacement is not None:
             self._eject_field_card(active, field_replacement)
         active.hand.remove(ci)
@@ -1966,7 +2484,7 @@ class Engine:
             raise IllegalActionError("move_card only legal in MAIN step")
         if active.movement_right_count <= 0:
             raise IllegalActionError("no movement right left this turn")
-        if "cannot_move" in ci.flags or ci.card.cannot_move:
+        if "cannot_move" in ci.flags or ci.card.cannot_move or self._action_restricted(ci, "move"):
             raise IllegalActionError("card cannot move")
         if direction == "base_to_field":
             if ci not in active.base:
@@ -1991,6 +2509,8 @@ class Engine:
             self._return_blessings_to_base(ci, reserve_slots=1)
             self._reset_card_modifiers(ci)
             ci.area = AreaType.BASE
+            if ci.card.retreat_enters_rested:
+                ci.rested = True
             active.base.append(ci)
             self._record_zone_move(ci, AreaType.FIELD, AreaType.BASE)
             self.triggers.emit(EffectTiming.MOVE_TO_BASE,
@@ -2008,6 +2528,16 @@ class Engine:
             return False
         if mana not in active.base or target not in active.field:
             return False
+        for player in self.state.players:
+            if player is active:
+                continue
+            for source in player.field:
+                for effect in source.card.effects:
+                    if (effect.timing is EffectTiming.CONTINUOUS
+                            and effect.params.get("forbid_opponent_non_core_blessing")
+                            and (effect.active_areas is None or source.area in effect.active_areas)
+                            and mana.card.id != effect.params.get("core_card_id")):
+                        return False
         max_blessings = target.card.max_blessings
         if isinstance(max_blessings, bool) or not isinstance(max_blessings, int) or max_blessings < 0:
             raise ValueError(f"invalid max_blessings on {target.card.id}: {max_blessings!r}")
@@ -2021,9 +2551,32 @@ class Engine:
             "turn:pc02_ex02c_allow_rested_bless" in active.flags
             or any(ci.card.id == "colorless_04_02_02_03" for ci in active.field)
         )
-        if mana.rested and not allow_rested:
+        allow_rested_races: set[str] = set()
+        for source in active.field:
+            if source.area is not AreaType.FIELD:
+                continue
+            for effect in source.card.effects:
+                if (effect.timing is EffectTiming.CONTINUOUS
+                        and (effect.active_areas is None or source.area in effect.active_areas)
+                        and effect.params.get("allow_rested_bless")
+                        and (effect.condition is None or effect.condition(
+                            source, self.state, Context(controller=active, source=source)
+                        ))):
+                    race = effect.params.get("allow_rested_bless_race")
+                    if race:
+                        allow_rested_races.add(str(race))
+                    else:
+                        allow_rested = True
+        mana_matches_rested_race = bool(
+            allow_rested_races and allow_rested_races.intersection(mana.card.race_jp.split("|"))
+        )
+        if mana.rested and not (allow_rested or mana_matches_rested_race):
             return False
         if target.card.ignore_bless_conditions:
+            return True
+        if target.card.ignore_bless_condition is not None and bool(
+            target.card.ignore_bless_condition(target, mana, self.state)
+        ):
             return True
         bless_condition = mana.card.bless_condition
         if bless_condition is not None:
@@ -2033,6 +2586,19 @@ class Engine:
         from zz.pc02 import bless_condition_matches
 
         return bless_condition_matches(mana, target)
+
+    def convert_mana_to_core(self, owner: Player, target: CardInstance, *, source: CardInstance) -> None:
+        if (not isinstance(source, CardInstance) or target not in owner.base
+                or target.owner is not owner or target.area is not AreaType.BASE
+                or target.card.type in (CardType.F_MINION, CardType.B_MINION)
+                or self._mana_color_of(target) is not Color.COLORLESS):
+            raise IllegalActionError("Core conversion requires owned colorless non-Minion Base Mana")
+        from zz.cards import CARD_REGISTRY
+
+        before = copy(target)
+        target.card = CARD_REGISTRY["colorless_00_00_04_03"]
+        self._record_visual_event({"type": "evolution", "side": owner.side.name,
+                                   "cards": [{"before": before, "after": copy(target), "area": target.area.value}]})
 
     def transform_card(
             self,
@@ -2075,12 +2641,62 @@ class Engine:
         target.blessings.append(mana)
         owner.movement_right_count -= 1
         self._record_zone_move(mana, AreaType.BASE, AreaType.BLESSING)
+        self.record_status_applied(target, "buff")
         from zz.pc02 import on_base_mana_removed
 
         on_base_mana_removed(self, owner, mana, reason="bless")
         ctx = Context(controller=owner, source=target, target=mana)
         self.triggers.emit(EffectTiming.ON_BLESS, ctx)
         self.triggers.resolve_all()
+
+    def attach_blessing_from_outside(
+            self,
+            target: CardInstance,
+            card_id: str,
+            *,
+            source: CardInstance,
+            rested: bool = False,
+    ) -> CardInstance | None:
+        if not isinstance(source, CardInstance):
+            raise IllegalActionError("outside Blessing attachment requires a card effect source")
+        if target.area is not AreaType.FIELD or target not in target.owner.field:
+            return None
+        max_blessings = target.card.max_blessings
+        if isinstance(max_blessings, bool) or not isinstance(max_blessings, int) or max_blessings < 0:
+            raise ValueError(f"invalid max_blessings on {target.card.id}: {max_blessings!r}")
+        if len(target.blessings) >= max_blessings:
+            return None
+        from zz.cards import CARD_REGISTRY
+
+        resolved_id = self.pc03_current_card_id(target.owner, card_id)
+        blessing = CardInstance(
+            CARD_REGISTRY[resolved_id],
+            target.owner,
+            iid=self.state.allocate_iid(),
+            area=AreaType.BLESSING,
+            rested=rested,
+        )
+        target.blessings.append(blessing)
+        self._record_zone_move(blessing, AreaType.OUTSIDE, AreaType.BLESSING)
+        self.record_status_applied(target, "buff")
+        ctx = Context(controller=target.owner, source=target, target=blessing)
+        self.triggers.emit(EffectTiming.ON_BLESS, ctx)
+        self.triggers.resolve_all()
+        return blessing
+
+    def attach_core_from_outside(
+            self,
+            target: CardInstance,
+            *,
+            source: CardInstance,
+            rested: bool = False,
+    ) -> CardInstance | None:
+        return self.attach_blessing_from_outside(
+            target,
+            "colorless_00_00_04_03",
+            source=source,
+            rested=rested,
+        )
 
     def _finish_blessing_return(
             self,
@@ -2207,6 +2823,9 @@ class Engine:
         self._emit_enter_field(player, minion)
         return minion
 
+    def field_spawn_count_from_base_race(self, player: Player, race: str) -> int:
+        return min(FIELD_CAP, sum(race in mana.card.race_jp.split("|") for mana in player.base))
+
     def create_tokens(
             self,
             player: Player,
@@ -2229,6 +2848,13 @@ class Engine:
         """Put named cards into play, preserving card identity without summoning."""
         return self._create_field_cards(player, cards, source=source, rested=rested,
                                         optional=optional, count=count, as_tokens=False)
+
+    def create_minion_copy(self, player: Player, original: CardInstance, *, source: CardInstance) -> CardInstance:
+        if not isinstance(source, CardInstance) or original.card.type is not CardType.F_MINION:
+            raise IllegalActionError("copy requires a Field Minion card and effect source")
+        card = copy(original.card)
+        card.is_token = False
+        return self.create_field_minions(player, [card], source=source)[0]
 
     def _create_field_cards(
             self, player: Player, cards: Iterable[Card], *,
@@ -2462,6 +3088,12 @@ class Engine:
         self._emit_enter_field(player, ci)
         self.triggers.resolve_all()
 
+    def put_field_minion_from_deck(self, player: Player, ci: CardInstance, *, source: CardInstance,
+                                   rested: bool = False) -> None:
+        if not isinstance(source, CardInstance):
+            raise IllegalActionError("deck placement requires a card effect source")
+        self.summon_from_deck(player, ci, rested=rested)
+
     def morph_in_place(self, ci: CardInstance, new_card: Card) -> None:
         if ci.area is not AreaType.FIELD or ci not in ci.owner.field:
             raise IllegalActionError("only a field minion can transform")
@@ -2499,15 +3131,19 @@ class Engine:
         if resolve_triggers:
             self.triggers.resolve_all()
 
+    def can_move_field_minion_to_base(self, ci: CardInstance) -> bool:
+        return ci.area is AreaType.FIELD and ci in ci.owner.field and not self._movement_locked(ci)
+
     def move_target_to_base(
             self,
             ci: CardInstance,
             *,
             rested: bool = True,
             replace_base_iid: int | None = None,
+            source: CardInstance | None = None,
     ) -> None:
-        if ci.area is not AreaType.FIELD or ci not in ci.owner.field:
-            raise IllegalActionError("target is not in field")
+        if not self.can_move_field_minion_to_base(ci):
+            raise IllegalActionError("target cannot move from the field to base")
         if ci.card.is_token:
             self._remove_token_from_game(ci)
             return
@@ -2517,11 +3153,14 @@ class Engine:
         self._return_blessings_to_base(ci, reserve_slots=1)
         self._reset_card_modifiers(ci)
         ci.area = AreaType.BASE
-        ci.rested = rested
+        ci.rested = rested or bool(ci.card.retreat_enters_rested)
         owner.base.append(ci)
         self._record_zone_move(ci, AreaType.FIELD, AreaType.BASE)
-        self.triggers.emit(EffectTiming.MOVE_TO_BASE, Context(controller=owner, source=ci))
-        self.triggers.emit(TriggerTiming.MOVE_BACK, Context(controller=owner, source=ci))
+        forced_by_opponent = source is not None and source.owner is not owner
+        context = Context(controller=owner, source=ci)
+        self.triggers.emit(EffectTiming.MOVE_TO_BASE, context, forced_base_move=forced_by_opponent)
+        if not forced_by_opponent:
+            self.triggers.emit(TriggerTiming.MOVE_BACK, context)
         self.triggers.resolve_all()
 
     def select_base_replacement_iid(
@@ -2543,11 +3182,13 @@ class Engine:
             rested: bool = True,
             source: CardInstance | None = None,
     ) -> bool:
+        if not self.can_move_field_minion_to_base(ci):
+            return False
         if ci.card.is_token:
-            self.move_target_to_base(ci, rested=rested)
+            self.move_target_to_base(ci, rested=rested, source=source)
             return True
         replace_iid = self.select_base_replacement_iid(ci.owner, source)
-        self.move_target_to_base(ci, rested=rested, replace_base_iid=replace_iid)
+        self.move_target_to_base(ci, rested=rested, replace_base_iid=replace_iid, source=source)
         return True
 
     # ---- combat -------------------------------------------------------
@@ -2661,6 +3302,23 @@ class Engine:
         ) or not can_attack_or_move(ci) or "pc02r:cannot_move" in ci.flags
 
     def _action_restricted(self, target: CardInstance, action: str) -> bool:
+        if (
+            action == "move"
+            and target.area is AreaType.FIELD
+            and target.card.cannot_move_on_own_turn
+            and self.state.active is target.owner
+        ):
+            return True
+        if any(flag.startswith(f"pc04:action_lock:{action}:") for flag in target.flags):
+            return True
+        if (
+            action in {"attack", "block"}
+            and target.area is AreaType.FIELD
+            and target.card.type in (CardType.F_MINION, CardType.B_MINION)
+            and self._card_color(target.card) is not Color.COLORLESS
+            and self.TURN_COLORED_MINIONS_CANNOT_ATTACK_OR_BLOCK_FLAG in target.owner.flags
+        ):
+            return True
         for owner in self.state.players:
             for source in owner.field:
                 restriction = source.card.action_restriction
@@ -2712,13 +3370,15 @@ class Engine:
     def required_blockers(self, attacker: CardInstance, blockers: list[CardInstance]) -> list[CardInstance]:
         if not blockers:
             return []
+        forced_iid = next((flag.rsplit(":", 1)[1] for flag in attacker.flags
+                           if flag.startswith(("force_block_iid:", "battle:force_block_iid:"))), None)
+        if forced_iid is not None:
+            forced = next((blocker for blocker in blockers if str(blocker.iid) == forced_iid), None)
+            if forced is not None:
+                return [forced]
         must_blockers = [blocker for blocker in blockers if "turn:must_block" in blocker.flags]
         if must_blockers:
             return must_blockers
-        forced_iid = next((flag.split(":", 1)[1] for flag in attacker.flags if flag.startswith("force_block_iid:")), None)
-        if forced_iid is not None:
-            forced = next((blocker for blocker in blockers if str(blocker.iid) == forced_iid), None)
-            return [] if forced is None else [forced]
         if "must_be_blocked" in attacker.flags or "battle:must_be_blocked" in attacker.flags:
             return list(blockers)
         if any(source.card.id == "white_08_02_01_00" and source.owner is attacker.owner for source in attacker.owner.field):
@@ -2726,6 +3386,14 @@ class Engine:
         if "hunter_must_be_blocked" in attacker.owner.flags and "ハンター" in attacker.card.race_jp:
             return list(blockers)
         return []
+
+    def require_current_battle_blocker(self, *, attacker: CardInstance, target: CardInstance) -> None:
+        if (attacker.area is not AreaType.FIELD or attacker not in attacker.owner.field
+                or target.area is not AreaType.FIELD or target not in target.owner.field
+                or target.owner is attacker.owner):
+            raise IllegalActionError("forced blocker requires an attacker and opposing Field Minion")
+        attacker.flags = {flag for flag in attacker.flags if not flag.startswith("battle:force_block_iid:")}
+        attacker.flags.add(f"battle:force_block_iid:{target.iid}")
 
     def must_block(self, attacker: CardInstance, blockers: list[CardInstance]) -> bool:
         return bool(self.required_blockers(attacker, blockers))
@@ -2851,7 +3519,11 @@ class Engine:
             amount: int,
             damage_kind: str = "effect",
     ) -> None:
-        controller = source.owner if isinstance(source, CardInstance) else target.owner
+        controller = (
+            source.owner
+            if isinstance(source, CardInstance)
+            else target if isinstance(target, Player) else target.owner
+        )
         ctx = Context(controller=controller, source=source, target=target)
         setattr(ctx, "damage_kind", damage_kind)
         setattr(ctx, "damage_amount", amount)
@@ -2920,18 +3592,54 @@ class Engine:
         if resolve_triggers:
             self.triggers.resolve_all()
 
+    def declare_block(self, attacker: CardInstance, target: AttackTarget,
+                      blocker: CardInstance | None) -> CardInstance | None:
+        if attacker.area is not AreaType.FIELD:
+            return None
+        blockers = self.legal_blockers(attacker)
+        required = self.required_blockers(attacker, blockers)
+        if blocker is None and required:
+            blocker = required[0]
+        if blocker is None:
+            return None
+        if blocker not in blockers or (required and blocker not in required):
+            raise IllegalActionError("illegal blocker")
+        self.rest_target(blocker)
+        context = Context(controller=blocker.owner, source=blocker, target=attacker,
+                          attack_target=getattr(self, "_pc02_attack_target_override", target))
+        self.triggers.emit(EffectTiming.ON_BLOCK, context)
+        self.triggers.emit(TriggerTiming.ON_BLOCK, context)
+        self.triggers.emit(
+            EffectTiming.ON_BLOCKED,
+            Context(
+                controller=attacker.owner,
+                source=attacker,
+                target=blocker,
+                attack_target=getattr(self, "_pc02_attack_target_override", target),
+            ),
+        )
+        self.triggers.resolve_all()
+        return blocker
+
+    def _clear_battle_effects(self) -> None:
+        """Clear battle-scoped player/card flags and battle stat modifiers."""
+        for player in self.state.players:
+            player.flags = {flag for flag in player.flags if not flag.startswith("battle:")}
+            for zone in (player.field, player.base, player.hand, player.trash, player.deck, player.removed):
+                for ci in zone:
+                    ci.battle_bp_mod = 0
+                    ci.battle_dp_mod = 0
+                    ci.flags = {flag for flag in ci.flags if not flag.startswith("battle:")}
+
     def resolve_attack_after_flash(self, attacker: CardInstance, target: AttackTarget,
-                                   blocker: Optional[CardInstance] = None) -> dict[str, Any] | None:
+                                   blocker: Optional[CardInstance] = None, *,
+                                   block_declared: bool = False) -> dict[str, Any] | None:
         try:
+            if not block_declared:
+                blocker = self.declare_block(attacker, target, blocker)
             return self._resolve_attack_after_flash(attacker, target, blocker)
         finally:
-            for player in self.state.players:
-                player.flags = {flag for flag in player.flags if not flag.startswith("battle:")}
-                for zone in (player.field, player.base, player.hand, player.trash, player.deck, player.removed):
-                    for ci in zone:
-                        ci.battle_bp_mod = 0
-                        ci.battle_dp_mod = 0
-                        ci.flags = {flag for flag in ci.flags if not flag.startswith("battle:")}
+            self._clear_battle_effects()
 
     def _resolve_attack_after_flash(self, attacker: CardInstance, target: AttackTarget,
                                     blocker: Optional[CardInstance] = None) -> dict[str, Any] | None:
@@ -2942,21 +3650,9 @@ class Engine:
             delattr(self, "_pc02_attack_target_override")
         if attacker.area is not AreaType.FIELD:
             return
-        blockers = self.legal_blockers(attacker)
-        required_blockers = self.required_blockers(attacker, blockers)
-        if blocker is None:
-            blocker = required_blockers[0] if required_blockers else None
         if blocker is not None:
-            if blocker not in blockers:
-                raise IllegalActionError("illegal blocker")
-            if required_blockers and blocker not in required_blockers:
-                raise IllegalActionError("illegal blocker")
-            self.rest_target(blocker)
-            block_context = Context(controller=blocker.owner, source=blocker,
-                                    target=attacker, attack_target=target)
-            self.triggers.emit(EffectTiming.ON_BLOCK, block_context)
-            self.triggers.emit(TriggerTiming.ON_BLOCK, block_context)
-            self.triggers.resolve_all()
+            if blocker.area is not AreaType.FIELD:
+                return
             self._apply_player_blocked_attack_effects(attacker, blocker)
             # 4. Minion battle compares BP against BP.
             from zz.pc01r import battle_outcome_override
@@ -2979,11 +3675,14 @@ class Engine:
             attacker_death_blow = self._should_death_blow_destroy(attacker, blocker, self.state.active)
             blocker_death_blow = self._should_death_blow_destroy(blocker, attacker, self.state.active)
             spill_damage = max(0, self.effective_dp(attacker) - self.effective_dp(blocker))
+            penetrate_spill = (
+                atk_dest
+                and not blk_dest
+                and self.has_keyword(attacker, Keyword.PENETRATE)
+                and spill_damage > 0
+            )
             if atk_dest and not blk_dest:
                 self._emit_battle_win(attacker, blocker)
-                if self.has_keyword(attacker, Keyword.PENETRATE) and spill_damage > 0:
-                    # Penetrate is won-battle damage, so Minotauros sees it as DP damage.
-                    self._apply_penetrate_spill_to_original_target(attacker, target, spill_damage)
             elif blk_dest and not atk_dest:
                 self._emit_battle_win(blocker, attacker)
             self._enter_effect_resolution()
@@ -3005,6 +3704,10 @@ class Engine:
                     )
             finally:
                 self._leave_effect_resolution()
+            if penetrate_spill:
+                # Penetrate is won-battle damage, so Minotauros sees it as DP damage.
+                # The defeated blocker must already have left the Field.
+                self._apply_penetrate_spill_to_original_target(attacker, target, spill_damage)
             self.triggers.resolve_all()
             self._apply_death_blow(
                 attacker,
@@ -3161,8 +3864,17 @@ class Engine:
     ) -> None:
         if operation not in ("destroy", "battle"):
             raise ValueError(f"invalid destruction operation: {operation!r}")
-        if ci.area is AreaType.BASE and ci in ci.owner.base and ci.card.type not in (CardType.F_MINION, CardType.B_MINION):
-            self._eject_base_card(ci.owner, ci, reason="destroy")
+        if ci.area is AreaType.BASE and ci in ci.owner.base:
+            self.destroy_events.append(ci)
+            self._record_visual_event({
+                "type": "destroy",
+                "card": ci,
+                "fromArea": AreaType.BASE.value,
+                "cause": ("battle" if operation == "battle" else "self" if source is ci
+                          else "rule" if source is None else "effect"),
+                "sourceCard": visual_source if visual_source is not None else self._visual_source_card(source),
+            })
+            self._eject_base_card(ci.owner, ci, reason="destroy", record_zone_move=False)
             return
         if ci.area is not AreaType.FIELD:
             return
@@ -3190,6 +3902,7 @@ class Engine:
             effect_source=ci,
             effect_source_area=AreaType.FIELD,
         )
+        setattr(ctx, "destroy_return_to_hand", "pc04:destroy_return_to_hand" in ci.flags)
         # Destruction grants belong to the host before cleanup detaches its Mana.
         ctx.blessing_destroy_effects = self.triggers.capture_blessing_source_effects(ci, EffectTiming.ON_DESTROY, ctx)
         had_blessed_return = ci.card.id == "yellow_05_02_02_00" and bool(ci.blessings)
@@ -3212,6 +3925,14 @@ class Engine:
     def _resolve_destroy_event(self, ci: CardInstance, ctx: Context) -> None:
         self._resolve_source_effects(ci, EffectTiming.ON_DESTROY, ctx)
         self._resolve_source_triggers(ci, TriggerTiming.ON_DESTROY, ctx)
+        if getattr(ctx, "destroy_return_to_hand", False):
+            def return_destroyed(source: CardInstance, _state: GameState, _ctx: Context) -> None:
+                if source in source.owner.trash:
+                    self.add_to_hand(source.owner, source, from_area=AreaType.TRASH)
+
+            granted = EffectSpec(EffectTiming.ON_DESTROY, return_destroyed,
+                                 official_effect="このミニオンを手札に戻す。", official_timing="破壊時")
+            self.triggers.enqueue_source_effects(ci, EffectTiming.ON_DESTROY, ctx, [granted], after_pending=True)
         self.triggers.enqueue_captured_effects(ctx.blessing_destroy_effects)
         self.triggers.emit(EffectTiming.ON_DESTROY, ctx, exclude_instance=ci)
         self.triggers.emit(TriggerTiming.ON_DESTROY, ctx, exclude_instance=ci)
@@ -3269,9 +3990,7 @@ class Engine:
             for ci in active.hand:
                 if ci.card.type is CardType.B_MINION:
                     continue
-                from zz.pc02 import can_use_card
-
-                if not can_use_card(active, ci, self.state):
+                if not self.can_use_card(active, ci):
                     continue
                 cost = self.effective_cost(active, ci)
                 if not self._can_pay(active, cost, ci):
@@ -3456,10 +4175,8 @@ class Engine:
 
     def legal_flash_actions(self, player: Player) -> list[Action]:
         out = [Action(kind="flash_pass")]
-        from zz.pc02 import can_use_card
-
         for ci in player.hand:
-            if not can_use_card(player, ci, self.state):
+            if not self.can_use_card(player, ci):
                 continue
             flash_condition = getattr(ci.card, "flash_timing_condition", None)
             if (ci.card.type is CardType.MAGIC and ci.card.flash_timing_ok
@@ -3492,9 +4209,7 @@ class Engine:
             return "pass"
         if action.kind == "play_card":
             ci = self._find(player.hand, action.payload["iid"])
-            from zz.pc02 import can_use_card
-
-            if not can_use_card(player, ci, self.state):
+            if not self.can_use_card(player, ci):
                 raise IllegalActionError("card-specific use condition is not met")
             if ci.card.type is CardType.MAGIC:
                 flash_condition = getattr(ci.card, "flash_timing_condition", None)
@@ -3520,6 +4235,8 @@ class Engine:
             from zz.pc02 import consume_cost_override
 
             consume_cost_override(player, ci)
+            if "アルカナ" in ci.card.race_jp.split("|"):
+                player.flags.add("turn:pc04_arcana_card_used")
             if field_replacement is not None:
                 self._eject_field_card(player, field_replacement)
             player.hand.remove(ci)
@@ -3623,8 +4340,15 @@ class Engine:
             ]
         elif kind == "ally_minion":
             eligible = list(player.field)
-        elif kind == "ally_base":
+        elif kind in ("ally_base", "ally_mana"):
             eligible = list(player.base)
+        elif kind == "enemy_base":
+            opponent = self.state.players[1 - self.state.players.index(player)]
+            eligible = [ci for ci in opponent.base if ci.card.type is CardType.F_MINION]
+        elif kind == "ally_colorless_nonminion_mana":
+            eligible = [ci for ci in player.base
+                        if ci.card.type not in (CardType.F_MINION, CardType.B_MINION)
+                        and self._mana_color_of(ci) is Color.COLORLESS]
         elif kind == "ally_colorless_mana_token":
             eligible = [
                 ci for ci in player.base
@@ -3636,7 +4360,7 @@ class Engine:
                 if self.can_move_base_minion_to_field(player, ci)
             ]
         elif kind == "other_ally_minion":
-            eligible = list(player.field)
+            eligible = [ci for ci in player.field if source is None or ci is not source]
         elif kind == "ally_minion_cost_at_most_4":
             eligible = [
                 ci for ci in player.field
@@ -3679,6 +4403,8 @@ class Engine:
             ]
         elif kind == "trash_magic":
             eligible = [ci for ci in player.trash if ci.card.type is CardType.MAGIC]
+        elif kind == "trash_card":
+            eligible = list(player.trash)
         elif kind == "deck_base_minion":
             eligible = [
                 ci for ci in player.deck
@@ -3702,7 +4428,7 @@ class Engine:
                 ci for ci in player.trash
                 if ci.card.type is CardType.F_MINION
             ]
-        elif kind == "trash_minion":
+        elif kind in ("trash_minion", "ally_trash_minion"):
             eligible = [
                 ci for ci in player.trash
                 if ci.card.type in (CardType.B_MINION, CardType.F_MINION)
@@ -3741,6 +4467,8 @@ class Engine:
             ]
         elif kind == "deck_card":
             eligible = list(player.deck)
+        elif kind.startswith("top") and kind.endswith("_card") and kind[3:-5].isdigit():
+            eligible = list(player.deck[:int(kind[3:-5])])
         elif kind == "outside_card":
             contract = getattr(self, "_effect_target_contract", None)
             if contract is None or contract[0] is not source:
@@ -3769,10 +4497,13 @@ class Engine:
 
     def select_target(self, player: Player, kind: str, min_n: int = 1, max_n: int = 1,
                        filter_fn: Optional[Callable] = None,
-                       source: CardInstance | None = None) -> list:
-        """Defer target selection to the player's Policy."""
+                       source: CardInstance | None = None, *,
+                       all_targets: bool = False) -> list:
+        """Find eligible targets and ask the player's policy for explicit selections."""
         contract = getattr(self, "_effect_target_contract", None)
-        if contract is not None and source is contract[0] and kind == contract[1].target_kind:
+        matches_contract = (contract is not None and source is contract[0]
+                            and kind == contract[1].resolve_target_kind(source, self.state, contract[2]))
+        if matches_contract:
             from zz.effects import effect_target_filter
 
             declared_filter = effect_target_filter(self, contract[1], source=source)
@@ -3784,11 +4515,14 @@ class Engine:
             player,
             kind,
             filter_fn=filter_fn,
-            source=source,
+            source=None if all_targets else source,
         )
+        if all_targets:
+            # A global effect does not select the individual cards it affects.
+            return eligible
         # Declared effect targets resolve as far as possible. Costs and capacity
         # replacements use their own selection paths, not this effect contract.
-        if contract is not None and source is contract[0] and kind == contract[1].target_kind:
+        if matches_contract:
             min_n = min(min_n, len(eligible))
         policy = self.policy_for(player)
         previous_context = getattr(self, "_target_selection_context", None)
@@ -3805,6 +4539,11 @@ class Engine:
             from zz.pc02 import on_targets_selected
 
             on_targets_selected(self, player, source, selected)
+            if matches_contract:
+                for target in selected:
+                    if isinstance(target, CardInstance):
+                        self.triggers.emit(EffectTiming.ON_EFFECT_TARGETED,
+                                           Context(controller=contract[2].controller, source=source, target=target))
             return selected
         finally:
             if previous_context is None:
@@ -3930,6 +4669,8 @@ class Engine:
         origin, area = self._effect_selection_origin(source, effect=effect, context=ctx)
         if origin is None:
             raise RuntimeError(f"cannot capture detached granted effect from {source.iid}")
+        if effect.params.get("announcement_group") and not hasattr(ctx, "_displayed_effect_groups"):
+            ctx._displayed_effect_groups = set()
         captured = copy(ctx)
         captured.effect_carrier = source
         captured.effect_source = origin
@@ -3953,6 +4694,8 @@ class Engine:
             operation: str,
             effect_controller: Player | None = None,
     ) -> bool:
+        if not isinstance(target, CardInstance):
+            return False
         if operation == "select":
             target_is_in_play = (
                 target.area is AreaType.FIELD and target in target.owner.field
@@ -3966,7 +4709,13 @@ class Engine:
         controller = effect_controller or (source.owner if isinstance(source, CardInstance) else None)
         if controller is None or controller is target.owner:
             return False
+        if operation in {"select", "destroy"} and TEAM_ARMOR_FLAG in target.flags:
+            return True
         for protector in target.owner.field:
+            callback = protector.card.effect_protection
+            if callback is not None and callback(protector, target, operation, self.state):
+                return True
+        for protector in target.blessings:
             callback = protector.card.effect_protection
             if callback is not None and callback(protector, target, operation, self.state):
                 return True
@@ -4158,6 +4907,11 @@ class Engine:
     def rest_target(self, target) -> None:
         if not hasattr(target, "rested") or target.rested:
             return
+        contract = getattr(self, "_effect_target_contract", None)
+        source = contract[0] if contract is not None else None
+        if isinstance(target, CardInstance) and self.is_protected_from_card_effect(
+                target, source=source, operation="rest"):
+            return
         target.rested = True
         if isinstance(target, CardInstance) and target.card.type in (CardType.F_MINION, CardType.B_MINION):
             if target not in self._pending_rest_minions:
@@ -4174,7 +4928,11 @@ class Engine:
         if flags is None:
             flags = set()
             setattr(target, "flags", flags)
-        flags.add(self._skip_refresh_flag(side))
+        flag = self._skip_refresh_flag(side)
+        if isinstance(target, (CardInstance, ForceInstance)):
+            self.apply_status_flag(target, flag, "debuff")
+        else:
+            flags.add(flag)
 
     def _refresh_rest_state(self, active: Player, target) -> None:
         flags = getattr(target, "flags", None)
@@ -4187,16 +4945,65 @@ class Engine:
     def _minion_activation_lock_flag(self, player: Player) -> str:
         return f"turn:zz03c_minions_cannot_activate:{self.state.turn}:{player.side.name}"
 
+    def _opponent_refresh_lock_source(self, target: Any) -> CardInstance | None:
+        if (not isinstance(target, CardInstance) or target.area is not AreaType.FIELD
+                or target.card.type not in (CardType.F_MINION, CardType.B_MINION)):
+            return None
+        for owner in self.state.players:
+            if owner is target.owner:
+                continue
+            for source in owner.field:
+                if source.area is not AreaType.FIELD:
+                    continue
+                for effect in source.card.effects:
+                    if (
+                        effect.timing is EffectTiming.CONTINUOUS
+                        and effect.params.get("lock_opponent_minion_refresh")
+                        and (effect.active_areas is None or source.area in effect.active_areas)
+                        and (
+                            effect.condition is None
+                            or effect.condition(
+                                source,
+                                self.state,
+                                Context(controller=source.owner, source=source, target=target),
+                            )
+                        )
+                    ):
+                        return source
+        return None
+
     def _minion_activation_locked(self, target: Any) -> bool:
         if isinstance(target, ForceInstance):
             return self._standby_activation_lock_until_turn(target) is not None
         if (not isinstance(target, CardInstance) or target.area is not AreaType.FIELD
                 or target.card.type not in (CardType.F_MINION, CardType.B_MINION)):
             return False
-        return (
+        if (
             self._minion_activation_lock_flag(target.owner) in target.owner.flags
             or self._standby_activation_lock_until_turn(target) is not None
-        )
+        ):
+            return True
+        for owner in self.state.players:
+            for source in owner.field:
+                if source.area is not AreaType.FIELD:
+                    continue
+                for effect in source.card.effects:
+                    if (
+                        effect.timing is EffectTiming.CONTINUOUS
+                        and effect.params.get("lock_opponent_minion_refresh")
+                        and (effect.active_areas is None or source.area in effect.active_areas)
+                        and source.owner is not target.owner
+                        and (
+                            effect.condition is None
+                            or effect.condition(
+                                source,
+                                self.state,
+                                Context(controller=source.owner, source=source, target=target),
+                            )
+                        )
+                    ):
+                        return True
+        return False
 
     def _standby_activation_lock_flag(self, player: Player) -> str:
         return f"cannot_activate_until_standby_end:{player.side.name}"
@@ -4235,6 +5042,8 @@ class Engine:
         target.flags = {flag for flag in target.flags if not flag.startswith(prefix)}
         target.flags.add(self._standby_activation_lock_flag(target.owner))
         target.flags.add(f"{prefix}{until_turn}")
+        if until_turn != previous_until_turn:
+            self.record_status_applied(target, "debuff")
 
     def _skip_refresh_flag(self, side: Side) -> str:
         return f"skip_refresh:{side.name}"
@@ -4290,9 +5099,9 @@ class Engine:
 
     def _resolve_source_effects(self, ci: CardInstance, timing: EffectTiming, ctx: Context) -> None:
         for index, effect in enumerate(ci.card.effects):
-            if self.pc03_summon_effect_suppressed(ci, timing):
-                continue
             if effect.timing is not timing:
+                continue
+            if self.is_summon_effect_suppressed(ci, timing, effect):
                 continue
             if isinstance(effect, EffectSpec) and effect_once_per_turn_used(effect, ci):
                 continue
@@ -4399,13 +5208,17 @@ class Engine:
             raise IllegalActionError("force ability can only be granted to a field minion")
         if force_id not in ALL_FORCES:
             raise IllegalActionError(f"unknown force ability: {force_id}")
+        marker = f"granted_force_ability:{force_id}"
+        newly_granted = marker not in source.flags
         self._remove_granted_force_ability(source)
         source.flags = {
             flag for flag in source.flags
             if not flag.startswith("granted_force_ability:")
         }
-        source.flags.add(f"granted_force_ability:{force_id}")
+        source.flags.add(marker)
         self._register_granted_force_ability(source, force_id)
+        if newly_granted:
+            self.record_status_applied(source, "buff")
 
     def _remove_granted_force_ability(self, source: CardInstance) -> None:
         self._passive_modifiers = [
@@ -4450,7 +5263,8 @@ class Engine:
             effects.append({"kind": kind, "bpDelta": bp_delta, "dpDelta": dp_delta, **metadata})
 
         for mana in ci.blessings:
-            add("blessing_stats", mana.card.bp, mana.card.dp, source=mana)
+            add("blessing_stats", mana.card.bp + getattr(mana.card, "boost_bp", 0),
+                mana.card.dp + getattr(mana.card, "boost_dp", 0), source=mana)
         if ci.area is AreaType.FIELD:
             for kind, fn in self._passive_modifiers:
                 if kind == "force_passive":

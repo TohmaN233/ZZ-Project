@@ -1,0 +1,203 @@
+{
+  "schema_version": 1,
+  "scenario_id": "red_00_00_04_06_positive",
+  "card_id": "red_00_00_04_06",
+  "scenario_kind": "positive",
+  "official_rule": "JP: 加護：「BS」＋コスト3以上\\n《付与能力》\\n【アタック時】\\n自分はカードを1枚引き、相手のBP300以下のミニオン1体を破壊する。 EN: Boost: BS + Cost 3 or Higher\\n<Boost Ability> [When Attacking]\\nDraw one card, and destroy one of your\\nopponent's minions with 300BP or lower.",
+  "setup": [
+    {
+      "path": "/api/debug/setup",
+      "payload": {
+        "cardId": "red_00_00_04_06",
+        "zone": "base",
+        "seed": 4078761632,
+        "playerForces": [
+          "force_sho",
+          "force_chi"
+        ],
+        "opponentForces": [
+          "force_sho",
+          "force_chi"
+        ],
+        "compactBoard": true,
+        "nonMinionManaOnly": false
+      },
+      "capture": {
+        "primary": {
+          "path": "state.players.human.base",
+          "where": {
+            "cardId": "red_00_00_04_06"
+          },
+          "field": "iid"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P1",
+        "forceIndex": 0,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P1",
+        "forceIndex": 1,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P2",
+        "forceIndex": 0,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P2",
+        "forceIndex": 1,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "red_04_01_04_00",
+        "side": "P1",
+        "zone": "field"
+      },
+      "capture": {
+        "host": {
+          "path": "debug.added.iid"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "red_00_01_04_00",
+        "side": "P2",
+        "zone": "field"
+      },
+      "capture": {
+        "weak": {
+          "path": "debug.added.iid"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "red_04_01_04_00",
+        "side": "P2",
+        "zone": "field"
+      }
+    },
+    {
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "blue_00_01_00_00",
+        "side": "P1",
+        "zone": "deck"
+      }
+    },
+    {
+      "path": "/api/debug/fixed-board",
+      "payload": {
+        "activeSide": "P1",
+        "controlBoth": true,
+        "preserveBoard": true,
+        "step": "main"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "Bless the qualifying BS Minion",
+      "prompt_kind": "main_action",
+      "select": {
+        "kind": "bless",
+        "iid": "$primary",
+        "target_iid": "$host"
+      }
+    },
+    {
+      "name": "Attack with the blessed Minion",
+      "prompt_kind": "main_action",
+      "select": {
+        "kind": "attack",
+        "iid": "$host"
+      }
+    },
+    {
+      "name": "Choose an opponent Force",
+      "prompt_kind": "attack_target",
+      "select": {
+        "kind": "force",
+        "forceId": "force_sho"
+      }
+    },
+    {
+      "name": "Destroy the opponent Minion at 300 BP or less",
+      "prompt_kind": "effect_target",
+      "select": {
+        "kind": "effect_target",
+        "cardIid": "$weak"
+      }
+    }
+  ],
+  "assertions": [
+    {
+      "name": "The Bless remains attached and gives +200 BP",
+      "path": "state.players.human.field",
+      "op": "any_where",
+      "where": {
+        "cardId": "red_04_01_04_00",
+        "effectiveBp": 700,
+        "blessings": {
+          "contains": [
+            {
+              "cardId": "red_00_00_04_06"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "The eligible weak enemy is destroyed",
+      "path": "state.players.opponent.field",
+      "op": "count_where",
+      "value": 0,
+      "where": {
+        "cardId": "red_00_01_04_00"
+      }
+    },
+    {
+      "name": "The high-BP enemy remains",
+      "path": "state.players.opponent.field",
+      "op": "count_where",
+      "value": 1,
+      "where": {
+        "cardId": "red_04_01_04_00"
+      }
+    },
+    {
+      "name": "The attack trigger draws one card",
+      "path": "state.players.human.hand",
+      "op": "count_where",
+      "value": 1,
+      "where": {
+        "cardId": "blue_00_01_00_00"
+      }
+    }
+  ]
+}

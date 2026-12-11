@@ -28,12 +28,14 @@ def build_card(row: dict[str, Any]):
             build_effect(
                 "place_colorless_mana", EffectTiming.ON_TRANSFORM,
                 condition=_self_source, rested=True, mana_color=Color.GREEN,
+                announcement_group="transform",
                 official_effect="緑マナ2つをレスト状態でベースに置く。",
                 official_timing="変形時", active_areas=(AreaType.FIELD,),
             ),
             build_effect(
                 "place_colorless_mana", EffectTiming.ON_TRANSFORM,
                 condition=_self_source, rested=True, mana_color=Color.GREEN,
+                announcement_group="transform",
                 official_effect="緑マナ2つをレスト状態でベースに置く。",
                 official_timing="変形時", active_areas=(AreaType.FIELD,),
             ),
@@ -44,6 +46,7 @@ def build_card(row: dict[str, Any]):
                 target_kind="enemy_minion",
                 max_cost=3,
                 only_rested=True,
+                announcement_group="transform",
                 official_effect="相手のレスト状態である、コスト3以下のミニオン1体を破壊する。",
                 official_timing="変形時",
                 active_areas=(AreaType.FIELD,),

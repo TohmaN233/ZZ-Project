@@ -21,6 +21,7 @@ from zz.engine import BASE_CAP, FIELD_CAP, Engine, GameOver, IllegalActionError,
 from zz.effects import EffectSpec, EffectTiming, TIMING_LABELS, effect_target_filter
 from zz.enums import AreaType, AttackTargetKind, CardType, Color, Keyword, Side, Step, TriggerTiming
 from zz.forces import ALL_FORCES, Force
+from zz.keyword_rules import cooperation_requirement
 from zz.model import Action, AttackTarget, Card, CardInstance, Context, ForceInstance, GameState, Player
 from zz.web.assets import AssetIndex
 from zz.web.profiles import normalize_profile, profile_dto
@@ -42,6 +43,7 @@ LOOK_WINDOW_SIZES = {
     "pc02_fossil_dragon": 3,
     "top3_magic": 3,
     "top3_card": 3,
+    "top7_card": 7,
 }
 
 MANA_COLOR_CHOICES = [
@@ -116,6 +118,7 @@ class _AttackFlow:
     target: AttackTarget
     priority: Player
     passes: int = 0
+    blocker: CardInstance | None = None
 
 
 class GameSession:
@@ -180,6 +183,7 @@ class GameSession:
         self._codeman_trace_snapshots: list[dict[str, Any]] = []
         self._public_reveals: list[dict[str, Any]] = []
         self._animation_events: list[dict[str, Any]] = []
+        self._status_animation_id = 0
         self._visual_snapshot: dict[str, Any] | None = None
         self._game_over: dict | None = None
         self._attack: _AttackFlow | None = None
@@ -1030,6 +1034,16 @@ class GameSession:
         self._visual_snapshot = self._visual_state_snapshot()
 
     def _queue_animation_event(self, event: dict[str, Any]) -> None:
+        if event.get("type") == "status_applied":
+            if self._animation_events and self._animation_events[-1].get("type") == "status_applied":
+                last = self._animation_events[-1]
+                targets = last["targets"]
+                additions = [target for target in event["targets"] if target not in targets]
+                if additions:
+                    self._animation_events[-1] = {**last, "targets": targets + additions}
+                return
+            self._status_animation_id += 1
+            event = {**event, "statusId": self._status_animation_id, "targets": list(event["targets"])}
         if event.get("type") == "refresh" and self._animation_events:
             last = self._animation_events[-1]
             if last.get("type") == "refresh" or (
@@ -1081,15 +1095,25 @@ class GameSession:
         current_markers: tuple[str, ...] = ()
         current_lines: list[str] = []
         marker_pattern = re.compile(r"【([^】]+)】|［([^］]+)］|\[([^\]]+)\]")
-        timing_markers = {"常時", "常时", "Passive", "自分のターン", "相手のターン"}
+        timing_markers = {
+            "常時", "常时", "Passive", "自分のターン", "相手のターン",
+            "自己回合", "对手回合", "On Your Turn", "On Opponent's Turn", "On Your Opponent's Turn",
+        }
         for timing, label in TIMING_LABELS.items():
             timing_markers.update(self._effect_marker_candidates(timing, label))
         timing_markers = {marker.casefold() for marker in timing_markers}
         quote_closers: list[str] = []
         grant_body = False
         quote_pairs = {"「": "」", "『": "』", "“": "”", '"': '"'}
+        zone_only = re.compile(r"^(?:《[^》]+》|<[^>]+>)$")
+        pending_zone_lines: list[str] = []
         for line in lines:
             stripped = line.strip()
+            # A standalone zone tag belongs to the following clause, not the
+            # clause that happened to precede it.
+            if not quote_closers and not grant_body and zone_only.fullmatch(stripped):
+                pending_zone_lines.append(stripped)
+                continue
             # Only a top-level heading opens a clause. Bracketed keywords in
             # its body and quoted timings in granted abilities stay with it.
             heading = re.sub(r"^(?:《[^》]+》|<[^>]+>)\s*", "", stripped)
@@ -1099,8 +1123,8 @@ class GameSession:
                 while match := marker_pattern.match(heading, position):
                     raw_markers.append(next(part for part in match.groups() if part))
                     position = match.end()
-                    while position < len(heading) and heading[position].isspace():
-                        position += 1
+                    separator = re.match(r"\s*(?:[&＆/／]\s*)?", heading[position:])
+                    position += separator.end()
             marker_parts: list[str] = []
             for marker in raw_markers:
                 marker_parts.append(marker)
@@ -1110,7 +1134,14 @@ class GameSession:
                 if current_markers or current_lines:
                     segments.append((current_markers, current_lines))
                 current_markers = markers
-                current_lines = [stripped]
+                current_lines = [*pending_zone_lines, stripped]
+                pending_zone_lines = []
+            elif pending_zone_lines:
+                if current_markers or current_lines:
+                    segments.append((current_markers, current_lines))
+                current_markers = ()
+                current_lines = [*pending_zone_lines, stripped]
+                pending_zone_lines = []
             else:
                 current_lines.append(stripped)
             for char in stripped:
@@ -1120,6 +1151,13 @@ class GameSession:
                     quote_closers.append(quote_pairs[char])
             if re.search(r"(?:receives?|gains?|give|grant).*(?:following abilities|following ability)", stripped, re.I):
                 grant_body = True
+        if pending_zone_lines:
+            if current_markers or current_lines:
+                segments.append((current_markers, current_lines))
+                current_markers = ()
+                current_lines = list(pending_zone_lines)
+            else:
+                current_lines.extend(pending_zone_lines)
         if current_markers or current_lines:
             segments.append((current_markers, current_lines))
         return [
@@ -1157,6 +1195,8 @@ class GameSession:
             "デッキから破棄された時": ("从卡组废弃时", "When Discarded from Deck"),
             "移動時": ("移动时", "When Moving"),
             "後退時": ("后退时", "When Retreating"),
+            "自分のターン": ("自己回合", "On Your Turn"),
+            "相手のターン": ("对手回合", "On Opponent's Turn", "On Your Opponent's Turn"),
             "自分のターン開始時": ("自己回合开始时", "自己的回合开始时", "At the Start of Your Turn"),
             "自分のターン終了時": ("自己回合结束时", "自己的回合结束时", "At the End of Your Turn"),
         }
@@ -1181,7 +1221,7 @@ class GameSession:
         timing = getattr(effect, "timing", getattr(effect, "when", None))
         continuous_markers = {"常時", "自分のターン", "相手のターン"}
         timing_label = getattr(effect, "official_timing", None) or TIMING_LABELS.get(timing)
-        if timing is EffectTiming.CONTINUOUS or timing_label in continuous_markers:
+        if timing is EffectTiming.CONTINUOUS:
             return None, None
         official_effect = getattr(effect, "official_effect", None)
         official_condition = getattr(effect, "official_condition", None)
@@ -1193,14 +1233,89 @@ class GameSession:
             return fallback, None
         wanted = self._effect_marker_candidates(timing, timing_label)
         wanted.update(self._effect_marker_candidates(None, official_condition))
+        wanted_lower = {marker.casefold() for marker in wanted}
+
+        def _norm_clause_text(text: str | None) -> str:
+            return re.sub(r"[\s。．、,.\u3000]+", "", text or "").casefold()
+
+        def _matching_segments(text_block: str) -> list[tuple[int, tuple[str, ...], str]]:
+            parsed = self._effect_text_segments(text_block)
+            return [
+                (index, markers, segment)
+                for index, (markers, segment) in enumerate(parsed)
+                if wanted_lower.intersection(marker.casefold() for marker in markers)
+            ]
+
+        def _text_match_ordinal(candidates: list[tuple[int, tuple[str, ...], str]]) -> int | None:
+            norm_effect = _norm_clause_text(official_effect)
+            norm_cond = _norm_clause_text(official_condition)
+            if not norm_effect and not norm_cond:
+                return None
+            scored: list[tuple[int, int]] = []
+            for pos, (_idx, _markers, segment) in enumerate(candidates):
+                norm_seg = _norm_clause_text(segment)
+                score = 0
+                if norm_effect and norm_effect in norm_seg:
+                    score += 2
+                if norm_cond and norm_cond in norm_seg:
+                    score += 1
+                if score > 0:
+                    scored.append((score, pos))
+            if not scored:
+                return None
+            max_score = max(score for score, _pos in scored)
+            best = [pos for score, pos in scored if score == max_score]
+            return best[0] if len(best) == 1 else None
+
+        def _pick_candidate(candidates: list[tuple[int, tuple[str, ...], str]]) -> tuple[str | None, int | None]:
+            if not candidates:
+                return None, None
+            if len(candidates) == 1:
+                idx, markers, segment = candidates[0]
+                if timing is EffectTiming.CONTINUOUS and continuous_markers.intersection(markers):
+                    return None, None
+                return segment, idx
+            chosen_pos = _text_match_ordinal(candidates)
+            if chosen_pos is None:
+                jp_ability = card_japanese_ability(ci.card)
+                if jp_ability and jp_ability != ability:
+                    jp_candidates = _matching_segments(jp_ability)
+                    if jp_candidates:
+                        chosen_pos = _text_match_ordinal(jp_candidates)
+            if chosen_pos is None:
+                card_effects = getattr(ci.card, "effects", ()) or ()
+                matching_effects = [
+                    eff for eff in card_effects
+                    if getattr(eff, "timing", getattr(eff, "when", None)) is not EffectTiming.CONTINUOUS
+                    and {
+                        marker.casefold()
+                        for marker in self._effect_marker_candidates(
+                            getattr(eff, "timing", getattr(eff, "when", None)),
+                            getattr(eff, "official_timing", None),
+                        )
+                    }.intersection(wanted_lower)
+                ]
+                for ord_idx, eff in enumerate(matching_effects):
+                    if eff is effect:
+                        chosen_pos = ord_idx
+                        break
+            if chosen_pos is None or chosen_pos >= len(candidates):
+                chosen_pos = 0
+            idx, markers, segment = candidates[chosen_pos]
+            if timing is EffectTiming.CONTINUOUS and continuous_markers.intersection(markers):
+                return None, None
+            return segment, idx
+
         segments = self._effect_text_segments(ability)
         if not segments:
             return ability, None
-        for index, (markers, segment) in enumerate(segments):
-            if {marker.casefold() for marker in wanted}.intersection(marker.casefold() for marker in markers):
-                if continuous_markers.intersection(markers):
-                    return None, None
-                return segment, index
+        top_candidates = [
+            (index, markers, segment)
+            for index, (markers, segment) in enumerate(segments)
+            if wanted_lower.intersection(marker.casefold() for marker in markers)
+        ]
+        if top_candidates:
+            return _pick_candidate(top_candidates)
         # A granted callback later resolves under the timing inside its quoted
         # rule, while the granting callback above keeps the complete parent.
         granted_texts = [
@@ -1211,14 +1326,24 @@ class GameSession:
         if following:
             granted_texts.append(following.group(1))
         for granted in granted_texts:
-            for markers, segment in self._effect_text_segments(granted):
-                if {marker.casefold() for marker in wanted}.intersection(marker.casefold() for marker in markers):
-                    if not continuous_markers.intersection(markers):
-                        return segment, None
+            granted_candidates = _matching_segments(granted)
+            if granted_candidates:
+                segment, _ = _pick_candidate(granted_candidates)
+                if segment is not None:
+                    return segment, None
         return None, None
 
     def _effect_event_texts(self, ci: CardInstance, effect: Any, ctx: Context | None = None) -> dict[str, str]:
         abilities = self._card_ability_by_language(ci)
+        condition = getattr(effect, "official_condition", None)
+        if getattr(effect, "template_id", None) == "draw_cards" and cooperation_requirement(condition or ""):
+            zh_header = next((line for line in abilities["zh"].splitlines() if "连携" in line), "【连携】")
+            en_header = next((line for line in abilities["en"].splitlines() if line.startswith("Chain:")), "[Chain]")
+            return {
+                "jp": f"{condition}\n{effect.official_effect}",
+                "zh": f"{zh_header}\n抽一张牌。",
+                "en": f"{en_header}\nDraw one card.",
+            }
         jp_text, _ = self._matched_effect_segment(ci, effect, abilities["jp"] or abilities["en"])
         if not jp_text:
             return {}
@@ -1299,13 +1424,16 @@ class GameSession:
             }
         if event_type == "destroy":
             ci = event["card"]
-            return {
+            animation_event = {
                 "type": "destroy",
                 "side": ci.owner.side.name,
                 "card": serialize_card(self.engine, ci, self.asset_index),
                 "cause": event["cause"],
                 "sourceCard": event["sourceCard"],
             }
+            if event.get("fromArea"):
+                animation_event["fromArea"] = event["fromArea"]
+            return animation_event
         if event_type == "zone_move":
             ci = event["card"]
             from_area = event["from"]
@@ -1348,7 +1476,7 @@ class GameSession:
                 animation_event["side"] = ci.owner.side.name
                 animation_event["cards"].append(serialize_card(self.engine, ci, self.asset_index))
             return animation_event
-        if event_type in {"turn_begin", "phase", "damage", "heal"}:
+        if event_type in {"turn_begin", "phase", "damage", "heal", "status_applied"}:
             return dict(event)
         return None
 
@@ -2004,6 +2132,8 @@ class GameSession:
             return False
         if self._attack is not None:
             flow = self._attack
+            if flow.blocker is not None:
+                return False
             if flow.attacker.area is not AreaType.FIELD:
                 return False
             if self._is_user_controlled(flow.attacker.owner):
@@ -2180,8 +2310,9 @@ class GameSession:
                 self._begin_deferred_play_effect(actor, action, "main")
                 return
             kind = self._target_kind_for_action(action, actor)
+            chooser = self._other_player(actor) if effect.params.get("target_chooser") == "opponent" else actor
             eligible = (
-                self._eligible_targets(actor, kind, action, effect, source_ci=source)
+                self._eligible_targets(chooser, kind, action, effect, source_ci=source)
                 if kind is not None
                 else []
             )
@@ -2194,9 +2325,10 @@ class GameSession:
                     "player": actor,
                     "effect": effect,
                     "source": source,
+                    "target_chooser": chooser,
                 }
                 self._prompt_effect_target(
-                    actor,
+                    chooser,
                     kind,
                     action,
                     target_count,
@@ -2205,7 +2337,7 @@ class GameSession:
                 )
                 return
             followup_kind = effect.params.get("followup_target_kind") if isinstance(effect, EffectSpec) else None
-            if followup_kind:
+            if followup_kind and not effect.optional:
                 followup_count = self._followup_target_count(actor, effect)
                 followup_eligible = self._eligible_targets(
                     actor, str(followup_kind), action, None, source_ci=source
@@ -2271,8 +2403,10 @@ class GameSession:
             and attack_target_count > 0
             and bool(self._eligible_targets(attacker.owner, effect_kind, None, effect, source_ci=attacker))
         )
-        self.engine.declare_attack(attacker, target, resolve_triggers=not defer_attack_effect)
+        self.engine.declare_attack(attacker, target, resolve_triggers=False)
         self._queue_attack_animation_event(attacker, target)
+        if not defer_attack_effect:
+            self.engine.triggers.resolve_all()
         self._record_visual_changes(before)
         self._attack = _AttackFlow(
             attacker=attacker,
@@ -2305,7 +2439,11 @@ class GameSession:
             if self._drain_or_prompt_blessing_returns():
                 return
             flow = self._attack
+            if flow.blocker is not None:
+                self._finish_blocker(flow.blocker)
+                return
             if flow.attacker.area is not AreaType.FIELD:
+                self.engine._clear_battle_effects()
                 self.engine._flash_ctx = None
                 self._attack = None
                 return
@@ -2367,8 +2505,9 @@ class GameSession:
                 self._begin_deferred_play_effect(player, action, "flash")
                 return
             kind = self._target_kind_for_action(action, player)
+            chooser = self._other_player(player) if effect.params.get("target_chooser") == "opponent" else player
             eligible = (
-                self._eligible_targets(player, kind, action, effect, source_ci=source)
+                self._eligible_targets(chooser, kind, action, effect, source_ci=source)
                 if kind is not None
                 else []
             )
@@ -2381,9 +2520,10 @@ class GameSession:
                     "player": player,
                     "effect": effect,
                     "source": source,
+                    "target_chooser": chooser,
                 }
                 self._prompt_effect_target(
-                    player,
+                    chooser,
                     kind,
                     action,
                     target_count,
@@ -2452,19 +2592,19 @@ class GameSession:
 
     def _resolve_blocker(self, blocker: CardInstance | None) -> None:
         flow = self._attack
-        blockers = self.engine.legal_blockers(flow.attacker)
-        required_blockers = self.engine.required_blockers(flow.attacker, blockers)
-        if blocker is None and required_blockers:
-            blocker = required_blockers[0]
-        if blocker is not None:
-            if blocker not in blockers:
-                raise IllegalActionError("illegal blocker")
-            if required_blockers and blocker not in required_blockers:
-                raise IllegalActionError("illegal blocker")
         before = self._visual_state_snapshot()
-        if blocker is not None:
+        flow.blocker = self.engine.declare_block(flow.attacker, flow.target, blocker)
+        self._record_visual_changes(before)
+        if self.prompt is None:
+            self._finish_blocker(flow.blocker)
+
+    def _finish_blocker(self, blocker: CardInstance | None) -> None:
+        flow = self._attack
+        before = self._visual_state_snapshot()
+        if (blocker is not None and blocker.area is AreaType.FIELD
+                and flow.attacker.area is AreaType.FIELD):
             self._queue_block_animation_event(flow.attacker, blocker)
-        battle = self.engine.resolve_attack_after_flash(flow.attacker, flow.target, blocker)
+        battle = self.engine.resolve_attack_after_flash(flow.attacker, flow.target, blocker, block_declared=True)
         self._record_visual_changes(before)
         self.engine._flash_ctx = None
         self._attack = None
@@ -2660,6 +2800,25 @@ class GameSession:
             return []
         return list(pending.get("first_targets") or [])
 
+    def _exclude_followup_protected_targets(
+            self,
+            targets: list[Any],
+            effect: EffectSpec | None,
+            source: CardInstance | None,
+    ) -> list[Any]:
+        operation = effect.params.get("followup_protection_operation") if isinstance(effect, EffectSpec) else None
+        if not isinstance(operation, str) or not operation or source is None:
+            return list(targets)
+        return [
+            target for target in targets
+            if not isinstance(target, CardInstance)
+            or not self.engine.is_protected_from_card_effect(
+                target,
+                source=source,
+                operation=operation,
+            )
+        ]
+
     def _extra_targets_if_own_color_race(self, player: Player, effect: EffectSpec | None) -> int:
         if effect is None:
             return 0
@@ -2687,6 +2846,19 @@ class GameSession:
         return isinstance(effect, EffectSpec) and bool(effect.params.get("choose_mana_color"))
 
     def _prompt_mana_color_choice(self, player: Player, source: CardInstance | None, effect: EffectSpec | None) -> None:
+        allowed_raw = effect.params.get("allowed_mana_colors") if effect is not None else None
+        allowed_colors: set[Color] | None = None
+        if allowed_raw is not None:
+            allowed_colors = {
+                color if isinstance(color, Color) else Color[str(color).upper()]
+                for color in allowed_raw
+            }
+        color_choices = [
+            color for color in MANA_COLOR_CHOICES
+            if allowed_colors is None or color in allowed_colors
+        ]
+        if not color_choices:
+            raise ValueError(f"allowed_mana_colors produced no choices: {allowed_raw!r}")
         options = [
             (
                 f"color_{color.name.lower()}",
@@ -2701,7 +2873,7 @@ class GameSession:
                     "ownerSide": player.side.name,
                 },
             )
-            for color in MANA_COLOR_CHOICES
+            for color in color_choices
         ]
         self._set_prompt("effect_target", "Choose mana color", options)
         self.prompt["choiceKind"] = "mana_color"
@@ -2729,7 +2901,23 @@ class GameSession:
             self._prompted_trigger_resolution = None
             return False
         player = source.owner
-        if not self._is_user_controlled(player):
+        if (effect.template_id == "move_to_base_targets" and effect.params.get("all_targets")
+                and effect.target_kind == "enemy_minion"):
+            targets = self.engine.select_target(player, effect.target_kind, source=source, all_targets=True)
+            groups = self._base_replacement_groups_for_effect(player, {"effect": effect}, targets)
+            if groups and self._is_user_controlled(groups[0][0]):
+                owner, count = groups[0]
+                self.engine._announce_effect_event(source, effect, pending.context)
+                self._pending_effect = {
+                    "mode": "trigger_deferred", "stage": "base_replacement",
+                    "player": player, "source": source, "effect": effect, "context": pending.context,
+                }
+                self._prompt_effect_target(owner, "ally_base", None, count, source_ci=source)
+                return True
+        chooser = (self._other_player(player)
+                   if self._effect_needs_target_choice(effect) and effect.params.get("target_chooser") == "opponent"
+                   else player)
+        if not self._is_user_controlled(chooser):
             return False
         self.engine._announce_effect_event(source, effect, pending.context)
         if not effect.optional and effect.pre_target_fn is not None:
@@ -2782,10 +2970,12 @@ class GameSession:
             replacement_count = self._field_replacements_needed_for_effect(player, {"effect": effect}, [])
             replacement_kind = "ally_minion"
             replacement_stage = "field_replacement"
-            if replacement_count <= 0 and effect.template_id == "place_colorless_mana" and len(player.base) >= BASE_CAP:
-                replacement_count = 1
-                replacement_kind = "ally_base"
-                replacement_stage = "base_replacement"
+            if replacement_count <= 0:
+                generated_base_count = self._generated_base_replacement_count(player, effect)
+                if generated_base_count > 0:
+                    replacement_count = generated_base_count
+                    replacement_kind = "ally_base"
+                    replacement_stage = "base_replacement"
             replacement_player = self._field_replacement_player(
                 player,
                 {"effect": effect, "source": source},
@@ -2813,24 +3003,29 @@ class GameSession:
             )
             return True
         kind = self._resolve_effect_target_kind(source, effect, pending.context)
-        if kind is None:
-            return False
-        eligible = self._eligible_targets(player, kind, None, effect, source_ci=source)
-        look_window = self._revealed_cards_for_effect(player, kind)
-        if not eligible and not look_window:
+        eligible = self._eligible_targets(chooser, kind, None, effect, source_ci=source) if kind else []
+        look_window = self._revealed_cards_for_effect(player, kind) if kind else []
+        if kind is None or (not eligible and not look_window):
+            if self._defer_generated_base_replacement(
+                "trigger_deferred", player, source, effect, pending.context,
+            ):
+                return True
             return False
         target_count = min(
             self._target_count_for_effect(player, effect, source_ci=source),
             len(eligible),
         ) if eligible else 1
+        if target_count <= 0:
+            return False
         self._pending_effect = {
             "mode": "trigger_deferred",
             "player": player,
             "source": source,
             "effect": effect,
             "context": pending.context,
+            "target_chooser": chooser,
         }
-        self._prompt_effect_target(player, kind, None, target_count, effect=effect, source_ci=source)
+        self._prompt_effect_target(chooser, kind, None, target_count, effect=effect, source_ci=source)
         return True
 
     def _custom_trigger_choice_kind(self, source: CardInstance, effect: EffectSpec, ctx: Context) -> str | None:
@@ -2920,6 +3115,10 @@ class GameSession:
         if not self._is_user_controlled(chooser):
             return False
         self.engine._announce_effect_event(source, effect, ctx)
+        if not effect.optional and effect.pre_target_fn is not None:
+            before_pre_target = self._visual_state_snapshot()
+            self.engine._run_pre_target_effect(effect, source, ctx)
+            self._record_visual_changes(before_pre_target)
         sequence = self._custom_source_effect_sequence(source, effect, ctx)
         if sequence:
             self._pending_effect = {
@@ -2979,7 +3178,8 @@ class GameSession:
                     source_ci=source,
                 )
                 return True
-            if effect.template_id == "place_colorless_mana" and len(player.base) >= BASE_CAP:
+            generated_base_count = self._generated_base_replacement_count(player, effect)
+            if generated_base_count > 0:
                 self._pending_effect = {
                     "mode": "source_deferred",
                     "stage": "base_replacement",
@@ -2990,7 +3190,7 @@ class GameSession:
                     "first_targets": [],
                     "base_replacement_targets": [],
                 }
-                self._prompt_effect_target(player, "ally_base", None, 1, effect=effect, source_ci=source)
+                self._prompt_effect_target(player, "ally_base", None, generated_base_count, effect=effect, source_ci=source)
                 return True
             return False
         kind = self._resolve_effect_target_kind(
@@ -3000,9 +3200,13 @@ class GameSession:
         )
         eligible = self._eligible_targets(chooser, kind, None, effect, source_ci=source) if kind else []
         look_window = self._revealed_cards_for_effect(player, kind) if kind else []
-        if not eligible and not look_window:
+        if kind is None or (not eligible and not look_window):
+            if self._defer_generated_base_replacement("source_deferred", player, source, effect, ctx):
+                return True
+            if kind is None:
+                return False
             followup_kind = effect.params.get("followup_target_kind")
-            if followup_kind:
+            if followup_kind and not effect.optional:
                 followup_count = self._followup_target_count(player, effect)
                 followup_eligible = self._eligible_targets(
                     player, str(followup_kind), None, None, source_ci=source
@@ -3156,25 +3360,30 @@ class GameSession:
             kind = self._mandatory_followup_target_kind(pending)
             effect = pending.get("effect")
             if source is not None and kind and isinstance(effect, EffectSpec):
+                chooser = self._other_player(player) if effect.params.get("followup_target_chooser") == "opponent" else player
                 excluded = self._followup_excluded_targets({**pending, "first_targets": queued_targets})
-                eligible = [
+                raw_eligible = [
                     target
-                    for target in self._eligible_targets(player, kind, pending.get("action"), None, source_ci=source)
+                    for target in self._eligible_targets(chooser, kind, pending.get("action"), None, source_ci=source)
                     if target not in excluded
                 ]
+                eligible = self._exclude_followup_protected_targets(raw_eligible, effect, source)
                 followup_count = self._followup_target_count(player, effect)
-                if eligible and followup_count > 0:
+                if (eligible and followup_count > 0 and self._is_user_controlled(chooser)
+                        and (queued_targets or not effect.optional)):
                     self._pending_effect = {
                         **pending,
                         "stage": "followup_target",
                         "first_targets": queued_targets,
+                        "followup_chooser": chooser,
                     }
+                    protected = [target for target in raw_eligible if target not in eligible]
                     self._prompt_effect_target(
-                        player,
+                        chooser,
                         kind,
                         pending.get("action"),
                         min(followup_count, len(eligible)),
-                        excluded_targets=excluded,
+                        excluded_targets=[*excluded, *protected],
                         source_ci=source,
                     )
                     return
@@ -3260,6 +3469,60 @@ class GameSession:
                     return
         self._resolve_pending_effect_with_targets(pending, queued_targets)
 
+    def _defer_generated_base_replacement(
+            self,
+            mode: str,
+            player: Player,
+            source: CardInstance,
+            effect: EffectSpec,
+            context: Context,
+    ) -> bool:
+        generated_base_count = self._generated_base_replacement_count(player, effect)
+        if generated_base_count <= 0 or not self._is_user_controlled(player):
+            return False
+        self._pending_effect = {
+            "mode": mode,
+            "stage": "base_replacement",
+            "player": player,
+            "source": source,
+            "effect": effect,
+            "context": context,
+            "first_targets": [],
+            "base_replacement_targets": [],
+        }
+        self._prompt_effect_target(
+            player,
+            "ally_base",
+            None,
+            generated_base_count,
+            effect=effect,
+            source_ci=source,
+        )
+        return True
+
+    def _generated_base_replacement_count(self, player: Player, effect: EffectSpec) -> int:
+        outside_id = effect.params.get("place_outside_base_if_missing")
+        if len(player.base) >= BASE_CAP and (
+            effect.template_id == "place_colorless_mana"
+            or bool(outside_id and not any(ci.card.id == outside_id for ci in player.base))
+        ):
+            return 1
+        outside_count = effect.params.get("place_outside_base_amount")
+        if outside_count is not None:
+            min_white = effect.params.get("place_outside_base_min_white_mana")
+            if min_white is not None:
+                white_count = sum(1 for mana in player.base if self.engine._mana_color_of(mana) is Color.WHITE)
+                if white_count < int(min_white):
+                    return 0
+            count = int(outside_count)
+            if count <= 0:
+                return 0
+            return min(count, max(0, len(player.base) + count - BASE_CAP))
+        return 0
+
+    def _needs_generated_base_replacement(self, player: Player, effect: EffectSpec) -> bool:
+        return self._generated_base_replacement_count(player, effect) > 0
+
     def _field_replacements_needed_for_effect(
             self,
             player: Player,
@@ -3288,11 +3551,7 @@ class GameSession:
                 self._pending_effect_source(pending),
             )
             selected_amount = pending.get("token_count")
-            amount = int(
-                effect.params.get("amount") or 0
-                if selected_amount is None
-                else selected_amount
-            )
+            amount = self._token_amount_for_effect(player, effect) if selected_amount is None else selected_amount
         elif effect.template_id == "summon_from_trash":
             field_entry_count = effect.params.get("field_entry_count")
             if field_entry_count is None:
@@ -3303,6 +3562,16 @@ class GameSession:
                 amount = field_entry_count
         elif effect.params.get("source_enters_field"):
             amount = 1
+        elif effect.params.get("creates_one_field_minion") and targets_to_field:
+            amount = 1
+        elif effect.params.get("field_entries_from_destroyed_group") and targets_to_field:
+            context = pending.get("context")
+            amount = sum(
+                1 for target in getattr(context, "destroyed_group", ()) or ()
+                if isinstance(target, CardInstance) and target.owner is player
+                and target in player.trash and target.card.type is CardType.F_MINION
+                and effect.params["field_entries_from_destroyed_group"] in target.card.race_jp.split("|")
+            )
         elif effect.target_kind == "ally_minion_base":
             amount = selected_field_entries
         elif effect.params.get("puts_targets_on_field"):
@@ -3310,7 +3579,9 @@ class GameSession:
         if not amount:
             amount = sum(
                 1 for target in targets_to_field
-                if isinstance(target, CardInstance) and target.card.id == "purple_04_02_01_00"
+                if isinstance(target, CardInstance) and target.area is AreaType.TRASH
+                and (target.card.id == "purple_04_02_01_00" or any(
+                    effect.params.get("return_from_trash_enters_field") for effect in target.card.effects))
             )
         if amount <= 0:
             return 0
@@ -3347,7 +3618,10 @@ class GameSession:
             targets_to_base: list[Any],
     ) -> list[tuple[Player, int]]:
         effect = pending.get("effect")
-        if not isinstance(effect, EffectSpec) or not targets_to_base:
+        if not isinstance(effect, EffectSpec):
+            return []
+        generated = self._generated_base_replacement_count(player, effect)
+        if not targets_to_base and generated <= 0:
             return []
         target_counts: list[tuple[Player, int]] = []
         if (
@@ -3373,6 +3647,19 @@ class GameSession:
                         break
                 else:
                     target_counts.append((owner, entering_count))
+        outside_amount = effect.params.get("place_outside_base_amount")
+        if (
+            isinstance(outside_amount, int)
+            and not isinstance(outside_amount, bool)
+            and outside_amount > 0
+            and generated > 0
+        ):
+            for index, (existing_owner, count) in enumerate(target_counts):
+                if existing_owner is player:
+                    target_counts[index] = (existing_owner, count + outside_amount)
+                    break
+            else:
+                target_counts.append((player, outside_amount))
         groups: list[tuple[Player, int]] = []
         for owner, count in target_counts:
             overflow = max(0, len(owner.base) + count - BASE_CAP)
@@ -3453,16 +3740,22 @@ class GameSession:
         base_replacement_targets = list(pending.get("base_replacement_targets") or [])
         field_replacement_targets = list(pending.get("field_replacement_targets") or [])
         before = self._visual_state_snapshot()
-        # Capacity replacements are owner rule choices, not effect targets.
-        # Apply the whole chosen batch before any new entries so multi-card
-        # placement cannot consume it as a sequence of unrelated AI choices.
+        effect = pending.get("effect")
+        # Generated Core placement checks mana colors before making room.
+        # Queue those replacements so place_cores_to_base consumes them after
+        # the threshold check, instead of ejecting the counted mana first.
+        queue_generated_base = (
+            isinstance(effect, EffectSpec)
+            and effect.params.get("place_outside_base_amount") is not None
+        )
         for target in base_replacement_targets:
             if not isinstance(target, CardInstance) or target not in target.owner.base:
                 raise IllegalActionError("chosen replacement is not in its owner's base")
         if len({target.iid for target in base_replacement_targets}) != len(base_replacement_targets):
             raise IllegalActionError("base replacements must be distinct")
-        for target in base_replacement_targets:
-            self.engine._eject_base_card(target.owner, target, reason="replacement")
+        if not queue_generated_base:
+            for target in base_replacement_targets:
+                self.engine._eject_base_card(target.owner, target, reason="replacement")
         if pending.get("skip_discards_effect") and not queued_targets and not base_replacement_targets and not field_replacement_targets:
             self.engine.triggers.discard_pending(
                 instance=pending.get("source"),
@@ -3485,13 +3778,20 @@ class GameSession:
                     return
             policy_batches.append((policy, list(targets)))
 
-        add_policy_targets(pending.get("target_chooser", player), queued_targets)
+        if pending.get("stage") == "followup_target":
+            first_count = len(pending.get("first_targets") or [])
+            add_policy_targets(pending.get("target_chooser", player), queued_targets[:first_count])
+            add_policy_targets(pending.get("followup_chooser", player), queued_targets[first_count:])
+        else:
+            add_policy_targets(pending.get("target_chooser", player), queued_targets)
         for owner in self.engine.state.players:
             owner_field_replacements = [
                 target for target in field_replacement_targets
                 if isinstance(target, CardInstance) and target.owner is owner
             ]
             add_policy_targets(owner, owner_field_replacements)
+        if queue_generated_base:
+            add_policy_targets(player, base_replacement_targets)
         for policy, targets in policy_batches:
             policy.queue_targets(targets)
         self._queue_magic_effect_target_animation(pending, queued_targets)
@@ -3817,6 +4117,12 @@ class GameSession:
             self.engine.apply_flash_action(player, action, resolve_triggers=False)
             pending_mode = "flash_deferred"
         self._log_event(f"{player.name}: {label}", event)
+        if self.prompt is not None:
+            if mode == "flash" and self._attack is not None:
+                self._attack.passes = 0
+                self._attack.priority = self._other_player(player)
+            self._log_public_reveals()
+            return
         if mode == "main" and ci.card.type is CardType.F_MINION:
             # Resolve the actual summon queue after the Minion enters. The
             # trigger path announces the clause before asking for Token space.
@@ -4161,10 +4467,19 @@ class GameSession:
             source_ci = self._play_action_card(player, action)
         except IllegalActionError:
             source_ci = None
+        if (source_ci is not None and source_ci.card.type is CardType.MAGIC
+                and isinstance(effect, EffectSpec) and self._revealed_cards_for_effect(player, kind)):
+            # The cast announces the effect before offering its private look window.
+            return False
+        chooser = self._other_player(player) if isinstance(effect, EffectSpec) and effect.params.get("target_chooser") == "opponent" else player
+        if chooser is not player and not self._is_user_controlled(chooser):
+            return False
         if kind is not None and bool(
-            self._eligible_targets(player, kind, action, effect, source_ci=source_ci)
+            self._eligible_targets(chooser, kind, action, effect, source_ci=source_ci)
             or self._revealed_cards_for_effect(player, kind)
         ):
+            if self._uses_exact_dynamic_targets(effect) and self._target_count_for_action(action, player) <= 0:
+                return False
             return True
         followup_kind = effect.params.get("followup_target_kind") if isinstance(effect, EffectSpec) else None
         if not followup_kind:
@@ -4187,13 +4502,7 @@ class GameSession:
             effect: EffectSpec,
             ctx: Context,
     ) -> str | None:
-        resolver = effect.target_kind_resolver
-        if resolver is None:
-            return effect.target_kind
-        kind = resolver(source, self.engine.state, ctx)
-        if kind is not None and (not isinstance(kind, str) or not kind):
-            raise ValueError(f"invalid target kind from {source.card.id}: {kind!r}")
-        return kind
+        return effect.resolve_target_kind(source, self.engine.state, ctx)
 
     def _targeted_effect_for_card(self, card, timing: EffectTiming | None) -> EffectSpec | None:
         if timing is None:
@@ -4227,6 +4536,12 @@ class GameSession:
             None,
         )
 
+    def _token_amount_for_effect(self, player: Player, effect: EffectSpec) -> int:
+        race = effect.params.get("amount_from_owner_base_race")
+        if race:
+            return self.engine.field_spawn_count_from_base_race(player, race)
+        return int(effect.params.get("amount") or 0)
+
     def _token_replacements_needed_before_play(
             self,
             player: Player,
@@ -4238,7 +4553,7 @@ class GameSession:
         if effect.template_id not in {"create_tokens", "create_field_minions"}:
             return 0
         recipient = self._token_recipient_for_effect(player, effect, source_ci)
-        amount = int(effect.params.get("amount") or 0)
+        amount = self._token_amount_for_effect(player, effect)
         entering = 1 if recipient is player and card.type is CardType.F_MINION else 0
         explicit_field_replacement = bool(
             recipient is player
@@ -4259,7 +4574,7 @@ class GameSession:
     ) -> int:
         if effect.template_id not in {"create_tokens", "create_field_minions"}:
             return 0
-        amount = int(effect.params.get("amount") or 0)
+        amount = self._token_amount_for_effect(player, effect)
         recipient = self._token_recipient_for_effect(player, effect, source_ci)
         return max(0, len(recipient.field) + amount - FIELD_CAP)
 
@@ -4314,9 +4629,20 @@ class GameSession:
                 player,
                 effect,
                 source_ci=self._play_action_card(player, action),
+                action=action,
             )
         card = self._play_action_card(player, action).card
         return TARGETED_CARD_COUNTS.get(card.id, 1)
+
+    def _uses_exact_dynamic_targets(self, effect: EffectSpec | None) -> bool:
+        return bool(effect and (
+            effect.params.get("exact_target_count_from_own_green_minions")
+            or effect.params.get("exact_target_count_from_own_blessed_minions")
+            or effect.params.get("exact_target_count_from_own_min_dp") is not None
+            or effect.params.get("exact_target_count_from_own_destroyed_forces")
+            or effect.params.get("exact_target_count_from_opponent_destroyed_forces")
+            or effect.params.get("discard_count_from_destroyed_forces")
+        ))
 
     def _target_count_for_effect(
             self,
@@ -4324,6 +4650,7 @@ class GameSession:
             effect: EffectSpec | None,
             *,
             source_ci: CardInstance | None = None,
+            action: Action | None = None,
     ) -> int:
         if effect is None:
             return 1
@@ -4338,11 +4665,59 @@ class GameSession:
             eligible = self._eligible_targets(
                 player,
                 effect.target_kind or "",
-                None,
+                action,
                 effect,
                 source_ci=source_ci,
             )
             return min(own_green_count, len(eligible))
+        if effect.params.get("exact_target_count_from_own_blessed_minions"):
+            if source_ci is None:
+                raise ValueError("dynamic blessed Minion target count requires an effect source")
+            own_blessed_count = sum(
+                1
+                for minion in source_ci.owner.field
+                if any(
+                    mana.area is AreaType.BLESSING and mana.owner is source_ci.owner
+                    for mana in minion.blessings
+                )
+            )
+            eligible = self._eligible_targets(
+                player,
+                effect.target_kind or "",
+                action,
+                effect,
+                source_ci=source_ci,
+            )
+            return min(own_blessed_count, len(eligible))
+        if effect.params.get("exact_target_count_from_own_min_dp") is not None:
+            if source_ci is None:
+                raise ValueError("dynamic min-DP target count requires an effect source")
+            min_dp = int(effect.params["exact_target_count_from_own_min_dp"])
+            replace_field_iid = (
+                action.payload.get("replace_field_iid")
+                if action is not None and action.kind == "play_card"
+                else None
+            )
+            own_dp_count = sum(
+                1
+                for minion in source_ci.owner.field
+                if minion.iid != replace_field_iid and self.engine.effective_dp(minion) >= min_dp
+            )
+            if (
+                source_ci.card.type is CardType.F_MINION
+                and source_ci.area is AreaType.HAND
+                and source_ci not in source_ci.owner.field
+                and self.engine.effective_dp(source_ci) >= min_dp
+            ):
+                own_dp_count += 1
+            eligible = self._eligible_targets(
+                player,
+                effect.target_kind or "",
+                action,
+                effect,
+                source_ci=source_ci,
+            )
+            return min(own_dp_count, len(eligible))
         if effect.params.get("exact_target_count_from_own_destroyed_forces"):
             return max(0, self.engine.destroyed_forces_count(player))
         if effect.params.get("exact_target_count_from_opponent_destroyed_forces"):
@@ -4350,7 +4725,7 @@ class GameSession:
             eligible = self._eligible_targets(
                 player,
                 effect.target_kind or "",
-                None,
+                action,
                 effect,
                 source_ci=source_ci,
             )
@@ -4434,12 +4809,7 @@ class GameSession:
         optional_choice = not capacity_choice and bool(
             (effect and (effect.optional or effect.min_targets == 0)) or no_target_look
         )
-        exact_dynamic_targets = bool(effect and (
-            effect.params.get("exact_target_count_from_own_green_minions")
-            or effect.params.get("exact_target_count_from_own_destroyed_forces")
-            or effect.params.get("exact_target_count_from_opponent_destroyed_forces")
-            or effect.params.get("discard_count_from_destroyed_forces")
-        ))
+        exact_dynamic_targets = self._uses_exact_dynamic_targets(effect)
         variable_targets = bool(
             not capacity_choice and effect and (
                 effect.params.get("allow_variable_targets")
@@ -4667,6 +5037,7 @@ class GameSession:
                 if sum(target.card.cost.values()) <= 3
             ], action, effect, source_ci)
         if kind == "enemy_minion_or_force":
+            selection_source, _ = self._effect_selection_source(player, action, source_ci)
             forces = self._filter_effect_targets(
                 player,
                 [force for force in opponent.forces if not force.destroyed],
@@ -4676,9 +5047,10 @@ class GameSession:
             )
             return (
                 self._filter_card_targets_for_effect(player, list(opponent.field), action, effect, source_ci)
-                + self._filter_targets_for_effect(forces, effect)
+                + self._filter_targets_for_effect(forces, effect, source_ci=selection_source)
             )
         if kind == "any_minion_or_force":
+            selection_source, _ = self._effect_selection_source(player, action, source_ci)
             forces = self._filter_effect_targets(
                 player,
                 [
@@ -4693,7 +5065,7 @@ class GameSession:
             )
             return (
                 self._filter_card_targets_for_effect(player, list(player.field) + list(opponent.field), action, effect, source_ci)
-                + self._filter_targets_for_effect(forces, effect)
+                + self._filter_targets_for_effect(forces, effect, source_ci=selection_source)
             )
         if kind == "surprise_attack_targets":
             return self._filter_card_targets_for_effect(player, list(player.field) + list(opponent.field), action, effect, source_ci)
@@ -4714,46 +5086,56 @@ class GameSession:
                 target for target in player.field
                 if sum(target.card.cost.values()) <= 4
             ], action, effect, source_ci)
-        if kind == "ally_base":
+        if kind in ("ally_base", "ally_mana"):
             return self._filter_card_targets_for_effect(player, list(player.base), action, effect, source_ci)
+        if kind == "enemy_base":
+            return self._filter_card_targets_for_effect(
+                player, self.engine._eligible_targets(player, kind), action, effect, source_ci,
+            )
+        if kind == "ally_colorless_nonminion_mana":
+            return self._filter_card_targets_for_effect(
+                player, self.engine._eligible_targets(player, kind), action, effect, source_ci,
+            )
         if kind == "ally_colorless_mana_token":
             return self._filter_card_targets_for_effect(player, [
                 target for target in player.base
                 if target.card.type is CardType.MANA_TOKEN and self.engine._mana_color_of(target) is Color.COLORLESS
             ], action, effect, source_ci)
         if kind == "pc02_fossil_dragon":
+            from zz.pc02 import is_fossil_dragon
+
             return self._filter_card_targets_for_effect(player, [
-                target for target in player.deck[:3]
-                if target.card.type is CardType.F_MINION
-                and "ドラゴン" in target.card.race_jp
-                and (Color.RED in target.card.cost or set(target.card.cost) <= {Color.COLORLESS})
+                target for target in player.deck[:3] if is_fossil_dragon(target)
             ], action, effect, source_ci)
         if kind == "ally_minion_base":
             return self._filter_card_targets_for_effect(
                 player, self.engine._eligible_targets(player, kind), action, effect, source_ci,
             )
         if kind == "enemy_force":
+            selection_source, _ = self._effect_selection_source(player, action, source_ci)
             return self._filter_targets_for_effect(self._filter_effect_targets(
                 player,
                 [force for force in opponent.forces if not force.destroyed],
                 action,
                 source_ci=source_ci,
                 effect=effect,
-            ), effect)
+            ), effect, source_ci=selection_source)
         if kind == "ally_force":
+            selection_source, _ = self._effect_selection_source(player, action, source_ci)
             return self._filter_targets_for_effect(self._filter_effect_targets(
                 player,
                 [force for force in player.forces if not force.destroyed],
                 action,
                 source_ci=source_ci,
                 effect=effect,
-            ), effect)
+            ), effect, source_ci=selection_source)
         if kind == "any_force":
+            selection_source, _ = self._effect_selection_source(player, action, source_ci)
             return self._filter_targets_for_effect(self._filter_effect_targets(
                 player,
                 [force for owner in (player, opponent) for force in owner.forces if not force.destroyed],
                 action, source_ci=source_ci, effect=effect,
-            ), effect)
+            ), effect, source_ci=selection_source)
         if kind == "owner_player_or_force":
             return [player] + [force for force in player.forces if not force.destroyed]
         if kind == "any_player":
@@ -4774,16 +5156,6 @@ class GameSession:
             return self._filter_card_targets_for_effect(player, list(player.deck), action, effect, source_ci)
         if kind == "outside_card":
             return self.engine.outside_card_choices(effect)
-        if kind == "pc02_celica_dragon":
-            return self._filter_card_targets_for_effect(player, [
-                target for target in player.deck
-                if target.card.type is CardType.F_MINION
-                and "ドラゴン" in target.card.race_jp
-                and (
-                    self._card_is_color(target.card, Color.YELLOW)
-                    or sum(target.card.cost.values()) >= 9
-                )
-            ], action, effect, source_ci)
         if kind == "hand_field_minion_cost_at_most_2":
             return self._filter_card_targets_for_effect(player, [
                 target for target in player.hand
@@ -4798,6 +5170,8 @@ class GameSession:
             return self._filter_card_targets_for_effect(player, [
                 target for target in player.trash if target.card.type is CardType.MAGIC
             ], action, effect, source_ci)
+        if kind == "trash_card":
+            return self._filter_card_targets_for_effect(player, list(player.trash), action, effect, source_ci)
         if kind == "enemy_trash_field_minion":
             return self._filter_card_targets_for_effect(player, [
                 target for target in opponent.trash if target.card.type is CardType.F_MINION
@@ -4807,17 +5181,7 @@ class GameSession:
                 target for target in player.trash
                 if target.card.type is CardType.F_MINION
             ], action, effect, source_ci)
-        if kind == "pc02_francesca_dragon":
-            return self._filter_card_targets_for_effect(player, [
-                target for target in player.trash
-                if target.card.type is CardType.F_MINION
-                and "ドラゴン" in target.card.race_jp
-                and (
-                    self._card_is_color(target.card, Color.PURPLE)
-                    or self._card_is_color(target.card, Color.COLORLESS)
-                )
-            ], action, effect, source_ci)
-        if kind == "trash_minion":
+        if kind in ("trash_minion", "ally_trash_minion"):
             return self._filter_card_targets_for_effect(player, [
                 target for target in player.trash
                 if target.card.type in (CardType.B_MINION, CardType.F_MINION)
@@ -4826,6 +5190,10 @@ class GameSession:
             return self._filter_card_targets_for_effect(player, [
                 target for target in player.deck
                 if target.card.type is CardType.B_MINION
+            ], action, effect, source_ci)
+        if kind == "hand_field_minion":
+            return self._filter_card_targets_for_effect(player, [
+                target for target in player.hand if target.card.type is CardType.F_MINION
             ], action, effect, source_ci)
         if kind == "deck_minion":
             return self._filter_card_targets_for_effect(player, [
@@ -4837,6 +5205,10 @@ class GameSession:
                 target for target in player.deck
                 if target.card.type in (CardType.B_MINION, CardType.F_MINION)
             ], action, effect, source_ci)
+        if kind.startswith("top") and kind.endswith("_card") and kind[3:-5].isdigit():
+            return self._filter_card_targets_for_effect(
+                player, list(player.deck[:int(kind[3:-5])]), action, effect, source_ci,
+            )
         if kind == "top_field_minion":
             return self._filter_card_targets_for_effect(player, [
                 target for target in player.deck[:4]
@@ -4847,35 +5219,11 @@ class GameSession:
                 target for target in player.deck[:2]
                 if target.card.type is CardType.F_MINION
             ], action, effect, source_ci)
-        if kind == "top1_card":
-            return self._filter_card_targets_for_effect(
-                player, list(player.deck[:1]), action, effect, source_ci
-            )
-        if kind == "top2_card":
-            return self._filter_card_targets_for_effect(
-                player, list(player.deck[:2]), action, effect, source_ci
-            )
-        if kind == "top4_card":
-            return self._filter_card_targets_for_effect(
-                player, list(player.deck[:4]), action, effect, source_ci
-            )
-        if kind == "top3_card":
-            return self._filter_card_targets_for_effect(
-                player, list(player.deck[:3]), action, effect, source_ci
-            )
         if kind == "top3_magic":
             return self._filter_card_targets_for_effect(player, [
                 target for target in player.deck[:3]
                 if target.card.type is CardType.MAGIC
             ], action, effect, source_ci)
-        if kind == "top3_card":
-            return self._filter_card_targets_for_effect(
-                player,
-                list(player.deck[:3]),
-                action,
-                effect,
-                source_ci,
-            )
         if kind == "enemy_minion_bp_at_most_500_or_opponent_player":
             cards = [target for target in opponent.field if self.engine.effective_bp(target) <= 500]
             return self._filter_card_targets_for_effect(player, cards, action, effect, source_ci) + [opponent]
@@ -4904,22 +5252,6 @@ class GameSession:
     ) -> list[CardInstance]:
         source_ci, _ = self._effect_selection_source(player, action, source_ci)
         targets = self._filter_effect_targets(player, targets, action, source_ci=source_ci, effect=effect)
-        if effect is not None:
-            operation = effect.params.get("protection_operation")
-            if operation is None:
-                if effect.template_id == "return_to_hand":
-                    operation = "return_to_hand"
-                elif effect.template_id == "return_to_deck":
-                    operation = "return_to_deck"
-            if operation and source_ci is not None:
-                targets = [
-                    target for target in targets
-                    if not self.engine.is_protected_from_card_effect(
-                        target,
-                        source=source_ci,
-                        operation=str(operation),
-                    )
-                ]
         return self._filter_targets_for_effect(targets, effect, source_ci=source_ci)
 
     def _filter_targets_for_effect(

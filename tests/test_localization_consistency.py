@@ -11,6 +11,7 @@ from zz.cards import CARD_REGISTRY
 from zz.decks import is_user_deck_card_id
 from zz.enums import AreaType
 from zz.forces import F_CYCLOPS
+from zz.keyword_rules import cooperation_requirement
 from zz.model import CardInstance
 from zz.web.assets import AssetIndex
 from zz.web.catalog import catalog_dto
@@ -53,7 +54,11 @@ def test_sao_reuses_equivalent_english_effects_in_catalog_details_and_prompts() 
             fields = session._effect_text_fields(ci, effect)
             if fields:
                 assert fields["effectTextEn"], (variant, effect.timing)
-                assert fields["effectTextEn"] in expected
+                if effect.template_id == "draw_cards" and cooperation_requirement(effect.official_condition or ""):
+                    chain_header = next(line for line in expected.splitlines() if line.startswith("Chain:"))
+                    assert fields["effectTextEn"] == f"{chain_header}\nDraw one card."
+                else:
+                    assert fields["effectTextEn"] in expected
         hidden = serialize_card(session.engine, ci, session.asset_index, face_down=True)
         assert "abilityEn" not in hidden
 

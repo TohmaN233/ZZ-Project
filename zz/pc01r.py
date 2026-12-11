@@ -234,7 +234,7 @@ def _move_ally_to_base_preserving_rest(source: CardInstance, state: Any, ctx: Co
 def _mark_must_block(source: CardInstance, state: Any, ctx: Context) -> None:
     targets = state.engine.select_target(source.owner, "enemy_minion", 0, 1, source=source)
     if targets:
-        targets[0].flags.add("turn:must_block")
+        state.engine.apply_status_flag(targets[0], "turn:must_block", "debuff")
 
 
 def _buff_by_token_count(source: CardInstance, state: Any, ctx: Context) -> None:
@@ -302,7 +302,7 @@ def _ape_growth(source: CardInstance, state: Any, ctx: Context) -> None:
 def _lock_enemy_minion(source: CardInstance, state: Any, ctx: Context) -> None:
     targets = state.engine.select_target(source.owner, "enemy_minion", 1, 1, source=source)
     if targets:
-        targets[0].flags.add("pc01r:locked_until_owner_turn_end")
+        state.engine.apply_status_flag(targets[0], "pc01r:locked_until_owner_turn_end", "debuff")
 
 
 def _return_enemy_to_hand(source: CardInstance, state: Any, ctx: Context) -> None:
@@ -506,7 +506,7 @@ def _put_blue_minion_rested(source: CardInstance, state: Any, ctx: Context) -> N
 def _protect_one_from_magic(source: CardInstance, state: Any, ctx: Context) -> None:
     targets = state.engine.select_target(source.owner, "ally_minion", 1, 1, source=source)
     for target in targets:
-        target.flags.add("turn:pc01r_opponent_magic_immune")
+        state.engine.apply_status_flag(target, "turn:pc01r_opponent_magic_immune", "buff")
 
 
 def _refresh_all_on_opponent_turn(source: CardInstance, state: Any, ctx: Context) -> None:
@@ -529,7 +529,7 @@ def _grant_soldier_auto_win(source: CardInstance, state: Any, ctx: Context) -> N
         source=source,
     )
     for target in targets:
-        target.flags.add("turn:pc01r_always_wins_battle")
+        state.engine.apply_status_flag(target, "turn:pc01r_always_wins_battle", "buff")
 
 
 def _dimensional_crack(source: CardInstance, state: Any, ctx: Context) -> None:
@@ -554,7 +554,7 @@ def _rest_force_refresh_self(source: CardInstance, state: Any, ctx: Context) -> 
 
 def _protect_all_from_magic(source: CardInstance, state: Any, ctx: Context) -> None:
     for target in source.owner.field:
-        target.flags.add("turn:pc01r_opponent_magic_immune")
+        state.engine.apply_status_flag(target, "turn:pc01r_opponent_magic_immune", "buff")
 
 
 def _city_resident(source: CardInstance, state: Any, ctx: Context) -> None:
@@ -709,7 +709,7 @@ _PC01R_EFFECTS_BY_ID: dict[str, tuple[EffectSpec, ...]] = {
     "yellow_05_02_01r_00": (_effect(EffectTiming.ON_ENTER_FIELD, _ape_growth, condition=_other_ally_entered, official_effect="BP+100を付与", official_timing="他の自分のミニオンがフィールドに出るたび"),),
     "yellow_06_02_01r_00": (_effect(EffectTiming.ON_SUMMON, _lock_enemy_minion, condition=_self_source, target_kind="enemy_minion", official_effect="アタック・ブロック・移動できない", official_timing="召喚時", official_condition="次の相手のターン終了時まで"),),
     "yellow_06_02_01r_01": (
-        _effect(EffectTiming.ON_DESTROY, _return_enemy_to_hand, target_kind="enemy_minion", official_effect="手札に戻す", official_timing="破壊時"),
+        _effect(EffectTiming.ON_DESTROY, _return_enemy_to_hand, target_kind="enemy_minion", params={"protection_operation": "return_to_hand"}, official_effect="手札に戻す", official_timing="破壊時"),
         _effect(EffectTiming.MOVE_TO_BASE, _refresh_own_color_minion(Color.YELLOW), condition=_self_source, target_kind="ally_minion", params={"color": Color.YELLOW.name}, official_effect="黄のミニオンをアクティブ", official_timing="後退時", active_areas=(AreaType.BASE,)),
     ),
     "yellow_07_03_01r_00": (_effect(EffectTiming.ON_CAST_MAGIC, _return_all_minions, official_effect="全てのミニオンを持ち主の手札に戻す", official_timing="メイン"),),

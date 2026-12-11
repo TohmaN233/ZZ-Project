@@ -42,7 +42,7 @@ def _grant_dragon_only_blocking(source: CardInstance, state: Any, _ctx: Context)
         raise RuntimeError(f"{CARD_ID} expected one Yellow Field Minion, received {len(selected)}")
     target = selected[0]
     block_flag = f"{_BLOCK_FLAG_PREFIX}{source.iid}"
-    target.flags.add(block_flag)
+    engine.apply_status_flag(target, block_flag, "buff")
     source.flags.add(f"{_TRACK_FLAG_PREFIX}{target.iid}:{source.iid}")
 
 

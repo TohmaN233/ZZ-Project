@@ -22,7 +22,7 @@ def _snipe(source: CardInstance, state: Any, _ctx: Context) -> None:
     def eligible(target: CardInstance) -> bool:
         return (
             target.card.type in (CardType.F_MINION, CardType.B_MINION)
-            and target.card.printed_color is Color.COLORLESS
+            and engine._card_color(target.card) is Color.COLORLESS
             and not engine.is_protected_from_card_effect(
                 target,
                 source=source,
@@ -64,6 +64,8 @@ def build_card(row: dict[str, Any]):
             target_kind="enemy_minion",
             params={
                 "color": Color.COLORLESS,
+                "card_types": (CardType.F_MINION, CardType.B_MINION),
+                "protection_operation": "destroy",
                 "ex02c_switch_races": ["黒の剣士"],
             },
             active_areas=(AreaType.FIELD,),

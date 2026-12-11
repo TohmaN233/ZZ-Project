@@ -2,9 +2,9 @@
 
 [Chinese overview](README.md) | [日本語 overview](README.ja.md) | [English overview](README.en.md)
 
-## Current release: v0.6.0
+## Current release: v0.7.0
 
-The v0.6.0 package links below target its [GitHub Releases page](https://github.com/TohmaN233/ZZ-Project/releases/tag/v0.6.0).
+The v0.7.0 package links below target its [GitHub Releases page](https://github.com/TohmaN233/ZZ-Project/releases/tag/v0.7.0).
 See [PUBLIC_RELEASE_MANIFEST.json](PUBLIC_RELEASE_MANIFEST.json) for package
 sizes and SHA-256 values. The Windows build stores decks in
 `<installation directory>/data/decks/` and migrates decks from the legacy
@@ -46,7 +46,7 @@ The destination must be writable and have enough space for both the compressed
 archive and its extracted files. Installation errors are shown with a retry
 option. Existing complete resources skip downloading; an incomplete existing
 directory is preserved and reported, so move it aside or complete it manually.
-For PC03 token images, existing players should close the game, rename their old
+If card or token images are missing, existing players should close the game, rename their old
 `asserts/` directory as a backup, and restart to download the latest resource
 pack, or manually extract it. Keep `data/`, which contains decks and replays.
 `ZZ_ASSET_ROOT` or `ZENONZARD_ASSET_ROOT` can explicitly select another resource
@@ -57,14 +57,14 @@ location. Changing the published archive requires updating
 
 Download the package for your platform:
 
-- [ZZ-Project-v0.6.0-Windows-Setup.exe](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.6.0/ZZ-Project-v0.6.0-Windows-Setup.exe)
-- [ZZ-Project-v0.6.0-Linux.tar.gz](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.6.0/ZZ-Project-v0.6.0-Linux.tar.gz)
-- [ZZ-Project-v0.6.0-source.zip](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.6.0/ZZ-Project-v0.6.0-source.zip)
-- [ZZ-Multiplayer-v0.6.0.tar.gz](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.6.0/ZZ-Multiplayer-v0.6.0.tar.gz)
-- [SHA256SUMS-PC02.txt](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.6.0/SHA256SUMS-PC02.txt)
+- [ZZ-Project-v0.7.0-Windows-Setup.exe](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.7.0/ZZ-Project-v0.7.0-Windows-Setup.exe)
+- [ZZ-Project-v0.7.0-Linux.tar.gz](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.7.0/ZZ-Project-v0.7.0-Linux.tar.gz)
+- [ZZ-Project-v0.7.0-source.zip](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.7.0/ZZ-Project-v0.7.0-source.zip)
+- [ZZ-Multiplayer-v0.7.0.tar.gz](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.7.0/ZZ-Multiplayer-v0.7.0.tar.gz)
+- [SHA256SUMS.txt](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.7.0/SHA256SUMS.txt)
 
 - **Windows players:** use the installable desktop package. It includes
-  Electron, the frozen Python server, the PC02R and PC03 rules runtime, the current
+  Electron, the frozen Python server, the EX03 and PC04 rules runtime, the current
   runtime models, and the desktop home background `image.png`.
 - **Linux players:** use the portable `tar.gz` bundle. It includes the source
   runtime, a Torch-free inference model, `image.png`, and an executable
@@ -86,7 +86,7 @@ Download the package for your platform:
 
 ## 3. Windows installer
 
-Run the v0.6.0 Windows installer. Python,
+Run the v0.7.0 Windows installer. Python,
 Node.js, and `npm install` are not required. Start the installed game from the
 Start menu or the desktop shortcut.
 
@@ -128,11 +128,11 @@ installation directory.
 
 ## 4. Linux portable bundle
 
-Extract the v0.6.0 Linux bundle and run:
+Extract the v0.7.0 Linux bundle and run:
 
 ```bash
-tar -xzf ZZ-Project-v0.6.0-Linux.tar.gz
-cd ZZ-Project-v0.6.0
+tar -xzf ZZ-Project-v0.7.0-Linux.tar.gz
+cd ZZ-Project-v0.7.0
 ./launch-electron.sh --check
 ./launch-electron.sh
 ```
@@ -148,7 +148,7 @@ needed for the first bootstrap unless those runtime files are already cached.
 
 ## 5. Source launch and macOS
 
-Use the v0.6.0 source ZIP or clone the repository. The source
+Use the v0.7.0 source ZIP or clone the repository. The source
 package contains the release snapshot, runtime models, tests, documentation,
 and `image.png`.
 
@@ -229,7 +229,7 @@ log.
 - **Internet:** the default personal server is in Canada. Cross-region
   stability has not been fully verified; users in mainland China may need a
   proxy.
-- **Self-hosted:** download [ZZ-Multiplayer-v0.6.0.tar.gz](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.6.0/ZZ-Multiplayer-v0.6.0.tar.gz)
+- **Self-hosted:** download [ZZ-Multiplayer-v0.7.0.tar.gz](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.7.0/ZZ-Multiplayer-v0.7.0.tar.gz)
   and follow [docs/ONLINE.md](docs/ONLINE.md).
 - **Client compatibility:** the online handshake requires the client and server
   `applicationVersion` values to match exactly. Both players' clients and the
@@ -254,8 +254,8 @@ GPU memory, time, and disk space.
 
 ### Resource installation reports `Redirect was cancelled`
 
-If resource installation reports this error, reinstall the v0.6.0 package from
-[GitHub Releases](https://github.com/TohmaN233/ZZ-Project/releases/tag/v0.6.0)
+If resource installation reports this error, reinstall the v0.7.0 package from
+[GitHub Releases](https://github.com/TohmaN233/ZZ-Project/releases/tag/v0.7.0)
 and retry resource setup. The in-game version checker does not offer replacement
 packages when the application version remains unchanged.
 

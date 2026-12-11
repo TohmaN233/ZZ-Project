@@ -13,8 +13,8 @@ def _this_minion_dealt_damage(source, _state, ctx) -> bool:
     return ctx.source is source
 
 
-def _gain_bp(source, _state, _ctx) -> None:
-    source.permanent_bp_mod += 200
+def _gain_bp(source, state, _ctx) -> None:
+    state.engine.modify_stat(source, bp_delta=200, duration="permanent")
 
 
 def build_card(row: dict[str, Any]):

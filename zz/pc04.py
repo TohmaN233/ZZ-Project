@@ -1,0 +1,240 @@
+"""PC04 registry, assembled from independently authored card modules."""
+
+from __future__ import annotations
+
+import csv
+from importlib import import_module
+from pathlib import Path
+
+from zz.cards import CARD_REGISTRY, register
+
+_CARD_TSV = Path(__file__).with_name("pc04_data.tsv")
+
+_MODULES = (
+    ('blue_00_00_04_00', 'zz.pc04_cards.blue_00_00_04_00'),
+    ('blue_00_00_04_01', 'zz.pc04_cards.blue_00_00_04_01'),
+    ('blue_01_02_04_00', 'zz.pc04_cards.blue_01_02_04_00'),
+    ('blue_01_02_04_01', 'zz.pc04_cards.blue_01_02_04_01'),
+    ('blue_01_02_04_02', 'zz.pc04_cards.blue_01_02_04_02'),
+    ('blue_02_02_04_00', 'zz.pc04_cards.blue_02_02_04_00'),
+    ('blue_03_01_04_00', 'zz.pc04_cards.blue_03_01_04_00'),
+    ('blue_03_01_04_01', 'zz.pc04_cards.blue_03_01_04_01'),
+    ('blue_03_01_04_02', 'zz.pc04_cards.blue_03_01_04_02'),
+    ('blue_03_02_04_00', 'zz.pc04_cards.blue_03_02_04_00'),
+    ('blue_03_02_04_01', 'zz.pc04_cards.blue_03_02_04_01'),
+    ('blue_04_01_04_00', 'zz.pc04_cards.blue_04_01_04_00'),
+    ('blue_04_01_04_02', 'zz.pc04_cards.blue_04_01_04_02'),
+    ('blue_04_02_04_00', 'zz.pc04_cards.blue_04_02_04_00'),
+    ('blue_05_01_04_00', 'zz.pc04_cards.blue_05_01_04_00'),
+    ('blue_05_01_04_01', 'zz.pc04_cards.blue_05_01_04_01'),
+    ('blue_05_02_04_00', 'zz.pc04_cards.blue_05_02_04_00'),
+    ('blue_06_01_04_00', 'zz.pc04_cards.blue_06_01_04_00'),
+    ('blue_08_01_04_00', 'zz.pc04_cards.blue_08_01_04_00'),
+    ('blue_08_01_04_01', 'zz.pc04_cards.blue_08_01_04_01'),
+    ('colorless_00_00_04_00', 'zz.pc04_cards.colorless_00_00_04_00'),
+    ('colorless_00_00_04_01', 'zz.pc04_cards.colorless_00_00_04_01'),
+    ('colorless_00_00_04_02', 'zz.pc04_cards.colorless_00_00_04_02'),
+    ('colorless_00_00_04_03', 'zz.pc04_cards.colorless_00_00_04_03'),
+    ('colorless_01_01_04_00', 'zz.pc04_cards.colorless_01_01_04_00'),
+    ('colorless_01_02_04_00', 'zz.pc04_cards.colorless_01_02_04_00'),
+    ('colorless_02_01_04_00', 'zz.pc04_cards.colorless_02_01_04_00'),
+    ('colorless_02_01_04_01', 'zz.pc04_cards.colorless_02_01_04_01'),
+    ('colorless_03_01_04_00', 'zz.pc04_cards.colorless_03_01_04_00'),
+    ('colorless_03_01_04_02', 'zz.pc04_cards.colorless_03_01_04_02'),
+    ('colorless_04_02_04_00', 'zz.pc04_cards.colorless_04_02_04_00'),
+    ('colorless_04_02_04_01', 'zz.pc04_cards.colorless_04_02_04_01'),
+    ('colorless_05_01_04_00', 'zz.pc04_cards.colorless_05_01_04_00'),
+    ('colorless_05_01_04_01', 'zz.pc04_cards.colorless_05_01_04_01'),
+    ('colorless_06_01_04_00', 'zz.pc04_cards.colorless_06_01_04_00'),
+    ('colorless_07_02_04_00', 'zz.pc04_cards.colorless_07_02_04_00'),
+    ('colorless_09_01_04_00', 'zz.pc04_cards.colorless_09_01_04_00'),
+    ('colorless_10_02_04_00', 'zz.pc04_cards.colorless_10_02_04_00'),
+    ('colorless_12_02_04_00', 'zz.pc04_cards.colorless_12_02_04_00'),
+    ('green_00_00_04_00', 'zz.pc04_cards.green_00_00_04_00'),
+    ('green_00_00_04_01', 'zz.pc04_cards.green_00_00_04_01'),
+    ('green_01_02_04_00', 'zz.pc04_cards.green_01_02_04_00'),
+    ('green_01_02_04_01', 'zz.pc04_cards.green_01_02_04_01'),
+    ('green_01_02_04_02', 'zz.pc04_cards.green_01_02_04_02'),
+    ('green_02_01_04_00', 'zz.pc04_cards.green_02_01_04_00'),
+    ('green_02_02_04_00', 'zz.pc04_cards.green_02_02_04_00'),
+    ('green_02_02_04_01', 'zz.pc04_cards.green_02_02_04_01'),
+    ('green_03_01_04_00', 'zz.pc04_cards.green_03_01_04_00'),
+    ('green_03_02_04_00', 'zz.pc04_cards.green_03_02_04_00'),
+    ('green_04_01_04_00', 'zz.pc04_cards.green_04_01_04_00'),
+    ('green_04_01_04_01', 'zz.pc04_cards.green_04_01_04_01'),
+    ('green_04_02_04_00', 'zz.pc04_cards.green_04_02_04_00'),
+    ('green_05_01_04_00', 'zz.pc04_cards.green_05_01_04_00'),
+    ('green_05_02_04_00', 'zz.pc04_cards.green_05_02_04_00'),
+    ('green_06_01_04_00', 'zz.pc04_cards.green_06_01_04_00'),
+    ('green_06_01_04_01', 'zz.pc04_cards.green_06_01_04_01'),
+    ('green_07_01_04_00', 'zz.pc04_cards.green_07_01_04_00'),
+    ('green_07_01_04_01', 'zz.pc04_cards.green_07_01_04_01'),
+    ('green_08_01_04_00', 'zz.pc04_cards.green_08_01_04_00'),
+    ('purple_00_00_04_00', 'zz.pc04_cards.purple_00_00_04_00'),
+    ('purple_00_00_04_01', 'zz.pc04_cards.purple_00_00_04_01'),
+    ('purple_00_00_04_02', 'zz.pc04_cards.purple_00_00_04_02'),
+    ('purple_00_00_04_03', 'zz.pc04_cards.purple_00_00_04_03'),
+    ('purple_00_00_04_04', 'zz.pc04_cards.purple_00_00_04_04'),
+    ('purple_00_00_04_05', 'zz.pc04_cards.purple_00_00_04_05'),
+    ('purple_00_00_04_06', 'zz.pc04_cards.purple_00_00_04_06'),
+    ('purple_00_00_04_07', 'zz.pc04_cards.purple_00_00_04_07'),
+    ('purple_00_01_04_00', 'zz.pc04_cards.purple_00_01_04_00'),
+    ('purple_01_01_04_00', 'zz.pc04_cards.purple_01_01_04_00'),
+    ('purple_01_01_04_01', 'zz.pc04_cards.purple_01_01_04_01'),
+    ('purple_01_02_04_00', 'zz.pc04_cards.purple_01_02_04_00'),
+    ('purple_01_02_04_01', 'zz.pc04_cards.purple_01_02_04_01'),
+    ('purple_02_01_04_00', 'zz.pc04_cards.purple_02_01_04_00'),
+    ('purple_02_01_04_01', 'zz.pc04_cards.purple_02_01_04_01'),
+    ('purple_02_01_04_02', 'zz.pc04_cards.purple_02_01_04_02'),
+    ('purple_02_02_04_00', 'zz.pc04_cards.purple_02_02_04_00'),
+    ('purple_03_01_04_00', 'zz.pc04_cards.purple_03_01_04_00'),
+    ('purple_03_01_04_01', 'zz.pc04_cards.purple_03_01_04_01'),
+    ('purple_03_01_04_02', 'zz.pc04_cards.purple_03_01_04_02'),
+    ('purple_03_02_04_00', 'zz.pc04_cards.purple_03_02_04_00'),
+    ('purple_03_02_04_01', 'zz.pc04_cards.purple_03_02_04_01'),
+    ('purple_03_02_04_02', 'zz.pc04_cards.purple_03_02_04_02'),
+    ('purple_03_02_04_03', 'zz.pc04_cards.purple_03_02_04_03'),
+    ('purple_04_01_04_00', 'zz.pc04_cards.purple_04_01_04_00'),
+    ('purple_04_01_04_04', 'zz.pc04_cards.purple_04_01_04_04'),
+    ('purple_05_01_04_00', 'zz.pc04_cards.purple_05_01_04_00'),
+    ('purple_05_01_04_01', 'zz.pc04_cards.purple_05_01_04_01'),
+    ('purple_05_01_04_02', 'zz.pc04_cards.purple_05_01_04_02'),
+    ('purple_05_02_04_00', 'zz.pc04_cards.purple_05_02_04_00'),
+    ('purple_06_02_04_00', 'zz.pc04_cards.purple_06_02_04_00'),
+    ('purple_07_01_04_00', 'zz.pc04_cards.purple_07_01_04_00'),
+    ('purple_07_01_04_01', 'zz.pc04_cards.purple_07_01_04_01'),
+    ('purple_07_01_04_02', 'zz.pc04_cards.purple_07_01_04_02'),
+    ('purple_08_01_04_00', 'zz.pc04_cards.purple_08_01_04_00'),
+    ('purple_08_01_04_03', 'zz.pc04_cards.purple_08_01_04_03'),
+    ('purple_09_01_04_00', 'zz.pc04_cards.purple_09_01_04_00'),
+    ('purple_09_01_04_01', 'zz.pc04_cards.purple_09_01_04_01'),
+    ('red_00_00_04_00', 'zz.pc04_cards.red_00_00_04_00'),
+    ('red_00_00_04_01', 'zz.pc04_cards.red_00_00_04_01'),
+    ('red_00_00_04_02', 'zz.pc04_cards.red_00_00_04_02'),
+    ('red_00_00_04_03', 'zz.pc04_cards.red_00_00_04_03'),
+    ('red_00_00_04_04', 'zz.pc04_cards.red_00_00_04_04'),
+    ('red_00_00_04_05', 'zz.pc04_cards.red_00_00_04_05'),
+    ('red_00_00_04_06', 'zz.pc04_cards.red_00_00_04_06'),
+    ('red_00_00_04_07', 'zz.pc04_cards.red_00_00_04_07'),
+    ('red_00_01_04_00', 'zz.pc04_cards.red_00_01_04_00'),
+    ('red_01_00_04_00', 'zz.pc04_cards.red_01_00_04_00'),
+    ('red_01_01_04_00', 'zz.pc04_cards.red_01_01_04_00'),
+    ('red_01_02_04_00', 'zz.pc04_cards.red_01_02_04_00'),
+    ('red_01_02_04_01', 'zz.pc04_cards.red_01_02_04_01'),
+    ('red_02_01_04_00', 'zz.pc04_cards.red_02_01_04_00'),
+    ('red_02_01_04_02', 'zz.pc04_cards.red_02_01_04_02'),
+    ('red_02_01_04_03', 'zz.pc04_cards.red_02_01_04_03'),
+    ('red_02_02_04_00', 'zz.pc04_cards.red_02_02_04_00'),
+    ('red_03_01_04_00', 'zz.pc04_cards.red_03_01_04_00'),
+    ('red_03_01_04_01', 'zz.pc04_cards.red_03_01_04_01'),
+    ('red_03_01_04_02', 'zz.pc04_cards.red_03_01_04_02'),
+    ('red_03_02_04_00', 'zz.pc04_cards.red_03_02_04_00'),
+    ('red_03_02_04_03', 'zz.pc04_cards.red_03_02_04_03'),
+    ('red_03_02_04_04', 'zz.pc04_cards.red_03_02_04_04'),
+    ('red_04_01_04_00', 'zz.pc04_cards.red_04_01_04_00'),
+    ('red_04_01_04_01', 'zz.pc04_cards.red_04_01_04_01'),
+    ('red_04_02_04_00', 'zz.pc04_cards.red_04_02_04_00'),
+    ('red_04_02_04_02', 'zz.pc04_cards.red_04_02_04_02'),
+    ('red_05_01_04_00', 'zz.pc04_cards.red_05_01_04_00'),
+    ('red_05_01_04_01', 'zz.pc04_cards.red_05_01_04_01'),
+    ('red_05_02_04_00', 'zz.pc04_cards.red_05_02_04_00'),
+    ('red_06_01_04_00', 'zz.pc04_cards.red_06_01_04_00'),
+    ('red_06_01_04_01', 'zz.pc04_cards.red_06_01_04_01'),
+    ('red_07_01_04_00', 'zz.pc04_cards.red_07_01_04_00'),
+    ('red_08_01_04_00', 'zz.pc04_cards.red_08_01_04_00'),
+    ('red_08_01_04_01', 'zz.pc04_cards.red_08_01_04_01'),
+    ('red_09_01_04_00', 'zz.pc04_cards.red_09_01_04_00'),
+    ('red_09_01_04_02', 'zz.pc04_cards.red_09_01_04_02'),
+    ('red_11_01_04_00', 'zz.pc04_cards.red_11_01_04_00'),
+    ('white_00_00_04_00', 'zz.pc04_cards.white_00_00_04_00'),
+    ('white_00_00_04_01', 'zz.pc04_cards.white_00_00_04_01'),
+    ('white_00_00_04_02', 'zz.pc04_cards.white_00_00_04_02'),
+    ('white_00_00_04_03', 'zz.pc04_cards.white_00_00_04_03'),
+    ('white_00_00_04_04', 'zz.pc04_cards.white_00_00_04_04'),
+    ('white_00_00_04_05', 'zz.pc04_cards.white_00_00_04_05'),
+    ('white_00_00_04_06', 'zz.pc04_cards.white_00_00_04_06'),
+    ('white_00_00_04_07', 'zz.pc04_cards.white_00_00_04_07'),
+    ('white_00_01_04_00', 'zz.pc04_cards.white_00_01_04_00'),
+    ('white_01_01_04_00', 'zz.pc04_cards.white_01_01_04_00'),
+    ('white_01_01_04_01', 'zz.pc04_cards.white_01_01_04_01'),
+    ('white_01_02_04_00', 'zz.pc04_cards.white_01_02_04_00'),
+    ('white_01_02_04_02', 'zz.pc04_cards.white_01_02_04_02'),
+    ('white_02_01_04_00', 'zz.pc04_cards.white_02_01_04_00'),
+    ('white_02_01_04_01', 'zz.pc04_cards.white_02_01_04_01'),
+    ('white_02_01_04_02', 'zz.pc04_cards.white_02_01_04_02'),
+    ('white_03_01_04_00', 'zz.pc04_cards.white_03_01_04_00'),
+    ('white_03_01_04_01', 'zz.pc04_cards.white_03_01_04_01'),
+    ('white_03_01_04_02', 'zz.pc04_cards.white_03_01_04_02'),
+    ('white_03_02_04_00', 'zz.pc04_cards.white_03_02_04_00'),
+    ('white_03_02_04_03', 'zz.pc04_cards.white_03_02_04_03'),
+    ('white_03_02_04_04', 'zz.pc04_cards.white_03_02_04_04'),
+    ('white_03_02_04_05', 'zz.pc04_cards.white_03_02_04_05'),
+    ('white_04_01_04_00', 'zz.pc04_cards.white_04_01_04_00'),
+    ('white_04_02_04_00', 'zz.pc04_cards.white_04_02_04_00'),
+    ('white_04_02_04_01', 'zz.pc04_cards.white_04_02_04_01'),
+    ('white_04_02_04_02', 'zz.pc04_cards.white_04_02_04_02'),
+    ('white_05_01_04_00', 'zz.pc04_cards.white_05_01_04_00'),
+    ('white_05_01_04_03', 'zz.pc04_cards.white_05_01_04_03'),
+    ('white_05_01_04_04', 'zz.pc04_cards.white_05_01_04_04'),
+    ('white_06_01_04_00', 'zz.pc04_cards.white_06_01_04_00'),
+    ('white_06_01_04_01', 'zz.pc04_cards.white_06_01_04_01'),
+    ('white_06_01_04_02', 'zz.pc04_cards.white_06_01_04_02'),
+    ('white_07_01_04_00', 'zz.pc04_cards.white_07_01_04_00'),
+    ('white_07_01_04_03', 'zz.pc04_cards.white_07_01_04_03'),
+    ('white_08_01_04_00', 'zz.pc04_cards.white_08_01_04_00'),
+    ('white_09_01_04_00', 'zz.pc04_cards.white_09_01_04_00'),
+    ('white_09_01_04_01', 'zz.pc04_cards.white_09_01_04_01'),
+    ('yellow_00_00_04_00', 'zz.pc04_cards.yellow_00_00_04_00'),
+    ('yellow_00_00_04_02', 'zz.pc04_cards.yellow_00_00_04_02'),
+    ('yellow_01_02_04_00', 'zz.pc04_cards.yellow_01_02_04_00'),
+    ('yellow_01_02_04_01', 'zz.pc04_cards.yellow_01_02_04_01'),
+    ('yellow_02_01_04_00', 'zz.pc04_cards.yellow_02_01_04_00'),
+    ('yellow_02_01_04_01', 'zz.pc04_cards.yellow_02_01_04_01'),
+    ('yellow_02_01_04_02', 'zz.pc04_cards.yellow_02_01_04_02'),
+    ('yellow_02_02_04_00', 'zz.pc04_cards.yellow_02_02_04_00'),
+    ('yellow_02_02_04_01', 'zz.pc04_cards.yellow_02_02_04_01'),
+    ('yellow_02_02_04_02', 'zz.pc04_cards.yellow_02_02_04_02'),
+    ('yellow_03_01_04_00', 'zz.pc04_cards.yellow_03_01_04_00'),
+    ('yellow_04_01_04_00', 'zz.pc04_cards.yellow_04_01_04_00'),
+    ('yellow_04_01_04_01', 'zz.pc04_cards.yellow_04_01_04_01'),
+    ('yellow_04_02_04_00', 'zz.pc04_cards.yellow_04_02_04_00'),
+    ('yellow_06_01_04_00', 'zz.pc04_cards.yellow_06_01_04_00'),
+    ('yellow_06_02_04_00', 'zz.pc04_cards.yellow_06_02_04_00'),
+    ('yellow_07_01_04_00', 'zz.pc04_cards.yellow_07_01_04_00'),
+    ('yellow_07_01_04_01', 'zz.pc04_cards.yellow_07_01_04_01'),
+    ('yellow_07_02_04_00', 'zz.pc04_cards.yellow_07_02_04_00'),
+    ('yellow_08_01_04_00', 'zz.pc04_cards.yellow_08_01_04_00'),
+)
+PC04_CARD_IDS = tuple(card_id for card_id, _ in _MODULES)
+
+
+def register_pc04_cards():
+    with _CARD_TSV.open(encoding="utf-8-sig", newline="") as handle:
+        rows = {row["image_id"]: row for row in csv.DictReader(handle, delimiter="\t")}
+    outside_ids = set()
+    for card_id, module_name in _MODULES:
+        if card_id not in rows:
+            raise RuntimeError(f"missing PC04 source row: {card_id}")
+        if card_id in CARD_REGISTRY:
+            raise RuntimeError(f"PC04 card already registered: {card_id}")
+        module = import_module(module_name)
+        if module.CARD_ID != card_id:
+            raise RuntimeError(f"PC04 module identity mismatch: {module_name}")
+        outside_ids.update(getattr(module, "OUTSIDE_CARD_IDS", ()))
+        outside_ids.update(target for _, target in getattr(module, "LEVEL_UPGRADES", ()))
+        card = module.build_card(rows[card_id])
+        if card.id != card_id or card_id in CARD_REGISTRY:
+            raise RuntimeError(f"PC04 build_card contract failed: {card_id}")
+        register(card)
+        for effect in card.effects:
+            outside_id = effect.params.get("obtained_from_outside")
+            if outside_id:
+                outside_ids.add(outside_id)
+    for card_id in outside_ids:
+        if card_id not in CARD_REGISTRY:
+            raise RuntimeError(f"unknown PC04 outside card: {card_id}")
+        CARD_REGISTRY[card_id].deck_buildable = False
+    return list(PC04_CARD_IDS)
+
+
+register_pc04_cards()

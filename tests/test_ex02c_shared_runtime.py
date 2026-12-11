@@ -672,6 +672,11 @@ def test_conditional_high_cost_callback_prompts_for_custom_buff_target():
     assert result["error"] is None
     assert target.permanent_bp_mod == 300
     assert target.permanent_dp_mod == 1
+    assert any(event["type"] == "status_applied" for event in result["animationEvents"])
+
+    engine._fire_turn_end_hooks()
+    assert target.permanent_bp_mod == target.permanent_dp_mod == 0
+    assert not any(event["type"] == "status_applied" for event in session.state_dto()["animationEvents"])
 
 
 @pytest.mark.parametrize(

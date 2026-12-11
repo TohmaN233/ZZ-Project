@@ -270,6 +270,8 @@ def _remove_from_all_zones(ci: CardInstance) -> None:
 
 
 def _validate_card_area(ci: CardInstance, area: AreaType) -> None:
+    if ci.card.is_token and ci.card.type is CardType.F_MINION and area is not AreaType.FIELD:
+        raise ValueError("Minion tokens can only be placed in Field")
     if area in (AreaType.FIELD, AreaType.BASE) and ci.card.type not in (
         CardType.F_MINION,
         CardType.B_MINION,
@@ -306,6 +308,17 @@ def add_debug_card_to_zone(
     area = _area_for_zone(zone)
     if card_id == "mana_token":
         ci = _mana_token(session, player, area)
+    elif card_id in {"colorless_04_04_00_00", "yellow_02_03_EX04c_00"}:
+        if area is not AreaType.FIELD:
+            raise ValueError("Minion tokens can only be placed in Field")
+        if card_id == "colorless_04_04_00_00":
+            from zz.pc02 import DRAGON_TOKEN
+            card = DRAGON_TOKEN
+        else:
+            card = Card(id=card_id, name_jp="S・ガーディアン・トークン", name_en="S Guardian Token",
+                        type=CardType.F_MINION, cost={Color.COLORLESS: 2}, bp=200, dp=1,
+                        printed_color=Color.YELLOW, race_jp="ガーディアン", is_token=True)
+        ci = CardInstance(card=card, owner=player, iid=session.engine.state.allocate_iid(), area=area)
     else:
         if not is_catalog_card_id(card_id):
             raise ValueError(f"unknown debug card id: {card_id}")

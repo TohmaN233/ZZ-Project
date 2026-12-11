@@ -23,6 +23,11 @@ def test_current_product_inventory_includes_untracked_pc02r_rules_and_public_sou
     assert len(cards) == 106
     pc03_cards = {path for path in files if path.startswith("zz/pc03_cards/") and path != "zz/pc03_cards/__init__.py"}
     assert len(pc03_cards) == 171
+    for pack, expected in (("ex03", 61), ("pc04", 193)):
+        names = {path for path in files if path.startswith(f"zz/{pack}_cards/")}
+        assert len(names) == expected + 1
+        assert {f"zz/{pack}.py", f"zz/{pack}_data.tsv"} <= files
+    assert "zz/ex03_helpers.py" in files
     assert {"zz/pc02r_data.tsv", "data/card_transformations.tsv", "data/cards_bilingual_v4.tsv",
             "data/official_cardlist.tsv", "zz/multiplayer/compatibility.json", "zz/pc03.py",
             "zz/pc03_data.tsv"} <= files
@@ -68,7 +73,7 @@ def fixture_workspace(tmp_path: Path) -> Path:
     for relative in release.release_files(ROOT, "source"):
         target = root / relative
         target.parent.mkdir(parents=True, exist_ok=True)
-        if relative.as_posix() in {"zz/pc02r.py", "zz/ex02c.py", "zz/pc03.py"} or relative.as_posix().startswith("zz/web/static/fx/"):
+        if relative.as_posix() in {"zz/pc02r.py", "zz/ex02c.py", "zz/pc03.py", "zz/ex03.py", "zz/pc04.py"} or relative.as_posix().startswith("zz/web/static/fx/"):
             shutil.copyfile(ROOT / relative, target)
         else:
             target.write_text("fixture", encoding="utf-8")
@@ -141,4 +146,4 @@ def test_embedded_manifest_excludes_self_referential_artifact_hashes_only(tmp_pa
         assert actual[key] == {"filename": f"{key}.zip"}
     assert actual["runtimeRootFiles"] == manifest["runtimeRootFiles"]
     assert actual["runtimeModels"] == manifest["runtimeModels"]
-    assert actual["artifactIntegrity"]["checksumFile"] == "SHA256SUMS-PC02.txt"
+    assert actual["artifactIntegrity"]["checksumFile"] == "SHA256SUMS.txt"

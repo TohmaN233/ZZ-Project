@@ -83,6 +83,7 @@ FILTER_OPTION_LABELS = {
         "氷剣": ("冰剑", "Ice Sword"),
         "ファイブスター": ("五星", "Five Star"),
         "フェニックス": ("凤凰", "Phoenix"),
+        "ブレイヴ": ("Brave", "Brave"),
         "マーフォーク": ("人鱼", "Merfolk"),
         "モルフェオ": ("莫尔菲奥", "Morpheo"),
         "モンスター": ("怪物", "Monster"),

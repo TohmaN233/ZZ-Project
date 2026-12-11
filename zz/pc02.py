@@ -207,10 +207,21 @@ def bless_condition_matches(mana: CardInstance, target: CardInstance) -> bool:
 def blessing_keywords(host: CardInstance) -> list[Keyword]:
     keywords: list[Keyword] = []
     for mana in host.blessings:
-        if mana.card.id == "purple_00_01_02_01":
+        if mana.card.id == "purple_00_01_02_01" and Keyword.DEATH_BLOW not in keywords:
             keywords.append(Keyword.DEATH_BLOW)
-        elif mana.card.id == "colorless_00_01_02_01":
+        elif mana.card.id == "colorless_00_01_02_01" and Keyword.REAWAKEN not in keywords:
             keywords.append(Keyword.REAWAKEN)
+        if mana.area is not AreaType.BLESSING:
+            continue
+        for effect in mana.card.effects:
+            if (
+                effect.timing is EffectTiming.CONTINUOUS
+                and effect.params.get("granted_by_blessing")
+                and effect.params.get("grants_keywords")
+            ):
+                for kw in effect.params["grants_keywords"]:
+                    if kw not in keywords:
+                        keywords.append(kw)
     return keywords
 
 
@@ -428,6 +439,11 @@ def _margus_summon(source: CardInstance, state: Any, ctx: Context) -> None:
         state.engine.add_keyword(target, Keyword.CANNOT_BLOCK)
 
 
+def is_fossil_dragon(target: CardInstance) -> bool:
+    return (target.card.type is CardType.F_MINION and _has_race(target.card, "ドラゴン")
+            and _is_color(target.card, Color.RED, Color.COLORLESS))
+
+
 def _fossil(source: CardInstance, state: Any, ctx: Context) -> None:
     if not _destroy_colorless_mana(source, state):
         return
@@ -438,7 +454,7 @@ def _fossil(source: CardInstance, state: Any, ctx: Context) -> None:
         "top3_field_minion",
         1,
         1,
-        filter_fn=lambda target: _has_race(target.card, "ドラゴン") and _is_color(target.card, Color.RED, Color.COLORLESS),
+        filter_fn=is_fossil_dragon,
         source=source,
     )
     chosen = selected[0] if selected else None
@@ -504,7 +520,6 @@ def _celica_search(source: CardInstance, state: Any, ctx: Context) -> None:
         "deck_card",
         0,
         1,
-        filter_fn=lambda target: target.card.type is CardType.F_MINION and _has_race(target.card, "ドラゴン") and (_card_color(target.card) is Color.YELLOW or _total_cost(target.card) >= 9),
         source=source,
     )
     for target in selected:
@@ -537,7 +552,7 @@ def _ryudou_summon(source: CardInstance, state: Any, ctx: Context) -> None:
         source=source,
     )
     for target in targets:
-        target.flags.add("turn:pc02_always_wins_battle")
+        state.engine.apply_status_flag(target, "turn:pc02_always_wins_battle", "buff")
 
 
 def _densai_summon(source: CardInstance, state: Any, ctx: Context) -> None:
@@ -608,14 +623,14 @@ def _option_parts(source: CardInstance, state: Any, ctx: Context) -> None:
 
 
 def _ivan_bless(source: CardInstance, state: Any, ctx: Context) -> None:
-    source.flags.add("must_be_blocked")
+    state.engine.apply_status_flag(source, "must_be_blocked", "buff")
 
 
 def _kanonen_summon(source: CardInstance, state: Any, ctx: Context) -> None:
     targets = state.engine.select_target(source.owner, "enemy_minion", 1, 1, source=source)
     for target in targets:
         state.engine.refresh_target(target)
-        target.flags.add("turn:must_block")
+        state.engine.apply_status_flag(target, "turn:must_block", "debuff")
 
 
 def _kanonen_win(source: CardInstance, state: Any, ctx: Context) -> bool:
@@ -766,7 +781,7 @@ def _david_summon(source: CardInstance, state: Any, ctx: Context) -> None:
     selected = engine.select_target(
         source.owner,
         "top3_magic",
-        0,
+        3,
         3,
         source=source,
     )
@@ -861,7 +876,6 @@ def _francesca_summon(source: CardInstance, state: Any, ctx: Context) -> None:
         "trash_field_minion",
         0,
         1,
-        filter_fn=lambda target: _has_race(target.card, "ドラゴン") and _is_color(target.card, Color.PURPLE, Color.COLORLESS),
         source=source,
     )
     for target in targets:
@@ -875,7 +889,7 @@ def _gustave_summon(source: CardInstance, state: Any, ctx: Context) -> None:
 
 def _demons_terror(source: CardInstance, state: Any, ctx: Context) -> None:
     for target in _opponent(state, source.owner).field:
-        target.flags.add("turn:pc02_cannot_attack")
+        state.engine.apply_status_flag(target, "turn:pc02_cannot_attack", "debuff")
 
 
 def _skullbone_summon(source: CardInstance, state: Any, ctx: Context) -> None:
@@ -1086,12 +1100,12 @@ _PC02_EFFECTS_BY_ID: dict[str, tuple[EffectSpec, ...]] = {
     "yellow_01_02_02_00": (_effect(EffectTiming.ON_SUMMON, _otter_summon, condition=_self_source, target_kind="ally_minion", official_effect="自分のミニオンにBP+100", official_timing="召喚時"),),
     "yellow_02_03_02_00": (_effect(EffectTiming.ON_CAST_MAGIC, _air_raid, target_kind="enemy_minion", official_effect="BP-200、召喚済みならBP-400", official_timing="フラッシュ"),),
     "yellow_03_03_02_00": (_effect(EffectTiming.ON_CAST_MAGIC, _tornado_blow, official_effect="ダメージを与えたミニオンを手札に戻す能力をプレイヤーに付与", official_timing="フラッシュ"),),
-    "yellow_04_02_02_00": (_effect(EffectTiming.ON_SUMMON, _celica_search, condition=_self_source, target_kind="pc02_celica_dragon", min_targets=0, max_targets=1, optional=True, official_effect="黄またはコスト9以上のドラゴンを検索", official_timing="召喚時"),),
+    "yellow_04_02_02_00": (_effect(EffectTiming.ON_SUMMON, _celica_search, condition=_self_source, target_kind="deck_card", min_targets=0, max_targets=1, optional=True, params={"card_type": CardType.F_MINION, "race": "ドラゴン", "color_or_min_cost": (Color.YELLOW, 9)}, official_effect="黄またはコスト9以上のドラゴンを検索", official_timing="召喚時"),),
     "yellow_04_02_02_02": (_effect(EffectTiming.ON_SUMMON, _kungfu_summon, condition=_self_source, target_kind="ally_minion", official_effect="BP+200と再起を付与", official_timing="召喚時"),),
     "yellow_05_02_02_00": (_effect(EffectTiming.ON_DESTROY, _milky_return, official_effect="加護されていたなら手札に戻す", official_timing="破壊時"),),
     "yellow_06_02_02_00": (_effect(EffectTiming.ON_SUMMON, _ryudou_summon, condition=_self_source, target_kind="other_ally_minion", official_effect="他の自分のミニオンにバトル必勝を付与", official_timing="召喚時"),),
     "yellow_06_03_02_00": (_effect(EffectTiming.ON_CAST_MAGIC, _power_of_sun, target_kind="ally_minion", official_effect="BP+400/DP+2", official_timing="メイン/フラッシュ"),),
-    "yellow_09_02_02_00": (_effect(EffectTiming.ON_SUMMON, _densai_summon, condition=_self_source, target_kind="enemy_minion", official_effect="相手のミニオンをデッキ上に戻す", official_timing="召喚時"),),
+    "yellow_09_02_02_00": (_effect(EffectTiming.ON_SUMMON, _densai_summon, condition=_self_source, target_kind="enemy_minion", params={"protection_operation": "return_to_deck"}, official_effect="相手のミニオンをデッキ上に戻す", official_timing="召喚時"),),
     "white_03_02_02_00": (_effect(EffectTiming.ON_ATTACK, _ra7_growth, condition=_ra7_force_attacked, official_effect="自分のフォースが攻撃されるたびBP+100", official_timing="相手のターン"),),
     "white_03_02_02_01": (_effect(EffectTiming.ON_BATTLE_WIN, _matilda_damage, condition=_matilda_win, official_effect="白/無色ドラゴンのバトル勝利時に相手プレイヤーへ1ダメージ", official_timing="自分のターン"),),
     "white_03_03_02_00": (_effect(EffectTiming.ON_CAST_MAGIC, _moving_shield, target_kind="ally_force", official_effect="攻撃対象を変更、フォースが無ければ1枚引く", official_timing="フラッシュ"),),
@@ -1104,7 +1118,11 @@ _PC02_EFFECTS_BY_ID: dict[str, tuple[EffectSpec, ...]] = {
     ),
     "white_06_03_02_00": (_effect(EffectTiming.ON_CAST_MAGIC, _remove_enemy, target_kind="enemy_minion", official_effect="相手のミニオン1体を除外", official_timing="フラッシュ"),),
     "green_01_02_02_00": (_effect(EffectTiming.ON_BLESS, _tupa_bless, condition=_self_source, official_effect="DP+1を付与", official_timing="加護時"),),
-    "green_02_03_02_00": (_effect(EffectTiming.ON_CAST_MAGIC, _anima, target_kind="deck_base_minion", params={"color": "GREEN", "race": "ニンフ"}, official_effect="緑のニンフBミニオンをデッキからベースにレストで置く", official_timing="メイン"),),
+    "green_02_03_02_00": (_effect(
+        EffectTiming.ON_CAST_MAGIC, _anima, target_kind="deck_base_minion",
+        params={"color": "GREEN", "race": "ニンフ", "puts_targets_on_base": True},
+        official_effect="緑のニンフBミニオンをデッキからベースにレストで置く", official_timing="メイン",
+    ),),
     "green_03_03_02_00": (_effect(EffectTiming.ON_CAST_MAGIC, _forest_guard, target_kind="enemy_minion", params={"only_rested": True}, official_effect="レスト状態の相手にBP-500", official_timing="メイン/フラッシュ"),),
     "green_04_02_02_00": (_effect(EffectTiming.ON_PLACE_BASE, _papilio_destroy, condition=_papilio_nymph_placed, target_kind="enemy_minion", params={"only_rested": True}, official_effect="ニンフのマナ配置時にレスト状態の相手を破壊", official_timing="常時"),),
     "green_05_02_02_00": (_effect(EffectTiming.ON_BLESS, _bayagan_bless, condition=_self_source, official_effect="このターン襲撃と再起を付与", official_timing="加護時"),),
@@ -1124,7 +1142,7 @@ _PC02_EFFECTS_BY_ID: dict[str, tuple[EffectSpec, ...]] = {
         _effect(EffectTiming.MOVE_TO_BASE, _giulio_refresh, condition=_giulio_move, official_effect="移動した青のミニオン/マナを移動先でアクティブ", official_timing="常時"),
     ),
     "blue_05_02_02_01": (_effect(EffectTiming.ON_BLESS, _rainbow_bless, condition=_self_source, official_effect="1枚引く", official_timing="加護時"),),
-    "blue_06_02_02_00": (_effect(EffectTiming.ON_SUMMON, _david_summon, condition=_self_source, target_kind="top3_magic", min_targets=0, max_targets=3, params={"allow_variable_targets": True, "top_n": 3, "card_type": "MAGIC"}, official_effect="自分のデッキを上から3枚見て、その中のマジックカード全てを公開して手札に加える。残りをランダムにデッキの下に戻す。", official_timing="召喚時"),),
+    "blue_06_02_02_00": (_effect(EffectTiming.ON_SUMMON, _david_summon, condition=_self_source, target_kind="top3_magic", min_targets=3, max_targets=3, params={"top_n": 3, "card_type": "MAGIC"}, official_effect="自分のデッキを上から3枚見て、その中のマジックカード全てを公開して手札に加える。残りをランダムにデッキの下に戻す。", official_timing="召喚時"),),
     "blue_09_02_02_00": (
         _effect(EffectTiming.ON_SUMMON, _guerrerofon_free_magic, condition=_self_source, official_effect="次の青のマジックをコスト0", official_timing="召喚時"),
         _effect(EffectTiming.TURN_START, _guerrerofon_free_magic, condition=_own_turn, official_effect="次の青のマジックをコスト0", official_timing="自分のターン開始時"),
@@ -1135,7 +1153,7 @@ _PC02_EFFECTS_BY_ID: dict[str, tuple[EffectSpec, ...]] = {
     "purple_02_02_02_00": (_effect(EffectTiming.ON_BLESS, _richard_bless, condition=_self_source, official_effect="敵ミニオン破壊時に1枚引く能力をプレイヤーへ付与", official_timing="加護時"),),
     "purple_03_02_02_00": (_effect(EffectTiming.ON_SUMMON, _ante_summon, condition=_self_source, target_kind="other_ally_minion", official_effect="他の自分のミニオンを破壊してBP+200/DP+1", official_timing="召喚時"),),
     "purple_03_03_02_00": (_effect(EffectTiming.ON_CAST_MAGIC, _doomed_road, target_kind="enemy_minion", official_effect="相手にBP-200、自分の紫全てにBP+100", official_timing="メイン/フラッシュ"),),
-    "purple_04_02_02_00": (_effect(EffectTiming.ON_SUMMON, _francesca_summon, condition=_self_source, target_kind="pc02_francesca_dragon", min_targets=0, max_targets=1, optional=True, official_effect="紫/無色ドラゴンをトラッシュから回収", official_timing="召喚時"),),
+    "purple_04_02_02_00": (_effect(EffectTiming.ON_SUMMON, _francesca_summon, condition=_self_source, target_kind="trash_field_minion", min_targets=0, max_targets=1, optional=True, params={"race": "ドラゴン", "colors_any": (Color.PURPLE, Color.COLORLESS)}, official_effect="紫/無色ドラゴンをトラッシュから回収", official_timing="召喚時"),),
     "purple_06_02_02_00": (_effect(EffectTiming.ON_SUMMON, _gustave_summon, condition=_self_source, official_effect="両トラッシュのFミニオン1枚毎にBP+100", official_timing="召喚時"),),
     "purple_06_03_02_00": (_effect(EffectTiming.ON_CAST_MAGIC, _demons_terror, official_effect="相手のミニオン全てをこのターン攻撃不可", official_timing="フラッシュ"),),
     "purple_09_02_02_00": (_effect(EffectTiming.ON_SUMMON, _skullbone_summon, condition=_self_source, target_kind="enemy_minion", official_effect="相手1体を破壊しそのコスト分デッキ破棄", official_timing="召喚時"),),
@@ -1312,6 +1330,9 @@ def can_effect_select(source: CardInstance, target: CardInstance, state: Any) ->
 
 
 def can_effect_select_non_card(source: CardInstance, target: Any, state: Any) -> bool:
+    if (isinstance(target, ForceInstance) and source.owner is not target.owner
+            and "pc04_force_effect_target_immunity" in target.owner.flags):
+        return False
     if not isinstance(target, ForceInstance) or source.owner is target.owner or state.active is target.owner:
         return True
     return not any(card.card.id == "colorless_04_02_02_01" for card in target.owner.field)

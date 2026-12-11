@@ -1,0 +1,176 @@
+{
+  "schema_version": 1,
+  "scenario_id": "white_00_01_04_00_positive",
+  "card_id": "white_00_01_04_00",
+  "scenario_kind": "positive",
+  "official_rule": "JP: 【ブロック時】\n自分のミニオンカードでない無色マナ1つを「コア」に変更する。\n【自分のターン】\nこのミニオンは移動できない。 EN: [When Blocking]\nChange one of your Neutral Mana that is\nnot a minion card into a Core.\n[On Your Turn]\nThis minion cannot move.",
+  "setup": [
+    {
+      "path": "/api/debug/setup",
+      "payload": {
+        "cardId": "white_00_01_04_00",
+        "zone": "field",
+        "seed": 1220042141,
+        "playerForces": [
+          "force_sho",
+          "force_chi"
+        ],
+        "opponentForces": [
+          "force_sho",
+          "force_chi"
+        ],
+        "compactBoard": true,
+        "nonMinionManaOnly": false
+      },
+      "capture": {
+        "primary": {
+          "path": "state.players.human.field",
+          "where": {
+            "cardId": "white_00_01_04_00"
+          },
+          "field": "iid"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P1",
+        "forceIndex": 0,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P1",
+        "forceIndex": 1,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P2",
+        "forceIndex": 0,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P2",
+        "forceIndex": 1,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "mana_token",
+        "side": "P1",
+        "zone": "base"
+      },
+      "capture": {
+        "own_mana": {
+          "path": "debug.added.iid"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "red_03_01_04_02",
+        "side": "P2",
+        "zone": "field"
+      },
+      "capture": {
+        "attacker": {
+          "path": "debug.added.iid"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/fixed-board",
+      "payload": {
+        "activeSide": "P2",
+        "controlBoth": true,
+        "preserveBoard": true,
+        "step": "main"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "Attack P1 Force",
+      "prompt_kind": "main_action",
+      "select": {
+        "kind": "attack",
+        "iid": "$attacker"
+      }
+    },
+    {
+      "name": "Choose P1 Force",
+      "prompt_kind": "attack_target",
+      "select": {
+        "kind": "force",
+        "forceId": "force_sho"
+      }
+    },
+    {
+      "name": "Pass P1 Flash",
+      "prompt_kind": "flash_action",
+      "select": {
+        "kind": "flash_pass"
+      }
+    },
+    {
+      "name": "Pass P2 Flash",
+      "prompt_kind": "flash_action",
+      "select": {
+        "kind": "flash_pass"
+      }
+    },
+    {
+      "name": "Block with Northernbeard",
+      "prompt_kind": "blocker",
+      "select": {
+        "kind": "blocker",
+        "cardIid": "$primary"
+      }
+    },
+    {
+      "name": "Convert own non-Minion colorless Mana to Core",
+      "prompt_kind": "effect_target",
+      "select": {
+        "kind": "effect_target",
+        "cardIid": "$own_mana"
+      }
+    }
+  ],
+  "assertions": [
+    {
+      "name": "Northernbeard blocking converts the allied Mana to Core",
+      "path": "state.players.human.base",
+      "op": "any_where",
+      "where": {
+        "iid": "$own_mana",
+        "cardId": "colorless_00_00_04_03"
+      }
+    },
+    {
+      "name": "Northernbeard is destroyed only after its block trigger resolves",
+      "path": "state.players.human.trash",
+      "op": "count_where",
+      "value": 1,
+      "where": {
+        "iid": "$primary",
+        "cardId": "white_00_01_04_00"
+      }
+    }
+  ]
+}

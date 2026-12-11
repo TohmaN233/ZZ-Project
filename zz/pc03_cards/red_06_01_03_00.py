@@ -25,7 +25,7 @@ def _self_summoned_with_weakened_enemy(source: CardInstance, state: Any, ctx: Co
     return any(
         target.area is AreaType.FIELD
         and target.owner is opponent
-        and target.card.type is CardType.F_MINION
+        and target.card.type in (CardType.F_MINION, CardType.B_MINION)
         and engine.effective_bp(target) < target.card.bp
         for target in opponent.field
     )
@@ -35,20 +35,9 @@ def _destroy_weakened_enemy(source: CardInstance, state: Any, _ctx: Context) -> 
     engine = state.engine
     if engine is None:
         raise RuntimeError(f"{CARD_ID} summon effect requires an Engine")
-    targets = engine.select_target(
-        source.owner,
-        "enemy_minion",
-        1,
-        1,
-        filter_fn=lambda target: (
-            target.card.type is CardType.F_MINION
-            and engine.effective_bp(target) < target.card.bp
-        ),
-        source=source,
-    )
-    if len(targets) != 1:
-        raise RuntimeError(f"{CARD_ID} expected exactly one weakened enemy Minion, got {len(targets)}")
-    engine.destroy_target(targets[0], source)
+    targets = engine.select_target(source.owner, "enemy_minion", 1, 1, source=source)
+    if targets:
+        engine.destroy_target(targets[0], source)
 
 
 def build_card(row: dict[str, Any]):
@@ -63,7 +52,7 @@ def build_card(row: dict[str, Any]):
             target_kind="enemy_minion",
             min_targets=1,
             max_targets=1,
-            params={"bp_below_original": True},
+            params={"bp_below_original": True, "protection_operation": "destroy"},
             official_effect="本来よりBPが低い相手のミニオン1体を破壊する。",
             official_timing="召喚時",
             active_areas=(AreaType.FIELD,),

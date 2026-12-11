@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from zz.effects import EffectSpec, EffectTiming
-from zz.enums import AreaType, CardType, Color
+from zz.enums import AreaType
 from zz.model import CardInstance, Context
 from zz.pc01 import _card_from_row
 
@@ -29,7 +29,6 @@ def _buff_self_and_other(source: CardInstance, state: Any, _ctx: Context) -> Non
         1,
         1,
         source=source,
-        filter_fn=lambda target: target is not source and target.card.type is CardType.F_MINION,
     )
     engine.modify_stat(source, bp_delta=200, duration="turn")
     for target in targets:

@@ -1,0 +1,149 @@
+{
+  "schema_version": 1,
+  "scenario_id": "red_05_01_04_00_positive",
+  "card_id": "red_05_01_04_00",
+  "scenario_kind": "positive",
+  "official_rule": "JP: 【召喚時】\n自分の種族「エヴォーカー」を持つ赤マナがある場合、相手のミニオン1体にBP-Xを付与する。Xは自分の種族「エヴォーカー」を持つ赤マナの数×100とする。\nEN: JP: 【召喚時】\n自分の種族「エヴォーカー」を持つ赤マナがある場合、相手のミニオン1体にBP-Xを付与する。Xは自分の種族「エヴォーカー」を持つ赤マナの数×100とする。\nEN: Charge\\n[When Summoned]\\nIf you have Red Mana belonging to the\\nEvoker class in your base, deal -XBP to one\\nof your opponent's minions, where X is\\nthe number of Red Mana belonging to the\\nEvoker class in your base x100.",
+  "setup": [
+    {
+      "path": "/api/debug/setup",
+      "payload": {
+        "cardId": "red_05_01_04_00",
+        "zone": "hand",
+        "seed": 3679727557,
+        "playerForces": [
+          "force_sho",
+          "force_chi"
+        ],
+        "opponentForces": [
+          "force_sho",
+          "force_chi"
+        ],
+        "compactBoard": true,
+        "nonMinionManaOnly": true
+      },
+      "capture": {
+        "primary": {
+          "path": "state.players.human.hand",
+          "where": {
+            "cardId": "red_05_01_04_00"
+          },
+          "field": "iid"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P1",
+        "forceIndex": 0,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P1",
+        "forceIndex": 1,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P2",
+        "forceIndex": 0,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P2",
+        "forceIndex": 1,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "red_00_00_03_00",
+        "side": "P1",
+        "zone": "base"
+      },
+      "capture": {
+        "evoker_1": {
+          "path": "debug.added.iid"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "red_00_00_03_00",
+        "side": "P1",
+        "zone": "base"
+      },
+      "capture": {
+        "evoker_2": {
+          "path": "debug.added.iid"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "red_06_01_04_00",
+        "side": "P2",
+        "zone": "field"
+      },
+      "capture": {
+        "target": {
+          "path": "debug.added.iid"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/fixed-board",
+      "payload": {
+        "activeSide": "P1",
+        "controlBoth": true,
+        "preserveBoard": true,
+        "step": "main"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "red_05_01_04_00 positive action 1",
+      "prompt_kind": "main_action",
+      "select": {
+        "kind": "play_card",
+        "cardId": "red_05_01_04_00"
+      }
+    },
+    {
+      "name": "red_05_01_04_00 positive action 2",
+      "prompt_kind": "effect_target",
+      "select": {
+        "kind": "effect_target",
+        "cardIid": "$target"
+      }
+    }
+  ],
+  "assertions": [
+    {
+      "name": "red_05_01_04_00 positive assertion 1",
+      "path": "state.players.opponent.field",
+      "op": "any_where",
+      "where": {
+        "cardId": "red_06_01_04_00",
+        "effectiveBp": 300
+      }
+    }
+  ]
+}

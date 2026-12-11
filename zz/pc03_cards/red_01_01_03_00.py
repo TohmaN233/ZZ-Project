@@ -70,7 +70,7 @@ def build_card(row: dict[str, Any]):
                 _rest_when_moved_to_base,
                 condition=_self_moved_to_base,
                 official_effect="このミニオンはベースに移動するとき、レスト状態で移動する。",
-                official_timing="後退時",
+                official_timing="常時",
                 active_areas=(AreaType.BASE,),
             ),
         ]

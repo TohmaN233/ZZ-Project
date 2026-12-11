@@ -1,0 +1,162 @@
+{
+  "schema_version": 1,
+  "scenario_id": "purple_03_02_04_02_positive",
+  "card_id": "purple_03_02_04_02",
+  "scenario_kind": "positive",
+  "official_rule": "JP: 【メイン】／【フラッシュ】\n相手のミニオン1体を、相手が選んで破壊する。その後、自分のミニオン1体を、自分が選んで破壊する。 EN: [Main] / [Flash]\nYour opponent chooses one of their own minions to destroy. Then, you choose one of your own minions to destroy.",
+  "setup": [
+    {
+      "path": "/api/debug/setup",
+      "payload": {
+        "cardId": "purple_03_02_04_02",
+        "zone": "hand",
+        "seed": 1311638961,
+        "playerForces": [
+          "force_sho",
+          "force_chi"
+        ],
+        "opponentForces": [
+          "force_sho",
+          "force_chi"
+        ],
+        "compactBoard": true,
+        "nonMinionManaOnly": false
+      },
+      "capture": {
+        "primary": {
+          "path": "state.players.human.hand",
+          "where": {
+            "cardId": "purple_03_02_04_02"
+          },
+          "field": "iid"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P1",
+        "forceIndex": 0,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P1",
+        "forceIndex": 1,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P2",
+        "forceIndex": 0,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P2",
+        "forceIndex": 1,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "purple_05_01_04_00",
+        "side": "P2",
+        "zone": "field"
+      },
+      "capture": {
+        "enemy": {
+          "path": "debug.added.iid"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "red_02_02_02c_00",
+        "side": "P1",
+        "zone": "field"
+      },
+      "capture": {
+        "ally": {
+          "path": "debug.added.iid"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/fixed-board",
+      "payload": {
+        "activeSide": "P1",
+        "controlBoth": true,
+        "preserveBoard": true,
+        "step": "main"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "Cast Deadly Balance",
+      "prompt_kind": "main_action",
+      "select": {
+        "kind": "play_card",
+        "cardId": "purple_03_02_04_02"
+      }
+    },
+    {
+      "name": "Opponent chooses its own Cathryn",
+      "prompt_kind": "effect_target",
+      "select": {
+        "kind": "effect_target",
+        "cardIid": "$enemy"
+      }
+    },
+    {
+      "name": "Choose your own Sachi",
+      "prompt_kind": "effect_target",
+      "select": {
+        "kind": "effect_target",
+        "cardIid": "$ally"
+      }
+    }
+  ],
+  "assertions": [
+    {
+      "name": "Opponent-selected Minion is destroyed",
+      "path": "state.players.opponent.trash",
+      "op": "count_where",
+      "value": 1,
+      "where": {
+        "cardId": "purple_05_01_04_00"
+      }
+    },
+    {
+      "name": "Owner-selected Minion is destroyed",
+      "path": "state.players.human.trash",
+      "op": "count_where",
+      "value": 1,
+      "where": {
+        "cardId": "red_02_02_02c_00"
+      }
+    },
+    {
+      "name": "The Magic card resolves to Trash",
+      "path": "state.players.human.trash",
+      "op": "count_where",
+      "value": 1,
+      "where": {
+        "cardId": "purple_03_02_04_02"
+      }
+    }
+  ]
+}

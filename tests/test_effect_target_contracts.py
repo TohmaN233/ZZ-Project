@@ -128,11 +128,89 @@ def test_ruby_dragon_prompt_preserves_summon_body_in_all_languages():
     assert "Destroy" in fields["effectTextEn"]
 
 
-def test_unknown_target_filter_fails_instead_of_offering_unrestricted_targets():
+@pytest.mark.parametrize("parameter", ["requires_boosst", "max_cost_from_mannaa", "allowed_colors", "target_types"])
+def test_unknown_target_filter_fails_instead_of_offering_unrestricted_targets(parameter):
     session = GameSession(seed=915, mode="god")
-    effect = EffectSpec(EffectTiming.ON_SUMMON, lambda *_: None, params={"requires_boosst": True})
-    with pytest.raises(ValueError, match="requires_boosst"):
+    effect = EffectSpec(EffectTiming.ON_SUMMON, lambda *_: None, params={parameter: True})
+    with pytest.raises(ValueError, match=parameter):
         effect_target_filter(session.engine, effect)
+
+
+def test_all_registered_target_contracts_accept_their_declared_filters():
+    from zz.pc02 import _BLESSING_GRANTED_EFFECTS
+    from tests.test_pc03_live_regressions import setup_game
+
+    _, engine, owner, _ = setup_game()
+    for card in CARD_REGISTRY.values():
+        source = CardInstance(card, owner, area=AreaType.FIELD)
+        context = Context(controller=owner, source=source)
+        for effect in (*card.effects, *_BLESSING_GRANTED_EFFECTS.get(card.id, ())):
+            if effect.target_kind is None and effect.target_kind_resolver is None:
+                continue
+            with engine.effect_target_context(source, effect, context):
+                effect_target_filter(engine, effect, source=source)
+
+
+@pytest.mark.parametrize("source_id,zone,legal_id,illegal_id", [
+    ("purple_04_02_02_00", AreaType.TRASH, "purple_07_01_04_00", "red_09_02_02_00"),
+    ("yellow_04_02_02_00", AreaType.DECK, "yellow_07_02_02r_01", "white_06_01_04_02"),
+    ("green_03_01_04_00", AreaType.DECK, "green_09_02_01_00", "white_06_01_04_02"),
+])
+def test_retrieval_uses_same_printed_color_in_prompt_and_resolution(source_id, zone, legal_id, illegal_id):
+    from tests.test_pc03_live_regressions import setup_game, add
+
+    session, engine, owner, _ = setup_game()
+    source = add(engine, owner, CARD_REGISTRY[source_id])
+    legal = add(engine, owner, CARD_REGISTRY[legal_id], zone)
+    denied = add(engine, owner, CARD_REGISTRY[illegal_id], zone)
+    engine.triggers.emit(EffectTiming.ON_SUMMON, Context(controller=owner, source=source))
+    engine.triggers.resolve_all()
+    cards = [option for option in session.prompt["options"] if option.get("cardIid") is not None]
+    assert [option["cardIid"] for option in cards] == [legal.iid]
+    assert session.choose(session.prompt["id"], cards[0]["id"])["error"] is None
+    assert legal in owner.hand and denied not in owner.hand
+
+
+def test_dynamic_top_window_uses_declared_filter_at_resolution():
+    from tests.test_pc04_shared_integration import put
+    from tests.test_public_base_rules import lab, choose_kind
+
+    session, owner = lab("colorless_01_02_04_00", base_count=4)
+    engine = session.engine
+    owner.base.clear()
+    for _ in range(2):
+        put(engine, owner, "blue_00_00_03_00", AreaType.BASE)
+    legal = put(engine, owner, "yellow_01_02_01_00", AreaType.DECK)
+    neutral = put(engine, owner, "colorless_02_02_01_00", AreaType.DECK)
+    magic = next(card for card in owner.hand if card.card.id == "colorless_01_02_04_00")
+    session._prompt_main_action()
+    assert choose_kind(session, "play_card", iid=magic.iid)["error"] is None
+    option = session.prompt["options"][0]
+    assert option["cardIid"] == legal.iid and len(session.prompt["options"]) == 1
+    assert session.choose(session.prompt["id"], option["id"])["error"] is None
+    assert legal in owner.hand and neutral in owner.deck
+
+
+def test_destroyed_force_target_limit_is_local_to_each_game():
+    from tests.test_pc03_live_regressions import setup_game, add
+    from zz.forces import F_CHIRON
+    from zz.model import ForceInstance
+
+    first, engine, owner, opponent = setup_game()
+    opponent.forces = [ForceInstance(F_CHIRON, opponent, life=0, destroyed=True) for _ in range(2)]
+    source = add(engine, owner, CARD_REGISTRY["purple_02_02_02r_00"])
+    eligible = add(engine, opponent, CARD_REGISTRY["purple_05_01_04_00"])
+    engine.destroy_target(source, source=None)
+    option = first.prompt["options"][0]
+    assert option["cardIid"] == eligible.iid
+
+    _, other_engine, other_owner, other_opponent = setup_game()
+    other_opponent.forces = []
+    other_source = add(other_engine, other_owner, CARD_REGISTRY["purple_02_02_02r_00"])
+    other_engine.destroy_target(other_source, source=None)
+
+    assert first.choose(first.prompt["id"], option["id"])["error"] is None
+    assert eligible in opponent.trash
 
 
 def test_pc02r_printed_timing_popups_include_body_in_each_available_language():

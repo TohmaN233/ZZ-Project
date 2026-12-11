@@ -1115,7 +1115,7 @@ def _basic_gert_force_blocker(ci: CardInstance, state, ctx: Context) -> None:
         return
     target = targets[0]
     eng.refresh_target(target)
-    target.flags.add("turn:must_block")
+    eng.apply_status_flag(target, "turn:must_block", "debuff")
 
 
 def _basic_pinkscara_damage_draw(ci: CardInstance, state, ctx: Context) -> None:
@@ -1440,7 +1440,7 @@ _EXTRA_EFFECTS_BY_ID = {
     "colorless_08_02_01_01": (
         EffectSpec(
             EffectTiming.ON_ATTACK,
-            lambda ci, state, ctx: ci.flags.add("unblockable_by_cost_at_most_3"),
+            lambda ci, state, ctx: state.engine.apply_status_flag(ci, "unblockable_by_cost_at_most_3", "buff"),
             condition=_self_source,
         ),
     ),

@@ -23,10 +23,12 @@ zz.basic.register_basic_cards()
 import zz.ex01  # noqa: F401 - registers EX:01 cards
 import zz.pc01r  # noqa: F401 - registers PC:01R cards
 import zz.pc02  # noqa: F401 - registers PC:02 cards
+import zz.pc04  # noqa: F401 - registers PC04 cards
 import zz.pc03  # noqa: F401 - registers PC03 cards
 import zz.ex02c  # noqa: F401 - registers EX02C cards
 import zz.ex02  # noqa: F401 - registers the corresponding EX02 original faces
 import zz.pc02r  # noqa: F401 - registers PC:02R DIVINE cards
+import zz.ex03  # noqa: F401 - registers EX:03 cards
 from zz.forces import ALL_FORCES
 from zz.enums import CardType
 from zz.model import CardInstance, Player

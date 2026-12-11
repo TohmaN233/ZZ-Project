@@ -74,7 +74,7 @@ def _require_block(source: CardInstance, state: Any, ctx: Context) -> None:
     if not isinstance(attacker, CardInstance):
         raise RuntimeError(f"{CARD_ID} attack trigger lost its attacking Minion")
     # The battle-scoped marker is consumed and cleared by the shared combat path.
-    attacker.flags.add("battle:must_be_blocked")
+    state.engine.apply_status_flag(attacker, "battle:must_be_blocked", "buff")
 
 
 def build_card(row: dict[str, Any]):

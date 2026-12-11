@@ -431,6 +431,7 @@ def test_registered_field_entry_callbacks_declare_capacity_choices():
                 effect.template_id in {"summon_from_trash", "create_field_minions"}
                 or effect.params.get("puts_targets_on_field")
                 or effect.params.get("source_enters_field")
+                or effect.params.get("field_entries_from_destroyed_group")
             )
             if not declared:
                 missing.append(card.id)

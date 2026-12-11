@@ -117,6 +117,41 @@ def _run(script):
     assert result.returncode == 0, result.stdout + result.stderr
 
 
+def test_attack_shows_rested_attacker_until_its_refresh_event():
+    _run(r"""
+const attacker = card(1, 'field');
+state = dto(player('P1', [], [], [attacker]));
+stageDuelState(dto(player('P1', [], [], [{...attacker}]), [
+  {type: 'attack', side: 'P1', attackerIid: 1},
+  {type: 'effect', side: 'P1', card: attacker},
+  {type: 'refresh', side: 'P1', cards: [attacker]},
+]));
+assert.equal(activeAnimationEvent.type, 'attack');
+assert.equal(findCardByIid(1).rested, true);
+tick();
+assert.equal(activeAnimationEvent.type, 'effect');
+assert.equal(findCardByIid(1).rested, true);
+tick();
+assert.equal(activeAnimationEvent.type, 'refresh');
+assert.equal(findCardByIid(1).rested, false);
+drain();
+""")
+
+
+def test_blessing_details_use_host_bonus_matched_by_source_instance():
+    _run(_source("renderBlessingDetails") + r"""
+function cardEffectText() { return ''; }
+const core = {iid: 1, bp: 0, dp: 0};
+const other = {iid: 2, bp: 0, dp: 0};
+const html = renderBlessingDetails([core, other], [
+  {kind: 'blessing_stats', sourceCardIid: 2, bpDelta: 100, dpDelta: 1},
+  {kind: 'blessing_stats', sourceCardIid: 1, bpDelta: 300, dpDelta: 0},
+]);
+assert.match(html, /BP \+300 \/ DP \+0[\s\S]*BP \+100 \/ DP \+1/);
+assert.doesNotMatch(renderBlessingDetails([core], []), /BP \+0 \/ DP \+0/);
+""")
+
+
 def test_source_leaves_area_and_count_when_its_flight_starts():
     _run(r"""
 const old = card(1), next = card(1, 'base');
@@ -672,4 +707,40 @@ stageDuelState(packet[2]); check(); drain(); check();
 assert.equal(state.players.human.baseSummary.total, 10);
 assert.deepEqual(state.players.human.base, packet[2].players.human.base);
 assert.equal(state.players.human.deckCount, packet[2].players.human.deckCount);
+""")
+
+
+def test_base_core_destroy_removes_from_base_and_renders_core_shatter():
+    _run(_source("renderCoreShatterMarkup") + "\n" + _source("renderBoardAnchoredDestroy") + r"""
+const core = {...card(42, 'base'), cardId: 'colorless_00_00_04_03', manaColor: 'COLORLESS'};
+const hououga = {...card(10, 'field'), cardId: 'green_10_01_EX03_00', manaColor: 'GREEN', rested: true};
+const destroyEvent = {
+  type: 'destroy',
+  side: 'P1',
+  fromArea: 'base',
+  cause: 'effect',
+  card: core,
+  sourceCard: hououga,
+};
+state = dto(player('P1', [], [core], [hououga]));
+const next = dto(player('P1', [], [], [{...hououga, rested: false}], []), [destroyEvent]);
+stageDuelState(next);
+check();
+assert.equal(activeAnimationEvent.type, 'destroy');
+assert.equal(state.players.human.base.length, 0, 'Core leaves Base at destroy animation start');
+assert.equal(state.players.human.field.length, 1, 'Field minions must remain untouched');
+assert.equal(state.players.human.trash.length, 0, 'Destroyed Core must not enter Trash');
+const shatterHtml = renderBoardAnchoredDestroy(activeAnimationEvent);
+assert.match(shatterHtml, /class="board-destroy [^"]*core-shatter/);
+assert.match(shatterHtml, /core-shatter-ring/);
+assert.match(shatterHtml, /core-shatter-cracks/);
+assert.equal((shatterHtml.match(/class="core-shard core-shard-/g) || []).length, 6);
+const replacementHtml = renderBoardAnchoredDestroy({...destroyEvent, cause: 'replacement'});
+assert.match(replacementHtml, /fx-removal/);
+assert.doesNotMatch(replacementHtml, /core-shatter/);
+drain();
+check();
+assert.equal(state.players.human.base.length, 0);
+assert.equal(state.players.human.trash.length, 0);
+assert.equal(state.players.human.field[0].rested, false);
 """)

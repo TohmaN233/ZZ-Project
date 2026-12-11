@@ -540,7 +540,7 @@ def test_apprentice_reveals_own_deck_top_and_allows_bottom_choice() -> None:
     assert result["publicReveals"] == []
 
 
-def test_david_private_top_three_shows_controller_window_and_selects_magic_subset() -> None:
+def test_david_private_top_three_shows_controller_window_and_takes_all_magic() -> None:
     session = GameSession(seed=412, mode="debug-card-lab")
     setup_debug_lab(
         session,
@@ -593,26 +593,23 @@ def test_david_private_top_three_shows_controller_window_and_selects_magic_subse
         "red_03_03_02_01",
         "blue_00_03_02_00",
     }
-    assert prompt["minimumTargetCount"] == 0
+    assert prompt["minimumTargetCount"] == 2
     assert prompt["maximumTargetCount"] == 2
-    assert prompt["allowVariableTargetCount"] is True
+    assert prompt["allowVariableTargetCount"] is False
 
-    selected = next(
-        option for option in magic_options if option["cardId"] == "red_03_03_02_01"
-    )
     result = session.choose(
         prompt["id"],
-        selected["id"],
-        {"selectedOptionIds": [selected["id"]]},
+        magic_options[0]["id"],
+        {"selectedOptionIds": [option["id"] for option in magic_options]},
     )
 
     assert result["error"] is None
     assert top_cards[0] in player.hand
     assert top_cards[1] in player.deck
-    assert top_cards[2] in player.deck
-    assert top_cards[2] not in player.hand
+    assert top_cards[2] in player.hand
     assert [reveal["card"]["cardId"] for reveal in result["publicReveals"]] == [
-        "red_03_03_02_01"
+        "red_03_03_02_01",
+        "blue_00_03_02_00",
     ]
     assert result["publicReveals"][0]["reason"] == "top_magic"
 

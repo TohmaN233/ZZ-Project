@@ -4,6 +4,129 @@
   border:1px solid #efb25a; border-radius:4px; background:#251e18; color:#ffd99c; font-size:11px; }
 .fx-flight { animation:none !important; will-change:transform,opacity; }
 
+/* A brief card-sized impact followed by a directional streak. */
+.board-status-apply {
+  position: absolute;
+  left: var(--anchor-x);
+  top: var(--anchor-y);
+  width: var(--status-width);
+  height: var(--status-height);
+  translate: -50% -50%;
+  pointer-events: none;
+}
+
+.board-status-apply.buff {
+  --status-core: #fff1b5;
+  --status-edge: #ffbf43;
+  --status-glow: #ffa919bd;
+  --status-fill: #f7af3338;
+  --status-travel: -65%;
+  --status-entry: 32%;
+  --status-direction: 1;
+}
+
+.board-status-apply.debuff {
+  --status-core: #ffe2ff;
+  --status-edge: #e275ff;
+  --status-glow: #a92de7de;
+  --status-fill: #230637d9;
+  --status-travel: 57%;
+  --status-entry: -63%;
+  --status-direction: -1;
+}
+
+.status-impact {
+  position: absolute;
+  inset: -4%;
+  border: 3px solid var(--status-core);
+  border-radius: 8px;
+  background: radial-gradient(ellipse at 50% 70%, var(--status-fill) 0 32%, transparent 82%);
+  box-shadow: 0 0 6px 2px var(--status-core), 0 0 23px 5px var(--status-glow),
+              inset 0 0 16px 3px var(--status-edge);
+  animation: status-impact 360ms cubic-bezier(.17,.74,.34,1) both;
+}
+
+.debuff .status-impact {
+  background: linear-gradient(180deg, var(--status-fill), transparent 85%);
+  animation-name: status-crush;
+}
+
+.status-glyph {
+  position: absolute;
+  inset: 6% -12%;
+  filter: drop-shadow(0 0 5px var(--status-edge)) drop-shadow(0 0 10px var(--status-glow));
+  animation: status-sweep 350ms cubic-bezier(.17,.65,.42,1) both;
+}
+
+.status-glyph::before,
+.status-glyph::after {
+  content: "";
+  position: absolute;
+  inset: 26% 6% 43%;
+  transform: scaleY(var(--status-direction));
+  clip-path: polygon(0 88%, 50% 4%, 100% 88%, 92% 100%, 50% 38%, 8% 100%);
+  background: linear-gradient(90deg, var(--status-edge), var(--status-core) 48% 52%, var(--status-edge));
+}
+
+.status-glyph::after { translate: 0 calc(var(--status-direction) * 65%); opacity: .65; }
+.debuff .status-glyph::before,
+.debuff .status-glyph::after {
+  clip-path: polygon(0 86%, 27% 43%, 41% 48%, 50% 1%, 62% 48%, 77% 39%, 100% 86%,
+                    93% 100%, 73% 67%, 57% 74%, 50% 38%, 44% 75%, 28% 69%, 7% 100%);
+}
+
+.board-status-apply i {
+  position: absolute;
+  left: var(--spark-x);
+  top: 50%;
+  width: 5px;
+  height: clamp(7px, 14%, 19px);
+  border-radius: 65%;
+  background: var(--status-core);
+  box-shadow: 0 0 8px 2px var(--status-edge);
+  animation: status-streak 300ms ease-out var(--spark-delay, 0ms) both;
+}
+
+.board-status-apply i:nth-of-type(1) { --spark-x: 5%; --spark-drift: -19px; }
+.board-status-apply i:nth-of-type(2) { --spark-x: 19%; --spark-drift: -12px; --spark-delay: 18ms; }
+.board-status-apply i:nth-of-type(3) { --spark-x: 34%; --spark-drift: -7px; --spark-delay: 40ms; }
+.board-status-apply i:nth-of-type(4) { --spark-x: 50%; --spark-drift: 2px; --spark-delay: 5ms; }
+.board-status-apply i:nth-of-type(5) { --spark-x: 66%; --spark-drift: 6px; --spark-delay: 30ms; }
+.board-status-apply i:nth-of-type(6) { --spark-x: 81%; --spark-drift: 13px; --spark-delay: 12ms; }
+.board-status-apply i:nth-of-type(7) { --spark-x: 95%; --spark-drift: 21px; --spark-delay: 44ms; }
+.board-status-apply.fx-status-native { opacity: 0; }
+
+@keyframes status-impact {
+  0% { opacity: 0; transform: scale(.92); }
+  18% { opacity: 1; transform: scale(1.04); }
+  47% { opacity: .83; }
+  100% { opacity: 0; transform: scale(1.15); }
+}
+
+@keyframes status-crush {
+  0% { opacity: 0; transform: translateY(-8%) scale(1.15); }
+  23% { opacity: 1; transform: scale(.96); }
+  48% { opacity: .92; transform: scale(1.03); }
+  100% { opacity: 0; transform: scale(1.07); }
+}
+
+@keyframes status-sweep {
+  0% { opacity: 0; transform: translateY(var(--status-entry)) scale(.77); }
+  23% { opacity: 1; }
+  53% { opacity: .87; }
+  100% { opacity: 0; transform: translateY(var(--status-travel)) scale(1.08); }
+}
+
+@keyframes status-streak {
+  0% { opacity: 0; transform: translateY(calc(var(--status-direction) * 15px)); }
+  23% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--spark-drift), calc(var(--status-direction) * -46px)) scale(.4); }
+}
+
+.app.fx-reduced .status-impact,
+.app.fx-reduced .status-glyph { animation: none !important; opacity: .85; }
+.app.fx-reduced .board-status-apply i { display: none; }
+
 /* Independent inner-card tilt leaves the fan, rested rotation and drag untouched. */
 .card-fx { position:absolute; inset:0; border-radius:inherit; pointer-events:none; z-index:2;
   opacity:0; background:radial-gradient(ellipse at var(--fx-x,50%) var(--fx-y,35%), #ffffff75, #ffffff08 40%, transparent 65%);
@@ -110,6 +233,89 @@
 .board-animation-layer[data-fx-color="purple"] .fx-dissolving { animation-name:fx-card-collapse; }
 .board-animation-layer[data-fx-color="white"] .fx-dissolving { animation-name:fx-card-erase; }
 .board-animation-layer[data-fx-color] .board-destroy-label { color:var(--fx-accent); border:0; background:transparent; text-shadow:0 2px 5px #000; }
+
+/* Core destruction: crystalline fracture lines and six clipped shards bursting outward. */
+.board-destroy.core-shatter::before,
+.board-destroy.core-shatter::after,
+.board-destroy.core-shatter .board-destroy-crack,
+.board-destroy.core-shatter .board-destroy-smoke { display: none; }
+.board-destroy.core-shatter .board-destroy-card,
+.board-animation-layer[data-fx-color] .board-destroy.core-shatter .board-destroy-card.fx-dissolving {
+  animation: fx-core-crack-base 880ms cubic-bezier(.22,.65,.3,1) both;
+}
+.core-shatter-ring, .core-shatter-cracks, .core-shatter-shards {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.core-shatter-ring {
+  inset: -18%;
+  border: 2px solid #d9f8ff;
+  border-radius: 50%;
+  box-shadow: 0 0 18px 4px #7be8ffbf, inset 0 0 14px 2px #ffffffb8;
+  animation: fx-core-ring 640ms cubic-bezier(.16,.74,.32,1) 110ms both;
+}
+.core-shatter-cracks {
+  border-radius: 7px;
+  background:
+    linear-gradient(124deg, transparent 46%, #ffffff 48.5% 51%, #7be8ff 52.5%, transparent 55%),
+    linear-gradient(46deg, transparent 47%, #e6fbff 49% 51%, transparent 53%),
+    linear-gradient(168deg, transparent 44%, #9aefff 46% 47.8%, transparent 50%),
+    radial-gradient(circle at 50% 46%, #fffffffa 0 10%, #7be8ff99 24%, transparent 52%);
+  mix-blend-mode: screen;
+  filter: drop-shadow(0 0 10px #7be8ff);
+  animation: fx-core-cracks 460ms ease-out both;
+}
+.core-shard {
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  filter: drop-shadow(0 0 7px #9beeffcc);
+  animation: fx-core-shard 700ms cubic-bezier(.16,.72,.28,1) 160ms both;
+}
+.core-shard img, .core-shard span {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  object-fit: cover;
+}
+.core-shard-1 { clip-path: polygon(0% 0%, 56% 0%, 50% 46%, 0% 42%); --sx: -46%; --sy: -38%; --sr: -28deg; }
+.core-shard-2 { clip-path: polygon(56% 0%, 100% 0%, 100% 38%, 50% 46%); --sx: 48%; --sy: -36%; --sr: 26deg; }
+.core-shard-3 { clip-path: polygon(0% 42%, 50% 46%, 32% 76%, 0% 78%); --sx: -54%; --sy: 12%; --sr: -38deg; }
+.core-shard-4 { clip-path: polygon(50% 46%, 100% 38%, 100% 74%, 64% 72%); --sx: 56%; --sy: 10%; --sr: 34deg; }
+.core-shard-5 { clip-path: polygon(0% 78%, 32% 76%, 50% 46%, 52% 100%, 0% 100%); --sx: -32%; --sy: 48%; --sr: -24deg; }
+.core-shard-6 { clip-path: polygon(50% 46%, 64% 72%, 100% 74%, 100% 100%, 52% 100%); --sx: 36%; --sy: 46%; --sr: 30deg; }
+@keyframes fx-core-crack-base {
+  0% { opacity: 1; transform: scale(1); filter: brightness(1); }
+  16% { opacity: 1; transform: scale(1.06); filter: brightness(2.1) saturate(1.2); }
+  22% { opacity: 0; transform: scale(1.08); filter: brightness(2.4); }
+  100% { opacity: 0; transform: scale(1.08); }
+}
+@keyframes fx-core-ring {
+  0% { opacity: 0; transform: scale(.35); }
+  24% { opacity: .95; transform: scale(1.05); }
+  100% { opacity: 0; transform: scale(1.75); }
+}
+@keyframes fx-core-cracks {
+  0% { opacity: 0; transform: scale(.85); }
+  25% { opacity: 1; transform: scale(1.04); }
+  58% { opacity: .88; transform: scale(1.1); }
+  100% { opacity: 0; transform: scale(1.22); }
+}
+@keyframes fx-core-shard {
+  0% { opacity: 0; transform: translate(0, 0) rotate(0deg) scale(1); filter: brightness(2.2) drop-shadow(0 0 10px #9beeff); }
+  12% { opacity: 1; transform: translate(calc(var(--sx) * .18), calc(var(--sy) * .18)) rotate(calc(var(--sr) * .2)) scale(1.03); filter: brightness(1.85) drop-shadow(0 0 10px #9beeff); }
+  62% { opacity: .82; transform: translate(calc(var(--sx) * .78), calc(var(--sy) * .78)) rotate(calc(var(--sr) * .8)) scale(.78); filter: brightness(1.3) drop-shadow(0 0 6px #7be8ff); }
+  100% { opacity: 0; transform: translate(var(--sx), var(--sy)) rotate(var(--sr)) scale(.32); filter: brightness(.8); }
+}
+.app.fx-reduced .core-shatter-ring,
+.app.fx-reduced .core-shatter-cracks,
+.app.fx-reduced .core-shatter-shards { display: none; }
+@media (prefers-reduced-motion:reduce) {
+  .core-shatter-ring, .core-shatter-cracks, .core-shatter-shards { display: none; }
+}
 @keyframes fx-card-fracture {
   0%,18% {opacity:1;transform:scale(1);filter:brightness(1)}
   36% {opacity:1;transform:scale(1.035);filter:brightness(1.6)}

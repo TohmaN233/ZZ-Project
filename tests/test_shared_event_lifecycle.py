@@ -1,10 +1,65 @@
-from zz.effects import EffectSpec, EffectTiming
-from zz.enums import AreaType, CardType
+from zz.effects import EffectSpec, EffectTiming, build_effect
+from zz.enums import AreaType, CardType, Keyword
 from zz.model import Card, CardInstance
 from zz.model import Action
+from zz.multiplayer.views import build_player_view
 from zz.web.debug_tools import add_debug_card_to_zone
 from tests.test_public_base_rules import lab
 import pytest
+
+
+def test_status_applications_batch_successful_targets_and_keep_private_hand_targets_private():
+    session, owner = lab("blue_01_03_02r_00")
+    engine = session.engine
+    opponent = engine.state.opponent
+
+    def put(player, area, card):
+        instance = CardInstance(card, player, iid=engine.state.allocate_iid(), area=area)
+        getattr(player, area.value).append(instance)
+        return instance
+
+    allies = [put(owner, AreaType.FIELD, Card("ally", "ally", "ally", CardType.F_MINION, bp=300))
+              for _ in range(2)]
+    normal = put(opponent, AreaType.FIELD, Card("normal", "normal", "normal", CardType.F_MINION, bp=300))
+    protected = put(opponent, AreaType.FIELD, Card(
+        "protected", "protected", "protected", CardType.F_MINION, bp=300,
+        effect_protection=lambda source, target, operation, _state: source is target and operation == "rest",
+    ))
+    buff = build_effect("stat_modifier_all", EffectTiming.ON_CAST_MAGIC,
+                        target_kind="ally_minion", bp_delta=100, keyword=Keyword.RUSH,
+                        polarity="buff", apply_vfx="heal")
+    rest = build_effect("rest_targets", EffectTiming.ON_CAST_MAGIC,
+                        target_kind="enemy_minion", all_targets=True)
+    debuff = build_effect("stat_modifier_all", EffectTiming.ON_CAST_MAGIC,
+                          target_kind="enemy_minion", bp_delta=-100)
+    magic = put(owner, AreaType.HAND, Card("status-magic", "magic", "magic", CardType.MAGIC,
+                                           effects=[buff, rest, debuff]))
+    session._prompt_main_action()
+    play = next(key for key, action in session._options.items()
+                if action.kind == "play_card" and action.payload.get("iid") == magic.iid)
+    state = session.choose(session.prompt["id"], play)
+    assert state["error"] is None
+    batches = [event for event in state["animationEvents"] if event["type"] == "status_applied"]
+    assert [event["targets"] for event in batches] == [
+        [{"side": owner.side.name, "cardIid": card.iid, "area": "field", "polarity": "buff",
+          "applyVfx": "heal"} for card in allies],
+        [{"side": opponent.side.name, "cardIid": card.iid, "area": "field", "polarity": "debuff"}
+         for card in (normal, protected)],
+    ]
+    assert normal.rested and not protected.rested
+    assert all(engine.effective_bp(card) == 400 for card in allies)
+    assert all(engine.effective_bp(card) == 200 for card in (normal, protected))
+
+    engine.modify_stat(allies[0])
+    engine.add_keyword(allies[0], Keyword.RUSH, duration="turn")
+    assert not any(event["type"] == "status_applied" for event in session.state_dto()["animationEvents"])
+
+    engine.set_cost_to_zero_for_turn(owner.hand[0])
+    events = session.state_dto()["animationEvents"]
+    assert any(event["type"] == "status_applied" for event in events)
+    other_view = build_player_view(session, player_id="player_2", revision=1,
+                                   state_hash="test", animation_events=events)
+    assert not any(event["type"] == "status_applied" for event in other_view["animationEvents"])
 
 
 def test_field_to_deck_emits_return_event_only_after_real_move():

@@ -26,7 +26,7 @@ from zz.multiplayer.views import build_player_view, player_for_id, player_id_for
 from zz.web.session import GameSession
 
 
-RULES_VERSION = "0.0.3"
+RULES_VERSION = "0.0.4"
 
 
 def opening_roll_for_seed(seed: int) -> int:

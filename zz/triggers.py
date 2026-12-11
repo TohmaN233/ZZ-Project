@@ -68,7 +68,16 @@ class TriggerRegistry:
     def enqueue_source_effects(self, ci: "CardInstance", timing: EffectTiming,
                                ctx: "Context", effects: list[Any], *, after_pending: bool = False) -> None:
         """Resume later source clauses in order after an interactive choice."""
-        pending = [_Pending(timing, ci, effect, ctx, True) for effect in effects if effect.timing is timing]
+        pending = []
+        for effect in effects:
+            if getattr(effect, "timing", None) is not timing:
+                continue
+            effect_ctx = (
+                self._engine.capture_effect_context(ci, effect, ctx)
+                if isinstance(effect, EffectSpec)
+                else ctx
+            )
+            pending.append(_Pending(timing, ci, effect, effect_ctx, True))
         if after_pending:
             self._queue.extend(pending)
         else:
@@ -124,7 +133,7 @@ class TriggerRegistry:
 
     def emit(self, timing: TriggerTiming | EffectTiming, ctx: "Context", *,
              exclude_instance: "CardInstance" | None = None,
-             check_summon_entry: bool = False) -> None:
+             check_summon_entry: bool = False, forced_base_move: bool = False) -> None:
         if self._engine._terminal_game_over:
             return
         if check_summon_entry and timing is not EffectTiming.ON_SUMMON:
@@ -191,13 +200,25 @@ class TriggerRegistry:
                         )
                         if effect.timing is not timing and not is_switch:
                             continue
+                        if (forced_base_move and effect.template_id != "move_to_base_rested"
+                                and effect.official_timing != "常時"):
+                            continue
                         # Source-timing templates declare their own event scope.
                         # Explicit listeners, evolution and Switch keep their own contracts.
                         if (timing in (EffectTiming.ON_SUMMON, EffectTiming.ON_ATTACK)
                                 and ci is not ctx.source and not is_switch
                                 and params.get("self_event_only")):
                             continue
-                        if ci is summoned and self._engine.pc03_summon_effect_suppressed(ci, timing):
+                        is_suppressed = getattr(
+                            self._engine,
+                            "is_summon_effect_suppressed",
+                            self._engine.pc03_summon_effect_suppressed,
+                        )
+                        if ci is summoned and (
+                            is_suppressed(ci, timing, effect)
+                            if is_suppressed is not self._engine.pc03_summon_effect_suppressed
+                            else is_suppressed(ci, timing)
+                        ):
                             continue
                         # A printed summon/Switch clause is a source effect,
                         # not a listener for every summon of the same timing.
@@ -252,7 +273,16 @@ class TriggerRegistry:
                     for trig in ci.card.triggers:
                         if trig.when is not timing:
                             continue
-                        if ci is summoned and self._engine.pc03_summon_effect_suppressed(ci, timing):
+                        is_suppressed = getattr(
+                            self._engine,
+                            "is_summon_effect_suppressed",
+                            self._engine.pc03_summon_effect_suppressed,
+                        )
+                        if ci is summoned and (
+                            is_suppressed(ci, timing, trig)
+                            if is_suppressed is not self._engine.pc03_summon_effect_suppressed
+                            else is_suppressed(ci, timing)
+                        ):
                             continue
                         if not self._trigger_active_in_area(ci):
                             continue
@@ -270,6 +300,21 @@ class TriggerRegistry:
                             context = self._engine.capture_effect_context(ci, effect, ctx)
                             self._queue.append(_Pending(timing, ci, effect, context,
                                                         summon_entry_gate=summon_gate))
+            for entry in list(getattr(self._engine, "_scheduled_player_triggers", ())):
+                if (
+                    entry.get("owner") is not player
+                    or not entry.get("active")
+                    or timing not in entry.get("timings", ())
+                ):
+                    continue
+                condition = entry.get("condition")
+                source = entry["source"]
+                if condition is not None and not condition(source, state, ctx):
+                    continue
+                effect = entry["effect"]
+                effect_context = self._engine.capture_effect_context(source, effect, ctx)
+                effect_context.controller = player
+                self._queue.append(_Pending(timing, source, effect, effect_context))
 
     def resolve_all(self) -> None:
         if self._engine._terminal_game_over:
@@ -324,6 +369,16 @@ class TriggerRegistry:
             if isinstance(p.trigger, EffectSpec) and effect_once_per_turn_used(p.trigger, p.instance):
                 self._engine.complete_magic_source_effect(p.instance, p.trigger, p.context)
                 continue
+            if (isinstance(p.trigger, EffectSpec) and p.trigger.params.get("destroy_group_once")
+                    and p.instance.card.id in p.context.destroyed_group_claims):
+                continue
+            non_stacking_claim_key: str | None = None
+            if isinstance(p.trigger, EffectSpec) and p.trigger.params.get("non_stacking_key"):
+                non_stacking_claim_key = (
+                    f"{p.instance.owner.side.name}:{p.trigger.params['non_stacking_key']}"
+                )
+                if non_stacking_claim_key in p.context.non_stacking_claims:
+                    continue
             if not self._engine.pc03_evolution_trigger_eligible(p.instance, p.trigger, p.context):
                 continue
             defer_choice = getattr(self._engine, "defer_trigger_choice", None)
@@ -335,8 +390,12 @@ class TriggerRegistry:
                     self._depth = 0
                     return
                 if choice_result:
+                    if non_stacking_claim_key is not None:
+                        p.context.non_stacking_claims.add(non_stacking_claim_key)
                     self._depth = 0
                     return
+            if non_stacking_claim_key is not None:
+                p.context.non_stacking_claims.add(non_stacking_claim_key)
             run_callback = getattr(self._engine, "_run_effect_callback", None)
             if run_callback is None:
                 record_effect = getattr(self._engine, "_record_effect_event", None)

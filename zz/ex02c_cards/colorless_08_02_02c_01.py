@@ -35,7 +35,6 @@ def _eligible_destroy_targets(source: CardInstance, state: Any) -> list[CardInst
                 operation="destroy",
             )
         ),
-        source=source,
     )
 
 
@@ -88,7 +87,7 @@ def _destroy_or_buff(source: CardInstance, state: Any, _ctx: Context) -> None:
         if marker not in target.flags:
             return
         target.flags.remove(marker)
-        engine.modify_stat(target, bp_delta=-300, dp_delta=-1, duration="permanent")
+        engine.modify_stat(target, bp_delta=-300, dp_delta=-1, duration="permanent", applying_status=False)
 
     engine.schedule_turn_end_effect(owner, expire_buff)
 

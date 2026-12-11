@@ -476,7 +476,7 @@
     { duration, delay, fill: "both", easing: "cubic-bezier(.2,.6,.25,1)" });
   }
 
-  function schedule(name, at, delay = 0, size = 1, angle = 0) {
+  function schedule(name, at, delay = 0, size = 1, angle = 0, statusFallback = null) {
     if (!at || !fullMotion() || gpuFailed) return;
     const token = active, generation = cancellation;
     loadRuntime().then(() => loadEffect(name)).then((effect) => {
@@ -488,7 +488,7 @@
       // All handles in a queue event share one theme (victory has two origins).
       colorGrade = manifest.effects[name].colorMatrix || identityGrade;
       board.querySelector(`.board-animation-layer[data-fx-event="${token.key}"]`)?.classList.add("fx-particles");
-      handles.push({ effect, name, point: at, due, end, size, angle, handle: null });
+      handles.push({ effect, name, point: at, due, end, size, angle, handle: null, statusFallback });
       wake();
     }).catch(report);
   }
@@ -512,6 +512,7 @@
         const age = Math.max(0, now - item.due);
         // Native setFrame already advances with the handle's playback speed.
         if (age > 30) item.handle.setFrame(age * .06);
+        item.statusFallback?.classList.add("fx-status-native");
         renderedEvents++;
       }
       if (item.handle && item.end - now < 120) {
@@ -590,6 +591,15 @@
     if (e.type === "effect") return;
     const remaining = Math.max(0, active.duration - (performance.now() - active.started) - 45);
     if (remaining < 100) return;
+    if (e.type === "status_applied") {
+      // Authored overrides use the packaged FX manifest. The CSS cue is the default
+      // and remains visible if an override is unavailable or arrives too late.
+      const bounds = board.getBoundingClientRect();
+      for (const node of board.querySelectorAll(".board-status-apply[data-status-vfx]")) {
+        schedule(node.dataset.statusVfx, elementPoint(node, bounds), 0, 1, 0, node);
+      }
+      return;
+    }
     const source = sourcePoint(e);
     const target = point(targetKey(e), zone(e.targetSide || e.side, "field"));
     // Position belongs to the affected card; destruction style belongs to its

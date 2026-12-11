@@ -24,8 +24,8 @@ def _restrain_low_cost_opponents(source: CardInstance, state: Any, ctx: Context)
         if sum(target.card.cost.values()) <= 4
     ]
     for target in affected:
-        target.flags.add("turn:pc02_cannot_attack")
-        target.flags.add("cannot_move")
+        engine.apply_status_flag(target, "turn:pc02_cannot_attack", "debuff")
+        engine.apply_status_flag(target, "cannot_move", "debuff")
     if affected:
         def clear_movement_locks() -> None:
             for target in affected:

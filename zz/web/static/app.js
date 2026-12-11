@@ -1106,6 +1106,7 @@ const ACTIVE_EFFECT_COPY = {
     turn_effect_selection_immunity: "本回合不能被对手卡牌效果选为对象",
     battle_auto_win: "战斗时不比较 BP，直接获胜",
     cannot_attack: "本回合不能攻击",
+    cannot_attack_and_block: "本回合不能攻击和阻挡",
     cannot_attack_player: "不能攻击 Player",
     cannot_move: "不能移动",
     must_block: "本回合必须阻挡",
@@ -1114,6 +1115,7 @@ const ACTIVE_EFFECT_COPY = {
     forced_blocker: "必须由指定 Minion 阻挡",
     skip_next_refresh: "下次 Refresh 时不能激活",
     cannot_activate: "直到下个准备阶段结束都不能激活",
+    cannot_activate_aura: "不能变为激活状态",
     force_passive: "Force 持续效果",
     turn_stat_aura: "本回合持续修正",
     card_aura: "卡牌持续效果",
@@ -1125,6 +1127,11 @@ const ACTIVE_EFFECT_COPY = {
     return_enemy_damager: "本回合受到敌方 Minion 伤害后将其返回手牌",
     next_blue_magic_free: "本回合下一张蓝色 Magic 费用变为 0",
     draw_on_enemy_destroy: "本回合敌方 Minion 被破坏时抽 1 张卡",
+    double_magic_effects: "本场战斗中我方 Magic 效果发动 2 次",
+    colored_minions_cannot_attack_or_block: "本回合有色 Minion 不能攻击和阻挡",
+    magic_only_yellow: "本回合不能使用黄色以外的 Magic",
+    golem_giant_refresh_buff: "本回合己方 Golem/Giant 激活时获得 BP+100/DP+1",
+    damage_place_core: "对方回合己方或 Force 受伤害时将 1 个 Core 放至 Base",
     damage_reduction_blocked: "不能回复生命或减轻伤害",
     prevent_player_damage: "Player 伤害减轻",
     player_damage_reduction: "Player 伤害减轻",
@@ -1146,6 +1153,7 @@ const ACTIVE_EFFECT_COPY = {
     turn_effect_selection_immunity: "このターン、相手のカード効果で選択されない",
     battle_auto_win: "BPに関係なくバトルに勝利する",
     cannot_attack: "このターン、アタックできない",
+    cannot_attack_and_block: "このターン、アタックとブロックができない",
     cannot_attack_player: "プレイヤーにアタックできない",
     cannot_move: "移動できない",
     must_block: "このターン、必ずブロックする",
@@ -1154,6 +1162,7 @@ const ACTIVE_EFFECT_COPY = {
     forced_blocker: "指定されたミニオンが必ずブロックする",
     skip_next_refresh: "次のリフレッシュでアクティブにならない",
     cannot_activate: "次のスタンバイ終了時までアクティブにならない",
+    cannot_activate_aura: "アクティブにならない",
     force_passive: "フォース常時効果",
     turn_stat_aura: "このターンの継続修正",
     card_aura: "カードの常時効果",
@@ -1165,6 +1174,11 @@ const ACTIVE_EFFECT_COPY = {
     return_enemy_damager: "このターン、敵ミニオンからダメージを受けた後、そのミニオンを手札に戻す",
     next_blue_magic_free: "このターン、次の青のマジックのコストは0",
     draw_on_enemy_destroy: "このターン、相手のミニオンが破壊された時に1枚ドロー",
+    double_magic_effects: "このバトル中、自分のマジックの効果は2回発揮",
+    colored_minions_cannot_attack_or_block: "このターン中、有色ミニオンはアタックとブロックができない",
+    magic_only_yellow: "このターン中、黄以外のマジックカードを使用できない",
+    golem_giant_refresh_buff: "このターン中、ゴレイム/ジャイアントがアクティブになるたびBP+100/DP+1",
+    damage_place_core: "次の相手のターン中、プレイヤー/フォースにダメージを受けるたびコア1つを置く",
     damage_reduction_blocked: "ライフ回復とダメージ軽減ができない",
     prevent_player_damage: "プレイヤーダメージ軽減",
     player_damage_reduction: "プレイヤーダメージ軽減",
@@ -1186,6 +1200,7 @@ const ACTIVE_EFFECT_COPY = {
     turn_effect_selection_immunity: "Cannot be selected by opposing card effects this turn",
     battle_auto_win: "Wins battles regardless of BP",
     cannot_attack: "Cannot attack this turn",
+    cannot_attack_and_block: "Cannot attack or block this turn",
     cannot_attack_player: "Cannot attack the Player",
     cannot_move: "Cannot move",
     must_block: "Must block this turn",
@@ -1194,6 +1209,7 @@ const ACTIVE_EFFECT_COPY = {
     forced_blocker: "Must be blocked by the selected Minion",
     skip_next_refresh: "Does not become Active during the next Refresh",
     cannot_activate: "Cannot become Active until the end of your next Standby Phase",
+    cannot_activate_aura: "Cannot become active",
     force_passive: "Force passive effect",
     turn_stat_aura: "Turn-long stat effect",
     card_aura: "Card passive effect",
@@ -1205,6 +1221,11 @@ const ACTIVE_EFFECT_COPY = {
     return_enemy_damager: "After an enemy Minion deals damage this turn, return it to hand",
     next_blue_magic_free: "The next Blue Magic this turn costs 0",
     draw_on_enemy_destroy: "Draw 1 when an enemy Minion is destroyed this turn",
+    double_magic_effects: "Your Magic effects activate twice this battle",
+    colored_minions_cannot_attack_or_block: "Color Minions cannot attack or block this turn",
+    magic_only_yellow: "Cannot use Magic cards other than Yellow this turn",
+    golem_giant_refresh_buff: "Whenever your Golem or Giant Minion becomes Active this turn, it gains +100 BP / +1 DP",
+    damage_place_core: "During opponent's next turn, place 1 Core in Base when your Life or Force takes damage",
     damage_reduction_blocked: "Life cannot be restored and damage cannot be reduced",
     prevent_player_damage: "Player damage reduction",
     player_damage_reduction: "Player damage reduction",
@@ -1377,11 +1398,11 @@ function pendingVisualEvents() {
 
 function animationEventNeedsHeldState(event) {
   if (!event) return false;
-  return ["attack", "block", "damage", "heal", "refresh", "destroy", "zone_move", "effect", "draw", "effect_target", "evolution", "transform"].includes(event.type);
+  return ["attack", "block", "damage", "heal", "refresh", "destroy", "zone_move", "effect", "draw", "effect_target", "evolution", "transform", "status_applied"].includes(event.type);
 }
 
 function animationEventSettlesVisualState(event) {
-  return Boolean(event && ["zone_move", "draw", "destroy", "heal", "refresh", "evolution", "transform"].includes(event.type));
+  return Boolean(event && ["zone_move", "draw", "destroy", "heal", "refresh", "evolution", "transform", "attack"].includes(event.type));
 }
 
 function zoneMoveSourceKey(iid, area) {
@@ -1513,12 +1534,16 @@ function rememberDestroySource(event) {
   if (!event || event.type !== "destroy") return;
   const card = event.card || {};
   if (!card.iid) return;
-  hiddenZoneMoveSourceKeys.add(zoneMoveSourceKey(card.iid, "field"));
+  hiddenZoneMoveSourceKeys.add(zoneMoveSourceKey(card.iid, event.fromArea || "field"));
 }
 
 function startAnimationEventVisualState(event) {
   if (!state || !pendingVisualState || visualStateStaged || !event) return false;
-  if (event.type === "draw") {
+  if (event.type === "attack") {
+    const attacker = findCardByIid(event.attackerIid);
+    if (!attacker) return false;
+    attacker.rested = true;
+  } else if (event.type === "draw") {
     const player = findPlayerBySide(event.side);
     if (!player) return false;
     const count = Math.max((event.cards || []).length, Number(event.count || 0));
@@ -1526,7 +1551,7 @@ function startAnimationEventVisualState(event) {
     refreshPlayerZoneCounts(player);
   } else if (["zone_move", "destroy"].includes(event.type)) {
     const card = event.card || {};
-    const area = event.type === "destroy" ? "field" : event.fromArea;
+    const area = event.type === "destroy" ? (event.fromArea || "field") : event.fromArea;
     // Controller changes use the recipient side in the event. Locate the source
     // instance in its current zone instead of removing from the recipient.
     let player = area === "deck"
@@ -1556,8 +1581,9 @@ function settleDestroyVisualState(event) {
   const card = event.card || {};
   const player = findPlayerBySide(event.side || card.ownerSide);
   if (!player || !card.iid) return false;
-  removeVisualCardFromArea(player, "field", card.iid);
-  hiddenZoneMoveSourceKeys.delete(zoneMoveSourceKey(card.iid, "field"));
+  const area = event.fromArea || "field";
+  removeVisualCardFromArea(player, area, card.iid);
+  hiddenZoneMoveSourceKeys.delete(zoneMoveSourceKey(card.iid, area));
   refreshPlayerZoneCounts(player);
   syncUiStateFromCurrentState();
   return true;
@@ -4708,6 +4734,7 @@ function animationEventDuration(event) {
   if (event.type === "block") return 1060;
   if (event.type === "zone_move") return 900;
   if (event.type === "refresh") return 280;
+  if (event.type === "status_applied") return 400;
   if (event.type === "damage" || event.type === "heal") return 840;
   if (event.type === "game_result") return 1800;
   return 1200;
@@ -4735,7 +4762,7 @@ function showNextAnimationEvent(rerender = true) {
     if (isRefreshVisualEvent(activeAnimationEvent)) {
       settleRefreshVisualState(activeAnimationEvent);
     }
-    if (activeAnimationEvent.type === "effect") {
+    if (["effect", "status_applied"].includes(activeAnimationEvent.type)) {
       stagePendingVisualStateForEffect();
     }
     playBattleSfx(activeAnimationEvent);
@@ -4803,7 +4830,8 @@ function animationEventLayerMode(event) {
     event.type === "destroy" ||
     event.type === "evolution" ||
     event.type === "transform" ||
-    event.type === "effect_target"
+    event.type === "effect_target" ||
+    event.type === "status_applied"
   ) {
     return "board";
   }
@@ -5027,7 +5055,9 @@ function setAppHtml(html) {
   }
   hydrateHomeThemeVideo();
   syncHomeThemeIdle();
-  queueBoardAnimationAnchorRefresh();
+  // Status cues and their optional native particles both start in this render.
+  if (activeAnimationEvent?.type === "status_applied") refreshBoardAnimationAnchors();
+  else queueBoardAnimationAnchorRefresh();
   if (globalThis.ZZFx) globalThis.ZZFx.afterRender(app, {
     live: liveDuel, reducedMotion: settings.reducedMotion, humanSide: state?.humanSide,
   });
@@ -5312,13 +5342,32 @@ function renderBoardAnchoredEffectTarget(event) {
   `;
 }
 
+function renderCoreShatterMarkup(card) {
+  const safeCard = card || {};
+  const art = localizedCardAssetUrl(safeCard) || "";
+  const name = cardTitle(safeCard);
+  const face = art
+    ? `<img src="${esc(art)}" alt="${esc(name)}">`
+    : `<span>${esc(name.slice(0, 1) || "?")}</span>`;
+  const shards = Array.from({ length: 6 }, (_, index) =>
+    `<span class="core-shard core-shard-${index + 1}">${face}</span>`
+  ).join("");
+  return `
+    <span class="core-shatter-ring"></span>
+    <span class="core-shatter-cracks"></span>
+    <span class="core-shatter-shards">${shards}</span>
+  `;
+}
+
 function renderBoardAnchoredDestroy(event) {
   const card = event.card || {};
   const anchor = activeAnimationSourceAnchor || boardAnchorForCard(card.iid, event.side || card.ownerSide, event.fromArea || "field");
   const removal = !["battle", "effect", "self"].includes(event.cause);
+  const coreShatter = !removal && card.cardId === "colorless_00_00_04_03";
   return `
-    <div class="board-destroy ${esc(anchor.side)} ${removal ? "fx-removal" : ""}" style="${boardAnchorStyle(anchor)}">
+    <div class="board-destroy ${esc(anchor.side)} ${removal ? "fx-removal" : ""} ${coreShatter ? "core-shatter" : ""}" style="${boardAnchorStyle(anchor)}">
       ${renderBoardEventCard(card, "board-destroy-card")}
+      ${coreShatter ? renderCoreShatterMarkup(card) : ""}
       <span class="board-destroy-flash"></span>
       <span class="board-destroy-crack"></span>
       <span class="board-destroy-smoke"></span>
@@ -5330,6 +5379,24 @@ function renderBoardAnchoredDestroy(event) {
 function renderBoardPersistentAttackIndicator() {
   if (!state || !state.pendingAttack) return "";
   return renderBoardAnchoredAttack(state.pendingAttack, { persistent: true });
+}
+
+function renderBoardStatusApplied(event) {
+  return (event.targets || []).map((target) => {
+    if (!["buff", "debuff"].includes(target.polarity)) return "";
+    const force = target.forceId;
+    const unit = force
+      ? (findPlayerBySide(target.side)?.forces || []).find((item) => item.id === force)
+      : findCardByIid(target.cardIid);
+    if (!unit || unit.faceDown || (!force && (unit.ownerSide !== target.side || unit.area !== target.area))) return "";
+    const anchor = force
+      ? boardAnchorForForce(target.side, force)
+      : boardAnchorForCard(target.cardIid, target.side, target.area);
+    const vfx = target.applyVfx ? ` data-status-vfx="${esc(target.applyVfx)}"` : "";
+    const size = `--status-width:var(--anchor-${anchor.varName}-w, 70px); --status-height:var(--anchor-${anchor.varName}-h, 94px);`;
+    return `<span class="board-status-apply ${target.polarity}"${vfx} style="${boardAnchorStyle(anchor)} ${size}">` +
+      `<span class="status-impact"></span><span class="status-glyph"></span>${"<i></i>".repeat(7)}</span>`;
+  }).join("");
 }
 
 function renderBoardAnimationLayer({ replay = false } = {}) {
@@ -5344,6 +5411,7 @@ function renderBoardAnimationLayer({ replay = false } = {}) {
     if (event.type === "block") body = renderBoardAnchoredBlock(event);
     if (event.type === "damage" || event.type === "heal") body = renderBoardAnchoredLifeChange(event);
     if (event.type === "effect_target") body = renderBoardAnchoredEffectTarget(event);
+    if (event.type === "status_applied") body = renderBoardStatusApplied(event);
     if (event.type === "destroy") body = renderBoardAnchoredDestroy(event);
   }
   if (!body && !persistentAttack) return "";
@@ -6171,10 +6239,10 @@ function promptTitle(prompt) {
   if (prompt.kind === "effect_target" && prompt.choiceKind === "deck_top_or_bottom") {
     return t("inspectTopCards");
   }
-  if (prompt.kind === "effect_target" && ["top3_magic", "top3_card"].includes(prompt.choiceKind)) {
+  if (prompt.kind === "effect_target" && /^top\d+_card$/.test(prompt.choiceKind || "")) {
     return t("inspectTopCards");
   }
-  if (prompt.kind === "effect_target" && ["top_field_minion", "top2_field_minion", "top3_field_minion", "top4_card", "top2_card"].includes(prompt.choiceKind)) {
+  if (prompt.kind === "effect_target" && ["top_field_minion", "top2_field_minion", "top3_field_minion", "top3_magic"].includes(prompt.choiceKind)) {
     return t("inspectTopCards");
   }
   if (prompt.kind === "effect_target") return t("chooseEffectTarget");
@@ -6316,14 +6384,14 @@ function effectPromptNote(prompt) {
   if (effectPromptMaximumCount(prompt) > 1) {
     return t("multiTargetNote", { selected: effectTargetSelectionIds.size, max: effectPromptMaximumCount(prompt) });
   }
-  const topWindowSize = {
-    top_field_minion: 4,
-    top2_field_minion: 2,
-    top3_field_minion: 3,
-    top4_card: 4,
-    top2_card: 2,
-    top3_card: 3,
-  }[prompt.choiceKind];
+  const dynamicTopCardMatch = /^top(\d+)_card$/.exec(prompt.choiceKind || "");
+  const topWindowSize = dynamicTopCardMatch
+    ? Number(dynamicTopCardMatch[1])
+    : {
+        top_field_minion: 4,
+        top2_field_minion: 2,
+        top3_field_minion: 3,
+      }[prompt.choiceKind];
   if (topWindowSize) return t("inspectTopCardsNote", { count: topWindowSize });
   if (prompt.choiceKind === "deck_base_minion") return t("deckBaseNote");
   return t("oneTargetNote");
@@ -6943,7 +7011,7 @@ function renderActiveEffects(effects) {
   `;
 }
 
-function renderBlessingDetails(blessings) {
+function renderBlessingDetails(blessings, activeEffects) {
   const rows = (blessings || []).filter(Boolean);
   if (!rows.length) return "";
   return `
@@ -6952,13 +7020,14 @@ function renderBlessingDetails(blessings) {
       <div class="blessing-detail-list">
         ${rows.map((blessing) => {
           const effect = cardEffectText(blessing);
-          const bp = Number(blessing.bp || 0);
-          const dp = Number(blessing.dp || 0);
+          const stats = (activeEffects || []).find((row) => row.kind === "blessing_stats" && row.sourceCardIid === blessing.iid);
+          const bp = Number(stats?.bpDelta || 0);
+          const dp = Number(stats?.dpDelta || 0);
           return `
             <div class="blessing-detail-item">
               <div class="blessing-detail-heading">${esc(t("blessingSource", { name: cardTitle(blessing) }))}</div>
               ${effect ? `<div class="blessing-detail-effect">${multiline(effect)}</div>` : ""}
-              <div class="blessing-detail-stats">BP ${bp >= 0 ? "+" : ""}${esc(bp)} / DP ${dp >= 0 ? "+" : ""}${esc(dp)}</div>
+              ${stats ? `<div class="blessing-detail-stats">BP ${bp >= 0 ? "+" : ""}${esc(bp)} / DP ${dp >= 0 ? "+" : ""}${esc(dp)}</div>` : ""}
             </div>
           `;
         }).join("")}
@@ -6996,7 +7065,7 @@ function renderCardDetailPanel(card, {
           <span>${esc(card.area || "")}</span>
         </div>
         ${effect ? `<div class="card-detail-effect">${multiline(effect)}</div>` : ""}
-        ${renderBlessingDetails(card.blessings)}
+        ${renderBlessingDetails(card.blessings, card.activeEffects)}
         ${renderActiveEffects(card.activeEffects)}
         ${actions}
         ${renderTransformationPreviewButton(card)}
@@ -8936,7 +9005,7 @@ function playSampledBattleSfx(event) {
 }
 
 function playBattleSfx(event) {
-  if (!event) return;
+  if (!event || event.type === "status_applied") return;
   playSampledBattleSfx(event);
 }
 

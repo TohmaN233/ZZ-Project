@@ -51,7 +51,22 @@ CYCLOPS_BP_DELTA = 100
 
 
 def _force_can_exert(fi: "ForceInstance") -> bool:
-    return not fi.destroyed and not fi.rested
+    if fi.destroyed:
+        return False
+    if not fi.rested:
+        return True
+    from zz.effects import EffectTiming
+
+    return any(
+        ci.area is AreaType.FIELD
+        and any(
+            effect.timing is EffectTiming.CONTINUOUS
+            and effect.params.get("keep_rested_forces_active")
+            and (effect.active_areas is None or ci.area in effect.active_areas)
+            for effect in ci.card.effects
+        )
+        for ci in fi.owner.field
+    )
 
 
 def _passive_cyclops(fi: "ForceInstance", engine: "Engine") -> None:

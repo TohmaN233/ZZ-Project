@@ -74,7 +74,7 @@ def _put_red_dragon_from_hand(source: CardInstance, state: Any, _ctx: Context) -
         )
     )
     target.card = granted_card
-    target.flags.add("cannot_move")
+    engine.apply_status_flag(target, "cannot_move", "debuff")
 
 
 def build_card(row: dict[str, Any]):

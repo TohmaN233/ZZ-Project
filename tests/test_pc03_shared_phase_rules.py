@@ -145,6 +145,7 @@ def _choose_first(session):
     prompt = session.prompt
     result = session.choose(prompt["id"], prompt["options"][0]["id"])
     assert result["error"] is None
+    return result
 
 
 @pytest.mark.parametrize("initial,choices", [(9, 1), (10, 2)])
@@ -152,14 +153,17 @@ def test_green_two_mana_each_waits_for_capacity_choice(initial, choices):
     from zz.cards import CARD_REGISTRY
     session, engine, owner, source = _transform_setup("green_04_01_03_00", initial)
     engine.transform_card(source, CARD_REGISTRY["green_04_01_03_01"])
+    events = session.state_dto()["animationEvents"]
     for index in range(choices):
         assert session.prompt["choiceKind"] == "ally_base"
         assert session.prompt["playerSide"] == "P1"
         assert len(owner.base) == 10
         assert sum(ci.mana_color_override is Color.GREEN for ci in owner.base) == (1 if initial == 9 else index)
-        _choose_first(session)
+        events.extend(_choose_first(session)["animationEvents"])
     assert len(owner.base) == 10
     assert sum(ci.mana_color_override is Color.GREEN for ci in owner.base) == 2
+    assert len([event for event in events if event["type"] == "effect"
+                and event["card"]["iid"] == source.iid]) == 1
 
 
 def test_purple_target_then_owner_replacement_then_mana():

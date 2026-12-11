@@ -25,11 +25,11 @@ def _qualifying_ally_attack(source: CardInstance, state: Any, ctx: Context) -> b
     )
 
 
-def _require_block(source: CardInstance, _state: Any, ctx: Context) -> None:
+def _require_block(source: CardInstance, state: Any, ctx: Context) -> None:
     attacker = ctx.source
     if not isinstance(attacker, CardInstance):
         raise RuntimeError(f"{CARD_ID} attack trigger lost its attacking Minion")
-    attacker.flags.add("battle:must_be_blocked")
+    state.engine.apply_status_flag(attacker, "battle:must_be_blocked", "buff")
 
 
 def _qualifying_ally_minion_won(source: CardInstance, state: Any, ctx: Context) -> bool:

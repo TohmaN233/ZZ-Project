@@ -1,0 +1,207 @@
+{
+  "schema_version": 1,
+  "scenario_id": "red_09_01_04_00_positive",
+  "card_id": "red_09_01_04_00",
+  "scenario_kind": "positive",
+  "official_rule": "JP: コスト軽減：赤\r\n【自分のターン】自分のミニオンがアタックするたび、相手のミニオン1体を選択できる。そうした場合、そのミニオンをアクティブにして、このバトル中に必ずブロックさせる。\r\n【加護時】このミニオンに「【常時】このミニオンがバトルに勝利するたび、相手のBP800以下のミニオン1体を破壊する。」を付与する。\r\nEN: Cost Reduction: Red. [On Your Turn] Whenever one of your Minions attacks, you may select an opposing Minion; refresh it and force it to block this battle. [When Boosted] This Minion gains a passive effect that destroys one opposing Minion with 800BP or lower whenever it wins a battle.",
+  "setup": [
+    {
+      "path": "/api/debug/setup",
+      "payload": {
+        "cardId": "red_09_01_04_00",
+        "zone": "field",
+        "seed": 1264802955,
+        "playerForces": [
+          "force_sho",
+          "force_chi"
+        ],
+        "opponentForces": [
+          "force_sho",
+          "force_chi"
+        ],
+        "compactBoard": true,
+        "nonMinionManaOnly": false
+      },
+      "capture": {
+        "primary": {
+          "field": "iid",
+          "where": {
+            "cardId": "red_09_01_04_00"
+          },
+          "path": "state.players.human.field"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P1",
+        "forceIndex": 0,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P1",
+        "forceIndex": 1,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P2",
+        "forceIndex": 0,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P2",
+        "forceIndex": 1,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "capture": {
+        "blessing": {
+          "path": "debug.added.iid"
+        }
+      },
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "colorless_00_01_02_01",
+        "side": "P1",
+        "zone": "base"
+      }
+    },
+    {
+      "capture": {
+        "blocker": {
+          "path": "debug.added.iid"
+        }
+      },
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "blue_01_01_03_00",
+        "rested": false,
+        "side": "P2",
+        "zone": "field"
+      }
+    },
+    {
+      "capture": {
+        "victim": {
+          "path": "debug.added.iid"
+        }
+      },
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "red_02_01_04_02",
+        "rested": false,
+        "side": "P2",
+        "zone": "field"
+      }
+    },
+    {
+      "payload": {
+        "activeSide": "P1",
+        "controlBoth": true,
+        "preserveBoard": true,
+        "step": "main"
+      },
+      "path": "/api/debug/fixed-board"
+    }
+  ],
+  "actions": [
+    {
+      "name": "Bless Rising Apollo",
+      "prompt_kind": "main_action",
+      "select": {
+        "iid": "$blessing",
+        "target_iid": "$primary",
+        "kind": "bless"
+      }
+    },
+    {
+      "name": "Attack with the primary Minion",
+      "prompt_kind": "main_action",
+      "select": {
+        "kind": "attack",
+        "iid": "$primary"
+      }
+    },
+    {
+      "name": "Choose the opponent Force",
+      "prompt_kind": "attack_target",
+      "select": {
+        "kind": "force",
+        "forceId": "force_sho"
+      }
+    },
+    {
+      "name": "Select the forced blocker",
+      "prompt_kind": "effect_target",
+      "select": {
+        "kind": "effect_target",
+        "cardIid": "$blocker"
+      }
+    },
+    {
+      "name": "Pass defender Flash",
+      "prompt_kind": "flash_action",
+      "select": {
+        "kind": "flash_pass"
+      }
+    },
+    {
+      "name": "Pass attacker Flash",
+      "prompt_kind": "flash_action",
+      "select": {
+        "kind": "flash_pass"
+      }
+    },
+    {
+      "name": "Use the selected blocker",
+      "prompt_kind": "blocker",
+      "select": {
+        "kind": "blocker",
+        "cardIid": "$blocker"
+      }
+    },
+    {
+      "name": "Destroy a Minion after winning",
+      "prompt_kind": "effect_target",
+      "select": {
+        "kind": "effect_target",
+        "cardIid": "$victim"
+      }
+    }
+  ],
+  "assertions": [
+    {
+      "value": 1,
+      "op": "count_where",
+      "where": {
+        "cardId": "blue_01_01_03_00"
+      },
+      "path": "state.players.opponent.trash",
+      "name": "The selected forced blocker loses the battle"
+    },
+    {
+      "value": 1,
+      "op": "count_where",
+      "where": {
+        "cardId": "red_02_01_04_02"
+      },
+      "path": "state.players.opponent.trash",
+      "name": "The granted passive destroys an opposing Minion"
+    }
+  ]
+}

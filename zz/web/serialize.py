@@ -73,6 +73,7 @@ def serialize_card(engine, ci: CardInstance, asset_index: AssetIndex,
     result = {
         "iid": ci.iid,
         "cardId": ci.card.id,
+        "isToken": ci.card.is_token,
         "ownerSide": ci.owner.side.name,
         "nameJp": ci.card.name_jp,
         "nameEn": ci.card.name_en,
@@ -232,6 +233,15 @@ def serialize_state(engine, human: Player | None, asset_index: AssetIndex,
         bottom = human
         top = players[1 - players.index(human)]
         hide_top_hand = not reveal_all_hands
+    visible_events = []
+    for event in animation_events or []:
+        if event.get("type") != "status_applied":
+            visible_events.append(event)
+            continue
+        targets = [target for target in event["targets"]
+                   if not hide_top_hand or target.get("area") != "hand" or target["side"] == bottom.side.name]
+        if targets:
+            visible_events.append({"type": "status_applied", "targets": targets})
     return {
         "mode": mode,
         "turn": engine.state.turn,
@@ -244,7 +254,7 @@ def serialize_state(engine, human: Player | None, asset_index: AssetIndex,
         "prompt": prompt,
         "log": list(log or []),
         "logEvents": list(log_events or []),
-        "animationEvents": list(animation_events or []),
+        "animationEvents": visible_events,
         "players": {
             "human": serialize_player(engine, bottom, asset_index, hide_hand=False),
             "opponent": serialize_player(engine, top, asset_index, hide_hand=hide_top_hand),

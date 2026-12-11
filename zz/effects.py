@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Callable
+from typing import Any, Callable, Literal
 
 from zz.enums import AreaType, CardType, Color, Keyword
 
@@ -11,6 +11,8 @@ from zz.enums import AreaType, CardType, Color, Keyword
 EffectFn = Callable[[Any, Any, Any], None]
 EffectCondition = Callable[[Any, Any, Any], bool]
 TargetKindResolver = Callable[[Any, Any, Any], str | None]
+StatusPolarity = Literal["buff", "debuff"]
+TEAM_ARMOR_FLAG = "turn:pc04_team_armor"
 
 
 class EffectTiming(Enum):
@@ -22,10 +24,12 @@ class EffectTiming(Enum):
     ON_CAST_MAGIC = "on_cast_magic"
     ON_ATTACK = "on_attack"
     ON_BLOCK = "on_block"
+    ON_BLOCKED = "on_blocked"
     ON_DESTROY = "on_destroy"
     ON_DAMAGE_PLAYER = "on_damage_player"
     ON_DAMAGE_FORCE = "on_damage_force"
     ON_CARD_USED = "on_card_used"
+    ON_EFFECT_TARGETED = "on_effect_targeted"
     ON_FORCE_DESTROYED = "on_force_destroyed"
     ON_BATTLE_WIN = "on_battle_win"
     ON_ENTER_FIELD = "on_enter_field"
@@ -58,26 +62,48 @@ class EffectSpec:
     active_areas: tuple[AreaType, ...] | None = None
     pre_target_fn: EffectFn | None = None
     target_kind_resolver: TargetKindResolver | None = None
+    # Presentation overrides for a status that the effect actually applies.
+    # Use a packaged FX manifest key for custom status particles.
+    polarity: StatusPolarity | None = None
+    apply_vfx: str | None = None
+
+    def resolve_target_kind(self, source: Any, state: Any, ctx: Any) -> str | None:
+        if self.target_kind_resolver is None:
+            return self.target_kind
+        kind = self.target_kind_resolver(source, state, ctx)
+        if kind is not None and (not isinstance(kind, str) or not kind):
+            raise ValueError(f"invalid target kind from {source.card.id}: {kind!r}")
+        return kind
 
 
 EFFECT_TARGET_FILTER_PARAMS = frozenset({
     "card_id", "card_ids", "exclude_card_id", "race", "races_any",
     "card_type", "card_types", "color", "colors_any", "exclude_color", "mana_color", "max_cost", "min_cost",
-    "max_bp", "min_bp", "max_dp", "min_dp", "bp_below_original",
-    "requires_blessing", "requires_boost", "only_rested", "only_active",
+    "max_bp", "min_bp", "max_dp", "min_dp", "bp_below_original", "lowest_cost",
+    "requires_blessing", "requires_unblessed", "requires_boost", "only_rested", "only_active",
     "exclude_tokens", "requires_token", "required_keyword", "explicitly_equivalent_to",
 })
+
+_TEMPLATE_TARGET_OPERATIONS = {
+    "destroy_targets": "destroy",
+    "return_to_hand": "return_to_hand",
+    "return_to_deck": "return_to_deck",
+}
 
 
 def effect_target_filter(eng: Any, effect: EffectSpec, *, source: Any = None):
     """The same declared target restrictions govern prompts and resolution."""
     known_filters = EFFECT_TARGET_FILTER_PARAMS | {
         "exclude_source", "exclude_self", "max_dp_from_opponent_destroyed_forces",
-        "protection_operation",
+        "exclude_battle_loser", "protection_operation",
+        "max_cost_from_owner_highest_force_life", "max_cost_from_owner_life",
+        "max_dp_from_owner_base_race", "max_bp_from_source", "max_cost_from_owner_base_race_color",
+        "force_min_life", "force_max_life", "allowed_mana_colors",
     }
     unknown_filters = {
         key for key in effect.params
-        if key.startswith(("requires_", "required_", "only_", "exclude_", "bp_below_"))
+        if key.startswith(("requires_", "required_", "only_", "exclude_", "bp_below_",
+                           "max_", "min_", "allowed_", "target_types"))
         and key not in known_filters
     }
     if unknown_filters:
@@ -86,24 +112,47 @@ def effect_target_filter(eng: Any, effect: EffectSpec, *, source: Any = None):
         key: value for key, value in effect.params.items()
         if key in EFFECT_TARGET_FILTER_PARAMS and value is not None
     }
+    if effect.params.get("max_cost_from_owner_highest_force_life"):
+        if source is None:
+            raise ValueError("dynamic target limit requires an effect source")
+        params["max_cost"] = max((force.life for force in source.owner.forces if not force.destroyed), default=0)
+    if effect.params.get("max_cost_from_owner_life"):
+        if source is None:
+            raise ValueError("dynamic target limit requires an effect source")
+        params["max_cost"] = source.owner.life
     matcher = _target_filter(eng, **params) if params else lambda target: True
     exclude_source = bool(effect.params.get("exclude_source") or effect.params.get("exclude_self"))
-    protection_operation = effect.params.get("protection_operation")
+    battle_loser = None
+    if effect.params.get("exclude_battle_loser"):
+        contract = getattr(eng, "_effect_target_contract", None)
+        if (effect.timing is not EffectTiming.ON_BATTLE_WIN or contract is None
+                or contract[0] is not source or contract[1] is not effect):
+            raise ValueError("exclude_battle_loser requires the active battle-win effect context")
+        battle_loser = contract[2].target
+    protection_operation = effect.params.get("protection_operation", _TEMPLATE_TARGET_OPERATIONS.get(effect.template_id))
     if protection_operation is not None:
         if not isinstance(protection_operation, str) or not protection_operation:
             raise ValueError(f"invalid protection_operation: {protection_operation!r}")
         if source is None:
             raise ValueError("protection_operation requires an effect source")
     dynamic_dp = bool(effect.params.get("max_dp_from_opponent_destroyed_forces"))
-    if dynamic_dp and source is None:
-        raise ValueError("dynamic opposing Force target limit requires an effect source")
+    owner_base_race = effect.params.get("max_dp_from_owner_base_race")
+    source_bp = bool(effect.params.get("max_bp_from_source"))
+    base_race_color = effect.params.get("max_cost_from_owner_base_race_color")
+    color_or_min_cost = effect.params.get("color_or_min_cost")
+    moves_to_base = effect.template_id == "move_to_base_targets" or effect.params.get("moves_targets_to_base")
+    lowest_cost_only = bool(effect.params.get("lowest_cost"))
+    if (dynamic_dp or owner_base_race or source_bp or base_race_color) and source is None:
+        raise ValueError("dynamic target limit requires an effect source")
     max_dp = None
     if dynamic_dp:
         opponent = eng.state.players[1 - eng.state.players.index(source.owner)]
         max_dp = eng.destroyed_forces_count(opponent)
 
-    def matches(target: Any) -> bool:
-        if exclude_source and target is source:
+    def base_matches(target: Any) -> bool:
+        if (exclude_source and target is source) or (battle_loser is not None and target is battle_loser):
+            return False
+        if moves_to_base and hasattr(target, "card") and not eng.can_move_field_minion_to_base(target):
             return False
         if protection_operation and not eng._can_effect_select(
             source,
@@ -114,10 +163,63 @@ def effect_target_filter(eng: Any, effect: EffectSpec, *, source: Any = None):
             return False
         if max_dp is not None and eng.effective_dp(target) > max_dp:
             return False
-        if effect.target_kind == "enemy_minion_or_force" and getattr(target, "force", None) is not None:
-            force_params = {key: value for key, value in params.items() if key != "max_cost"}
+        if owner_base_race and eng.effective_dp(target) > sum(
+            owner_base_race in mana.card.race_jp.split("|") for mana in source.owner.base
+        ):
+            return False
+        if source_bp and eng.effective_bp(target) > eng.effective_bp(source):
+            return False
+        if base_race_color:
+            race, color = base_race_color
+            mana_color = _color_from_value(color)
+            if sum(target.card.cost.values()) > sum(
+                race in mana.card.race_jp.split("|") and eng._mana_color_of(mana) is mana_color
+                for mana in source.owner.base
+            ):
+                return False
+        if color_or_min_cost:
+            color, min_cost = color_or_min_cost
+            if _card_color(target.card) is not _color_from_value(color) and sum(target.card.cost.values()) < min_cost:
+                return False
+        if getattr(target, "force", None) is not None:
+            min_life = effect.params.get("force_min_life")
+            if min_life is not None and target.life < min_life:
+                return False
+            max_life = effect.params.get("force_max_life")
+            if max_life is not None and target.life > max_life:
+                return False
+            force_params = {key: value for key, value in params.items()
+                            if key not in {"max_cost", "max_bp", "min_bp", "max_dp", "min_dp",
+                                           "force_min_life", "force_max_life"}}
             return _target_filter(eng, **force_params)(target) if force_params else True
         return matcher(target)
+
+    def matches(target: Any) -> bool:
+        if not base_matches(target):
+            return False
+        if not lowest_cost_only:
+            return True
+        card = getattr(target, "card", None)
+        if card is None:
+            return False
+        resolved_kind = effect.target_kind
+        contract = getattr(eng, "_effect_target_contract", None)
+        if resolved_kind is None and effect.target_kind_resolver is not None and source is not None and contract is not None and contract[0] is source:
+            resolved_kind = effect.target_kind_resolver(source, eng.state, contract[2])
+        if source is not None and resolved_kind:
+            raw_pool = eng._eligible_targets(source.owner, resolved_kind, source=source)
+        elif getattr(target, "owner", None) is not None and hasattr(target.owner, "field"):
+            raw_pool = list(target.owner.field)
+        else:
+            raw_pool = [target]
+        legal_pool = [
+            candidate for candidate in raw_pool
+            if getattr(candidate, "card", None) is not None and base_matches(candidate)
+        ]
+        if not legal_pool:
+            return False
+        min_cost = min(sum(candidate.card.cost.values()) for candidate in legal_pool)
+        return sum(card.cost.values()) == min_cost
 
     return matches
 
@@ -153,6 +255,7 @@ TIMING_LABELS = {
     EffectTiming.ON_CAST_MAGIC: "メイン/フラッシュ",
     EffectTiming.ON_ATTACK: "アタック時",
     EffectTiming.ON_BLOCK: "ブロック時",
+    EffectTiming.ON_BLOCKED: "ブロックされた時",
     EffectTiming.ON_DESTROY: "破壊時",
     EffectTiming.ON_DAMAGE_PLAYER: "ダメージ時",
     EffectTiming.ON_DAMAGE_FORCE: "フォースダメージ時",
@@ -360,6 +463,8 @@ def build_effect(
     official_timing: str | None = None,
     official_condition: str | None = None,
     active_areas: tuple[AreaType, ...] | None = None,
+    polarity: StatusPolarity | None = None,
+    apply_vfx: str | None = None,
     **params: Any,
 ) -> EffectSpec:
     if template_id not in EFFECT_TEMPLATES:
@@ -402,6 +507,8 @@ def build_effect(
         official_timing=official_timing or TIMING_LABELS.get(timing),
         official_condition=official_condition,
         active_areas=active_areas,
+        polarity=polarity,
+        apply_vfx=apply_vfx,
     )
 
 
@@ -783,6 +890,7 @@ def _move_to_base_targets(
     max_cost: int | None = None,
     min_cost: int | None = None,
     rested: bool = True,
+    all_targets: bool = False,
     **_: Any,
 ) -> EffectFn:
     def fn(ci: Any, state: Any, ctx: Any) -> None:
@@ -792,8 +900,9 @@ def _move_to_base_targets(
         filter_fn = None
         if max_cost is not None or min_cost is not None:
             filter_fn = _target_filter(eng, max_cost=max_cost, min_cost=min_cost)
-        targets = eng.select_target(ci.owner, target_kind, min_targets, max_targets, filter_fn=filter_fn, source=ci)
-        for target in targets[:max_targets]:
+        targets = eng.select_target(ci.owner, target_kind, min_targets, max_targets,
+                                    filter_fn=filter_fn, source=ci, all_targets=all_targets)
+        for target in targets if all_targets else targets[:max_targets]:
             if not eng.move_target_to_base_asking_owner(target, rested=rested, source=ci):
                 return
     return fn
@@ -1252,12 +1361,12 @@ def _force_block(
                 return
             target = targets[0]
             if only_active:
-                target.flags.add("turn:must_block")
+                eng.apply_status_flag(target, "turn:must_block", "debuff")
             else:
                 eng.refresh_target(target)
                 ci.flags.add(f"force_block_iid:{target.iid}")
             return
-        ci.flags.add("must_be_blocked")
+        eng.apply_status_flag(ci, "must_be_blocked", "buff")
     return fn
 
 
@@ -1305,6 +1414,7 @@ def _target_filter(
     max_dp: int | None = None,
     min_dp: int | None = None,
     bp_below_original: bool = False,
+    lowest_cost: bool = False,
     color: Color | str | None = None,
     mana_color: Color | str | None = None,
     colors_any: tuple[Color | str, ...] | list[Color | str] | None = None,
@@ -1318,6 +1428,7 @@ def _target_filter(
     card_type: CardType | str | None = None,
     card_types: tuple[CardType | str, ...] | list[CardType | str] | None = None,
     requires_blessing: bool = False,
+    requires_unblessed: bool = False,
     requires_boost: bool = False,
     only_rested: bool = False,
     only_active: bool = False,
@@ -1344,10 +1455,10 @@ def _target_filter(
             return bool(only_rested or only_active) and not any((
                 max_cost is not None, min_cost is not None, max_bp is not None,
                 min_bp is not None, max_dp is not None, min_dp is not None,
-                bp_below_original, wanted_color, wanted_mana_color, wanted_colors, excluded_color, card_id,
+                bp_below_original, lowest_cost, wanted_color, wanted_mana_color, wanted_colors, excluded_color, card_id,
                 explicitly_equivalent_to, wanted_card_ids, exclude_card_id,
                 race, wanted_races,
-                wanted_type, wanted_types, requires_blessing, requires_boost,
+                wanted_type, wanted_types, requires_blessing, requires_unblessed, requires_boost,
                 exclude_tokens, requires_token, required_keyword,
             ))
         if card_id is not None and card.id != card_id:
@@ -1382,6 +1493,14 @@ def _target_filter(
             if target.area is not AreaType.FIELD or target not in target.owner.field:
                 return False
             if not any(
+                mana.area is AreaType.BLESSING and mana.owner is target.owner
+                for mana in target.blessings
+            ):
+                return False
+        if requires_unblessed:
+            if target.area is not AreaType.FIELD or target not in target.owner.field:
+                return False
+            if any(
                 mana.area is AreaType.BLESSING and mana.owner is target.owner
                 for mana in target.blessings
             ):

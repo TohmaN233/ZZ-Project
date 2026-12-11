@@ -140,7 +140,7 @@ def _aoba_search(ci: CardInstance, state, ctx: Context) -> None:
     owner = ci.owner
     top = owner.deck[:4]
     if eng is not None:
-        chosen_list = eng.select_target(owner, "top_field_minion", 1, 2, source=ci)
+        chosen_list = eng.select_target(owner, "top_field_minion", 2, 2, source=ci)
     else:
         chosen_list = [
             card for card in top
@@ -449,7 +449,7 @@ register(Card(
             _aoba_search,
             _self_played,
             target_kind="top_field_minion",
-            min_targets=1,
+            min_targets=2,
             max_targets=2,
         ),
         EffectSpec(EffectTiming.ON_ENTER_FIELD, _refresh_self, _other_own_minion_entered_field),

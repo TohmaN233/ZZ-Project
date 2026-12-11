@@ -81,7 +81,7 @@ def build_card(row: dict[str, Any]):
             condition=_this_minion_retreats,
             active_areas=(AreaType.BASE,),
             official_effect="このミニオンはベースに移動するときレスト状態になる",
-            official_timing="後退時",
+            official_timing="常時",
         ),
     ]
     return card

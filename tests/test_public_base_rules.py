@@ -30,6 +30,49 @@ def choose_kind(session, kind, **payload):
     return session.choose(session.prompt["id"], option_id)
 
 
+@pytest.mark.parametrize("card_id,target_id,base_count,take", [
+    ("colorless_06_01_04_00", "red_00_00_04_06", 9, True),
+    ("colorless_06_01_04_00", "red_00_00_04_06", 10, True),
+    ("colorless_06_01_04_00", "red_00_00_04_06", 10, False),
+    ("green_02_03_02_00", "green_00_01_02_00", 10, True),
+])
+def test_deck_to_base_resolves_through_owner_replacement(card_id, target_id, base_count, take):
+    session, owner = lab(card_id, base_count=base_count)
+    owner.deck.clear()
+    target_iid = add_debug_card_to_zone(session, target_id, side="P1", zone="deck")["added"]["iid"]
+    add_debug_card_to_zone(session, "blue_00_00_03_00", side="P1", zone="deck")
+    target = next(card for card in owner.deck if card.iid == target_iid)
+    source = next(card for card in owner.hand if card.card.id == card_id)
+    old_base = list(owner.base)
+    session._prompt_main_action()
+    assert choose_kind(session, "play_card", iid=source.iid)["error"] is None
+    search = session.prompt
+    assert search["choiceKind"] == "deck_base_minion"
+    assert [option["cardIid"] for option in search["options"] if "cardIid" in option] == [target_iid]
+    if take:
+        selection = next(option for option in search["options"] if option.get("cardIid") == target_iid)
+    else:
+        selection = next(option for option in search["options"] if option.get("kind") == "effect_target_skip")
+    result = session.choose(search["id"], selection["id"])
+    assert result["error"] is None
+    if not take:
+        assert target in owner.deck and owner.base == old_base
+        assert session.prompt["kind"] == "main_action"
+        return
+    if base_count == BASE_CAP:
+        assert session.prompt["choiceKind"] == "ally_base"
+        assert session.prompt["playerSide"] == owner.side.name
+        assert target in owner.deck and owner.base == old_base
+        replacement = old_base[-1]
+        slot = next(option for option in session.prompt["options"] if option["cardIid"] == replacement.iid)
+        result = session.choose(session.prompt["id"], slot["id"])
+        assert result["error"] is None
+        assert owner.base[:-1] == old_base[:-1]
+    assert len(owner.base) == BASE_CAP
+    assert target is owner.base[-1] and target.rested and target not in owner.deck
+    assert session.prompt["kind"] == "main_action"
+
+
 @pytest.mark.parametrize("card_id", ["green_07_02_02r_00", "blue_01_03_02r_00"])
 def test_mandatory_generated_mana_at_full_base_prompts_and_keeps_magic_in_trash(card_id):
     session, owner = lab(card_id)

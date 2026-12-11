@@ -1,3 +1,31 @@
+# v0.7.0 - EX03 and PC04 FORBIDDEN
+
+## 简体中文
+
+- 新增 EX03 的 61 张卡面和 PC04 FORBIDDEN 的 193 张卡面。
+- 修复检索与回收对象筛选、满费用区和满场的效果置入，以及部分卡牌的事件顺序与结算。
+- 联机双方和服务器需要使用 v0.7.0。
+
+## 日本語
+
+- EX03 のカード 61 枚と PC04 FORBIDDEN のカード 193 枚を追加しました。
+- 検索と回収の対象、満杯時のカードの置き換え、効果の解決順を修正しました。
+- オンライン対戦では両プレイヤーとサーバーを v0.7.0 に更新してください。
+
+## English
+
+- Added 61 EX03 card faces and 193 PC04 FORBIDDEN card faces.
+- Fixed legal targets in search and recovery prompts, replacements at full Base or Field capacity, and effect timing for several cards.
+- Both online clients and the server need v0.7.0.
+
+## Downloads
+
+- [Windows installer](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.7.0/ZZ-Project-v0.7.0-Windows-Setup.exe)
+- [Linux portable bundle](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.7.0/ZZ-Project-v0.7.0-Linux.tar.gz)
+- [Source package](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.7.0/ZZ-Project-v0.7.0-source.zip)
+- [Self-hosted multiplayer server](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.7.0/ZZ-Multiplayer-v0.7.0.tar.gz)
+- [SHA256 checksums](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.7.0/SHA256SUMS.txt)
+
 # v0.6.0 - PC03
 
 ## 简体中文

@@ -11,37 +11,20 @@ from zz.pc01 import _card_from_row
 CARD_ID = "green_03_01_03_01"
 
 
-def _is_colored_base_minion(target: CardInstance, owner: Any) -> bool:
-    return (
-        target.owner is owner
-        and target.area is AreaType.BASE
-        and target.card.type is CardType.B_MINION
-        and target.card.printed_color is not None
-        and target.card.printed_color is not Color.COLORLESS
-    )
-
-
 def _has_colored_base_minion(source: CardInstance, state: Any, ctx: Context) -> bool:
     if source.area is not AreaType.FIELD or ctx.source is not source:
         return False
-    return any(_is_colored_base_minion(mana, source.owner) for mana in source.owner.base)
+    return any(mana.card.type is CardType.B_MINION and state.engine._card_color(mana.card) is not Color.COLORLESS
+               for mana in source.owner.base)
 
 
 def _copy_colored_base_minion(source: CardInstance, state: Any, _ctx: Context) -> None:
     engine = state.engine
     if engine is None:
         raise RuntimeError(f"{CARD_ID} copy effect requires an Engine")
-    targets = engine.select_target(
-        source.owner,
-        "ally_base",
-        1,
-        1,
-        filter_fn=lambda target: _is_colored_base_minion(target, source.owner),
-        source=source,
-    )
-    if not targets:
-        raise RuntimeError(f"{CARD_ID} resolved without a legal colored Base Minion target")
-    engine.add_card_from_outside_to_hand(source.owner, targets[0].card.id)
+    targets = engine.select_target(source.owner, "ally_base", 1, 1, source=source)
+    if targets:
+        engine.add_card_from_outside_to_hand(source.owner, targets[0].card.id)
 
 
 def build_card(row: dict[str, Any]):

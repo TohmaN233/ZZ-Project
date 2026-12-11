@@ -1,0 +1,190 @@
+{
+  "schema_version": 1,
+  "scenario_id": "purple_09_01_04_01_positive",
+  "card_id": "purple_09_01_04_01",
+  "scenario_kind": "positive",
+  "official_rule": "JP: コスト軽減：紫\n【召喚時】他の自分のミニオン1体を破壊できる。そうした場合、相手は手札2枚を選んで破棄する。\n【自分のターン】自分の種族「デーモン」を持つミニオンが破壊されるたび、相手のミニオン全てにBP-300を付与し、相手プレイヤーに1ダメージを与える。 EN: Cost Reduction: Purple. When Summoned, you may destroy another Minion you control; if you do, your opponent chooses and discards two cards. On your turn, when one of your Demon Minions is destroyed, give all opposing Minions -300 BP and deal 1 damage to the opposing Player.",
+  "setup": [
+    {
+      "path": "/api/debug/setup",
+      "payload": {
+        "cardId": "purple_09_01_04_01",
+        "zone": "hand",
+        "seed": 74810003,
+        "playerForces": [
+          "force_sho",
+          "force_chi"
+        ],
+        "opponentForces": [
+          "force_sho",
+          "force_chi"
+        ],
+        "compactBoard": true,
+        "nonMinionManaOnly": false
+      },
+      "capture": {
+        "primary": {
+          "path": "state.players.human.hand",
+          "where": {
+            "cardId": "purple_09_01_04_01"
+          },
+          "field": "iid"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P1",
+        "forceIndex": 0,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P1",
+        "forceIndex": 1,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P2",
+        "forceIndex": 0,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P2",
+        "forceIndex": 1,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "purple_02_01_04_00",
+        "side": "P1",
+        "zone": "field"
+      },
+      "capture": {
+        "victim": {
+          "path": "debug.added.iid"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "green_03_01_04_00",
+        "side": "P2",
+        "zone": "field"
+      }
+    },
+    {
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "red_00_00_04_00",
+        "side": "P2",
+        "zone": "hand"
+      },
+      "capture": {
+        "opp1": {
+          "path": "debug.added.iid"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "blue_00_00_04_00",
+        "side": "P2",
+        "zone": "hand"
+      },
+      "capture": {
+        "opp2": {
+          "path": "debug.added.iid"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/fixed-board",
+      "payload": {
+        "activeSide": "P1",
+        "controlBoth": true,
+        "preserveBoard": true,
+        "step": "main"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "Summon Asmodios",
+      "prompt_kind": "main_action",
+      "select": {
+        "kind": "play_card",
+        "iid": "$primary"
+      }
+    },
+    {
+      "name": "Destroy the allied Demon Minion",
+      "prompt_kind": "effect_target",
+      "select": {
+        "kind": "effect_target",
+        "cardIid": "$victim"
+      }
+    },
+    {
+      "name": "Let the opponent choose two cards to discard",
+      "prompt_kind": "effect_target",
+      "select_many": [
+        {
+          "kind": "effect_target",
+          "cardIid": "$opp1"
+        },
+        {
+          "kind": "effect_target",
+          "cardIid": "$opp2"
+        }
+      ]
+    }
+  ],
+  "assertions": [
+    {
+      "name": "Destroying the allied Demon damages the opposing Player",
+      "path": "state.players.opponent.life",
+      "op": "eq",
+      "value": 9
+    },
+    {
+      "name": "The opposing Minion is destroyed after its BP reaches zero",
+      "path": "state.players.opponent.trash",
+      "op": "any_where",
+      "where": {
+        "cardId": "green_03_01_04_00"
+      }
+    },
+    {
+      "name": "The opponent discards the first chosen hand card",
+      "path": "state.players.opponent.trash",
+      "op": "count_where",
+      "value": 1,
+      "where": {"cardId": "red_00_00_04_00"}
+    },
+    {
+      "name": "The opponent discards the second chosen hand card",
+      "path": "state.players.opponent.trash",
+      "op": "count_where",
+      "value": 1,
+      "where": {"cardId": "blue_00_00_04_00"}
+    }
+  ]
+}

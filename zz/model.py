@@ -46,9 +46,11 @@ class Card:
     # Shared card identity and effect metadata used by card-specific runtime callbacks.
     printed_color: Optional[Color] = None
     cost_aura: Optional[Callable[["CardInstance", "CardInstance", "GameState"], int | dict[Color, int]]] = None
+    cost_reduction_colors: frozenset[Color] | tuple[Color, ...] = ()
     bless_condition: Optional[Callable[["CardInstance", "CardInstance", "GameState"], bool]] = None
     max_blessings: int = 1
     ignore_bless_conditions: bool = False
+    ignore_bless_condition: Optional[Callable[["CardInstance", "CardInstance", "GameState"], bool]] = None
     can_bless_while_rested: bool = True
     stat_aura: Optional[Callable[["CardInstance", "CardInstance", "GameState"], tuple[int, int]]] = None
     cost_lock: Optional[Callable[["CardInstance", "CardInstance", "GameState"], bool]] = None
@@ -59,6 +61,8 @@ class Card:
     # Deck/catalog metadata; transformed faces remain available for card details.
     deck_buildable: bool = True
     cannot_move: bool = False
+    cannot_move_on_own_turn: bool = False
+    retreat_enters_rested: bool = False
     transformation_ids: tuple[str, ...] = ()
 
 
@@ -75,6 +79,9 @@ class Context:
     summon_source_area: Optional["AreaType"] = None
     # The two Minions involved in a battle destruction; None otherwise.
     battle_participants: Optional[tuple["CardInstance", "CardInstance"]] = None
+    destroyed_group: Optional[tuple["CardInstance", ...]] = None
+    destroyed_group_claims: set[str] = field(default_factory=set)
+    non_stacking_claims: set[str] = field(default_factory=set)
     # One captured effect's rules source; the callback may still use its Mana carrier.
     effect_carrier: Optional["CardInstance"] = None
     effect_source: Optional["CardInstance"] = None
@@ -99,6 +106,7 @@ class MagicCastFrame:
     running_callbacks: int = 0
     continuation_queued: bool = False
     listeners_collected: bool = False
+    remaining_activations: int = 1
 
 
 @dataclass

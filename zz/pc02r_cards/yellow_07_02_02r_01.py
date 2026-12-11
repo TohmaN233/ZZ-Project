@@ -45,7 +45,7 @@ def _lock_low_cost_enemy_minion(source: CardInstance, state: Any, _ctx: Context)
     )
     if len(selected) != 1:
         raise RuntimeError(f"{CARD_ID} expected one enemy Minion costing at most 6, received {len(selected)}")
-    selected[0].flags.add("pc01r:locked_until_owner_turn_end")
+    state.engine.apply_status_flag(selected[0], "pc01r:locked_until_owner_turn_end", "debuff")
 
 
 def build_card(row: dict[str, Any]):

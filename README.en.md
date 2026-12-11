@@ -14,15 +14,15 @@ An unofficial, non-commercial desktop recreation of ZENONZARD and an AI experime
 
 ## Installation
 
-v0.6.0 updates the PC03 card pack. The Windows build stores decks in `data/decks/` inside the installation directory and migrates legacy per-user decks without overwriting existing files. Both online clients and the server must use matching versions.
+v0.7.0 adds the EX03 and PC04 FORBIDDEN card packs. The Windows build stores decks in `data/decks/` inside the installation directory and migrates legacy per-user decks without overwriting existing files. Both online clients and the server must use matching versions.
 
-[Windows installer](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.6.0/ZZ-Project-v0.6.0-Windows-Setup.exe) · [Linux portable bundle](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.6.0/ZZ-Project-v0.6.0-Linux.tar.gz) · [Source package](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.6.0/ZZ-Project-v0.6.0-source.zip) · [Self-hosted multiplayer server](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.6.0/ZZ-Multiplayer-v0.6.0.tar.gz) · [SHA256 checksums](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.6.0/SHA256SUMS-PC02.txt)
+[Windows installer](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.7.0/ZZ-Project-v0.7.0-Windows-Setup.exe) · [Linux portable bundle](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.7.0/ZZ-Project-v0.7.0-Linux.tar.gz) · [Source package](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.7.0/ZZ-Project-v0.7.0-source.zip) · [Self-hosted multiplayer server](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.7.0/ZZ-Multiplayer-v0.7.0.tar.gz) · [SHA256 checksums](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.7.0/SHA256SUMS.txt)
 
 Windows players should use the installer, Linux players the portable package, and macOS players and developers the source package. See the [installation guide](INSTALL.md) for complete steps.
 
 On first launch, if the complete `asserts/` directory is missing, the client asks whether to download `asserts.7z` from the [Google Drive resource folder](https://drive.google.com/drive/folders/1R8NwBsR2QBvDHUwynZqLooZYI8TlX8TZ), then verifies and extracts it automatically. The resource archive is 1.54 GB and expands to 1.58 GB; reserve at least 3.2 GB of free space. Cancelling the download exits the game. If installed under Program Files, run as administrator for the first resource installation, or choose a writable installation directory.
 
-Existing players should download the latest asset pack for the PC03 token images. Close the game, rename the old `asserts/` folder as a backup, and restart to download the new pack; you can also extract it manually. Keep `data/`, which contains decks and replays.
+Existing players should download the latest asset pack if card or token images are missing. Close the game, rename the old `asserts/` folder as a backup, and restart to download the new pack; you can also extract it manually. Keep `data/`, which contains decks and replays.
 
 Before launching from source, install the dependencies from the project root:
 
@@ -55,7 +55,7 @@ Launch the Windows installer build from the Start menu or its desktop shortcut. 
 - **Codeman and local training**: recent match memories are stored locally; the source build supports experimental training with a GPU / CUDA environment.
 - **Replay and AI suggestions**: review recent matches and see Codeman's suggestion for the current action during a match.
 - **Online play**: supports LAN and public rooms. The client connects by default to `wss://zz.tgy233.top/multiplayer`; see the [online play guide](docs/ONLINE.md) to host your own server.
-- **Card pool and interface**: includes the basic cards, EX01, PC01, PC01R, PC02, PC02R, EX02, EX02C/SAO, and PC03; the interface supports Simplified Chinese, Japanese, and English.
+- **Card pool and interface**: includes the basic cards, EX01, PC01, PC01R, PC02, PC02R, EX02, EX02C/SAO, PC03, EX03, and PC04; the interface supports Simplified Chinese, Japanese, and English.
 - **Card display**: preview a transformed form in card details. Reprints with the same name count toward a shared deck limit of three copies.
 
 Story Mode has not been implemented. The long-term goal is to design a game where an Agent automatically interacts with players and to build a GAL-style frontend. The project also plans to learn from the SillyTavern community's experience with characters, World Info, and long-term interaction, creating a ZZ experience for players to share with their own Codeman.
@@ -64,7 +64,7 @@ Story Mode has not been implemented. The long-term goal is to design a game wher
 
 This project does not present its experimental models as strong AI. The author has a statistics degree but has not taken reinforcement-learning courses, and their research is unrelated to reinforcement learning. Training resources are also limited. The current models remain considerably weaker than the AI used during ZENONZARD's official operation, and the in-game suggestions are primarily an entertainment feature.
 
-The computer AI's training card pool currently covers PC01 only. PC01R, EX01, PC02, PC02R, EX02, EX02C/SAO, and PC03 were not included in training, so do not expect the AI to understand these newer packs correctly.
+The computer AI's training card pool currently covers PC01 only. PC01R, EX01, PC02, PC02R, EX02, EX02C/SAO, PC03, EX03, and PC04 were not included in training, so do not expect the AI to understand these newer packs correctly.
 
 Codex assisted with the AI-related code, which also draws on the public methods and engineering structure of [sbl1996/ygo-agent](https://github.com/sbl1996/ygo-agent). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for details.
 

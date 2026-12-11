@@ -170,7 +170,7 @@ def _card_filter_values(
     if not attribute and card.mana_color is not None:
         attribute = [ATTRIBUTE_JP_BY_COLOR.get(card.mana_color.name, card.mana_color.name)]
     cost = _total_cost_label(card, official, bilingual)
-    race = _split_values(official.get("race_jp"))
+    race = _split_values(_first(card.race_jp, official.get("race_jp")))
     effect_tags = _split_values(official.get("effect_tags_jp")) or official_effect_tags_for_card(card)
     timing_tags = _split_values(official.get("effect_timing_jp")) or official_timing_tags_for_card(card)
     condition_tags = _split_values(official.get("condition_tags_jp")) or official_condition_tags_for_card(card)
