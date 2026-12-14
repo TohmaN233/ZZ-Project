@@ -14,9 +14,9 @@
 
 ## 安装
 
-v0.7.0 新增 EX03 与 PC04 FORBIDDEN 卡包。Windows 版将卡组保存在安装目录的 `data/decks/`，并从旧的每用户目录迁移卡组而不覆盖已有文件。联机双方客户端和服务器需使用相同版本。
+v0.8.0 更新了基于当前卡池重新训练的最高难度 AI（整体更强、更具攻击性），并修复了部分卡牌触发与前端对战演出问题。Windows 版将卡组保存在安装目录的 `data/decks/`，并从旧的每用户目录迁移卡组而不覆盖已有文件。联机双方客户端和服务器需使用相同版本。
 
-[Windows 安装包](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.7.0/ZZ-Project-v0.7.0-Windows-Setup.exe) · [Linux 便携包](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.7.0/ZZ-Project-v0.7.0-Linux.tar.gz) · [源码包](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.7.0/ZZ-Project-v0.7.0-source.zip) · [自建联机服务器](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.7.0/ZZ-Multiplayer-v0.7.0.tar.gz) · [SHA256 校验清单](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.7.0/SHA256SUMS.txt)
+[Windows 安装包](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.0/ZZ-Project-v0.8.0-Windows-Setup.exe) · [Linux 便携包](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.0/ZZ-Project-v0.8.0-Linux.tar.gz) · [源码包](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.0/ZZ-Project-v0.8.0-source.zip) · [自建联机服务器](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.0/ZZ-Multiplayer-v0.8.0.tar.gz) · [SHA256 校验清单](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.0/SHA256SUMS.txt)
 
 Windows 玩家使用安装包，Linux 玩家使用便携包；macOS 玩家和开发者使用源码包。完整步骤见[安装说明](INSTALL.md)。
 

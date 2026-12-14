@@ -465,6 +465,21 @@
       return;
     }
 
+    if (options.revealToHand) {
+      const midX = (0.5 - from.x) * rect.width * 0.62 + dx * 0.38;
+      const midY = (0.5 - from.y) * rect.height * 0.56 + dy * 0.44;
+      const endScale = to.landingWidth ? to.landingWidth / width : 0.85;
+      const transform = (px, py, scale, angle) => `translate(calc(-50% + ${px}px), calc(-50% + ${py}px)) scale(${scale}) rotate(${angle}deg)`;
+      animate(el, [
+        { transform: transform(0, 0, .72, -8), opacity: 0 },
+        { transform: transform(midX, midY, 1.38, -2), opacity: 1, offset: .22 },
+        { transform: transform(midX, midY - 6, 1.42, 0), opacity: 1, offset: .58 },
+        { transform: transform(dx, dy, Math.max(.7, endScale), 2), opacity: .96, offset: .9 },
+        { transform: transform(dx, dy, Math.max(.62, endScale * .88), 0), opacity: 0 },
+      ], { duration, delay, fill: "both", easing: "cubic-bezier(.22,.66,.26,1)" });
+      return;
+    }
+
     // Preserve the existing transient path for attacks and draws.
     const endScale = to.landingWidth ? to.landingWidth / width : 1;
     const transform = (px, py, scale, angle) => `translate(calc(-50% + ${px}px), calc(-50% + ${py}px)) scale(${scale}) rotate(${angle}deg)`;
@@ -647,8 +662,14 @@
       }
     } else if (e.type === "zone_move") {
       const destination = landing(e.side, e.toArea);
-      fly(board.querySelector(".board-zone-move-card"), source, destination, Math.min(780, remaining), 0,
-        { arrive: ["field", "base", "resolving"].includes(e.toArea), rested: Boolean(e.card?.rested) });
+      const revealToHand = Boolean(e.revealed && e.fromArea === "deck" && e.toArea === "hand");
+      fly(board.querySelector(".board-zone-move-card"), source, destination,
+        Math.min(revealToHand ? 1080 : 780, remaining), 0,
+        {
+          arrive: ["field", "base", "resolving"].includes(e.toArea),
+          rested: Boolean(e.card?.rested),
+          revealToHand,
+        });
     } else if (e.type === "draw") {
       const from = point(zone(e.side, "deck")), to = point(zone(e.side, "hand"));
       board.querySelectorAll(".board-draw-card").forEach((el, index) => fly(el, from, to, Math.min(560, remaining - index * 60), index * 60));

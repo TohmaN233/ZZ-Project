@@ -94,8 +94,10 @@ def main() -> None:
         "--add-data",
         add_data("image.png", "."),
     ]
-    from release_files import PUBLIC_TSVS
+    from release_files import CURVE2_FILES, PUBLIC_TSVS
 
+    for relative in CURVE2_FILES:
+        pyinstaller_command.extend(["--add-data", add_data_path(ROOT / relative, relative.parent.as_posix())])
     for filename in PUBLIC_TSVS:
         source = ROOT / "data" / filename
         if not source.is_file():

@@ -289,6 +289,8 @@ def _project_animation_events(
         to_area = str(event.get("toArea") or "")
         if from_area not in PRIVATE_AREAS or to_area not in PRIVATE_AREAS:
             continue
+        if event.get("revealed") is True:
+            continue
         card = event.get("card")
         if isinstance(card, dict):
             event["card"] = _hidden_animation_card(

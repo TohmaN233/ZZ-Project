@@ -282,7 +282,6 @@ class GameSession:
         self.engine.defer_trigger_choice = self._defer_trigger_choice
         self.engine.defer_source_effect_choice = self._defer_source_effect_choice
         self.engine.standby_resolution_pending = self._phase_resolution_pending
-        self._configure_mode_controls()
         player_specs = (
             (
                 p1,
@@ -306,6 +305,8 @@ class GameSession:
                 self._opponent_force_ids or DECKCODE0_GREEN_FORCES,
             ),
         )
+        self._starting_decks = [(dict(recipe), tuple(forces)) for _, recipe, forces in player_specs]
+        self._configure_mode_controls()
         for player, recipe, force_ids in player_specs:
             validate_forces(force_ids)
             player.deck = build_deck(
@@ -355,6 +356,10 @@ class GameSession:
             self.engine.set_policies(self.human_policy, PassOnlyPolicy())
         else:
             self.engine.set_policies(self.ai_policies[0], self.ai_policies[1])
+        for seat, player in enumerate(self.engine.state.players):
+            bind = getattr(self.engine.policy_for(player), "bind_deck", None)
+            if bind is not None:
+                bind(seat, *self._starting_decks[seat])
 
     def _rename_players_for_mode(self) -> None:
         p1, p2 = self.engine.state.players
@@ -1072,6 +1077,8 @@ class GameSession:
             to_area: AreaType,
             *,
             cause: str | None = None,
+            revealed: bool = False,
+            reveal_reason: str | None = None,
     ) -> None:
         if from_area is to_area:
             return
@@ -1084,6 +1091,10 @@ class GameSession:
         }
         if cause is not None:
             event["cause"] = cause
+        if revealed:
+            event["revealed"] = True
+            if reveal_reason:
+                event["revealReason"] = reveal_reason
         summon_fx = self._zone_move_summon_fx(from_area, to_area)
         if summon_fx is not None:
             event["summonFx"] = summon_fx
@@ -1438,7 +1449,7 @@ class GameSession:
             ci = event["card"]
             from_area = event["from"]
             to_area = event["to"]
-            if from_area is AreaType.DECK and to_area is AreaType.HAND:
+            if from_area is AreaType.DECK and to_area is AreaType.HAND and not event.get("revealed"):
                 return {
                     "type": "draw",
                     "side": ci.owner.side.name,
@@ -1455,6 +1466,10 @@ class GameSession:
             }
             if event.get("cause") is not None:
                 animation_event["cause"] = event["cause"]
+            if event.get("revealed"):
+                animation_event["revealed"] = True
+                if event.get("revealReason"):
+                    animation_event["revealReason"] = event["revealReason"]
             summon_fx = self._zone_move_summon_fx(from_area, to_area)
             if summon_fx is not None:
                 animation_event["summonFx"] = summon_fx
@@ -1532,7 +1547,14 @@ class GameSession:
             ci = event["card"]
             from_area = event["from"]
             to_area = event["to"]
-            self._queue_zone_move_animation_event(ci, from_area, to_area, cause=event.get("cause"))
+            self._queue_zone_move_animation_event(
+                ci,
+                from_area,
+                to_area,
+                cause=event.get("cause"),
+                revealed=bool(event.get("revealed")),
+                reveal_reason=event.get("revealReason"),
+            )
 
     def _player_key(self, player: Player) -> str:
         return "human" if player is self.engine.state.players[0] else "opponent"
@@ -1684,6 +1706,7 @@ class GameSession:
 
     def state_dto(self, error: dict | None = None) -> dict:
         self._record_visual_changes()
+        self._log_public_reveals()
         state = serialize_state(
             self.engine,
             human=self.human,
@@ -1784,6 +1807,10 @@ class GameSession:
         return bool(isinstance(profile, dict) and profile.get("codeman"))
 
     def _advice_policy_for_player(self, player: Player) -> Any:
+        # Advice ranks individual options using a scalar Q model. Curve2 chooses
+        # among sets of alternatives, so keep the existing scorer for advice.
+        from zz.ai_registry import LEGACY_DEEP_MODEL_PATH
+
         codeman_id = self._player_codeman_id(player)
         if codeman_id:
             try:
@@ -1793,10 +1820,14 @@ class GameSession:
             return _resolve_battle_policy(
                 "codeman",
                 seed=self.seed + 7000 + player_index,
+                deep_model_path=LEGACY_DEEP_MODEL_PATH,
                 codeman_id=codeman_id,
                 data_root=self.codeman_memory_store.root,
             ).policy
-        return _local_game_deep_policy(self.seed + 7100)
+        return _resolve_battle_policy(
+            "deep", seed=self.seed + 7100, deep_model_path=LEGACY_DEEP_MODEL_PATH,
+            runtime_prior_weights=self._runtime_weights_for_difficulty("deep"),
+        ).policy
 
     def _advice_score_option(
             self,
@@ -3634,19 +3665,9 @@ class GameSession:
             if effect.params.get("followup_target_kind"):
                 first_targets = list(pending.get("first_targets") or [])
                 move_targets = [target for target in targets_to_base if target not in first_targets]
-            for target in move_targets:
-                if not isinstance(target, CardInstance):
-                    continue
-                owner = target.owner
-                entering_count = int(not target.card.is_token) + len(target.blessings)
-                if not entering_count:
-                    continue
-                for index, (existing_owner, count) in enumerate(target_counts):
-                    if existing_owner is owner:
-                        target_counts[index] = (existing_owner, count + entering_count)
-                        break
-                else:
-                    target_counts.append((owner, entering_count))
+            target_counts = self.engine.base_move_entry_counts(
+                target for target in move_targets if isinstance(target, CardInstance)
+            )
         outside_amount = effect.params.get("place_outside_base_amount")
         if (
             isinstance(outside_amount, int)

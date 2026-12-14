@@ -126,6 +126,25 @@ def test_knives_no_legal_resurrection_still_places_mana_without_replacement_prom
     assert session.prompt is None or session.prompt.get("kind") != "effect_target"
 
 
+def test_move_out_of_full_base_frees_the_slot_for_replaced_hosts_blessing():
+    _, engine, owner, _ = setup_game()
+    host = filler(engine, owner, "host")
+    for i in range(4):
+        filler(engine, owner, f"field-{i}")
+    blessing = CardInstance(CARD_REGISTRY["purple_00_01_02_00"], owner,
+                            iid=engine.state.allocate_iid(), area=AreaType.BLESSING)
+    host.blessings.append(blessing)
+    mover = add(engine, owner, Card("mover", "mover", "mover", CardType.F_MINION, bp=200), AreaType.BASE)
+    for _ in range(9):
+        engine.place_generated_colorless_mana(owner)
+
+    engine.move_base_minion_to_field(owner, mover, replace_field_iid=host.iid)
+
+    assert len(owner.base) == 10 and blessing in owner.base and blessing.rested
+    assert len(owner.field) == 5 and mover in owner.field and host in owner.trash
+    assert not engine.pending_blessing_returns
+
+
 def test_resurrection_replacement_returns_blessing_when_base_is_full():
     session, engine, owner, _ = setup_game()
     source = add(engine, owner, CARD_REGISTRY["purple_04_01_03_00"])

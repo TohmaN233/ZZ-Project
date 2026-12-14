@@ -52,6 +52,9 @@ SERVER_WEB_MODULES = (
 DEEP_SOURCE_RELATIVE = Path("data/ai_training/deep_p2_specialist_v1_latest/best_greedy.pt")
 DEEP_RUNTIME_RELATIVE = DEEP_SOURCE_RELATIVE.with_name("best_greedy.runtime.npz")
 NORMAL_MODEL_RELATIVE = Path("data/ai_training/quality_tactical_latest/best_league.json")
+CURVE2_FILES = tuple(Path("data/ai_training/curve2") / name for name in (
+    "policy.json", "actor.npz", "value.npz", "priors.json.gz",
+))
 FORBIDDEN_PARTS = {
     ".git", ".agents", ".codex", ".codegraph", ".pytest_cache", "__pycache__",
     "node_modules", "asserts", "dist", "project_memory", "public_release_work",
@@ -154,11 +157,17 @@ def release_files(root: Path, kind: str) -> list[Path]:
         paths.update(Path("docs/assets") / name for name in SITE_ASSETS)
         paths.update(Path("data/decks") / name for name in DEFAULT_DECKS)
         paths.add(NORMAL_MODEL_RELATIVE)
+        paths.update(CURVE2_FILES)
+        paths.update(Path("zz/curve2") / f"{name}.py" for name in (
+            "__init__", "combat", "endgame", "observation", "policy", "position", "pursuit", "tactics",
+        ))
     if kind == "source":
         paths.update(Path(name) for name in ("CONTRIBUTING.md", "smoke_clean_release.py", "ai_training/__init__.py", "ai_training/codeman_training.py", "build/installer.nsh"))
         paths.update(Path("packaging") / name for name in PACKAGING_FILES)
         paths.update(Path("tools") / name for name in SOURCE_TOOLS)
-        paths.update(Path("tests") / name for name in (*FOCUSED_TESTS, "test_release_archive_inventory.py"))
+        paths.update(Path("tests") / name for name in (
+            *FOCUSED_TESTS, "test_release_archive_inventory.py", "test_curve2_runtime.py", "test_curve2_tactics.py",
+        ))
         paths.add(Path("tests/test_ex02c_cards.py"))
         paths.add(Path("tests/test_ex02_cards.py"))
         paths.update(Path("tests") / name for name in (

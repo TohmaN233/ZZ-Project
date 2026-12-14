@@ -21,6 +21,8 @@ def _prevent_selected_minion_from_attacking_life(
     _ctx: Context,
 ) -> None:
     targets = state.engine.select_target(source.owner, "enemy_minion", 1, 1, source=source)
+    if not targets and not state.engine._eligible_targets(source.owner, "enemy_minion", source=source):
+        return
     if len(targets) != 1:
         raise RuntimeError(f"{CARD_ID} expected one opposing Minion, received {len(targets)}")
     state.engine.apply_status_flag(targets[0], "pc02r:cannot_attack_life:granted", "debuff")

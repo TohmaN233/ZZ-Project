@@ -53,6 +53,10 @@ def _self_source(source: CardInstance, state: Any, ctx: Context) -> bool:
     return ctx.source is source
 
 
+def _own_turn_end(source: CardInstance, _state: Any, ctx: Context) -> bool:
+    return ctx.controller is source.owner
+
+
 def _own_turn(source: CardInstance, state: Any, ctx: Context) -> bool:
     return state.active is source.owner
 
@@ -1173,7 +1177,7 @@ _PC02_EFFECTS_BY_ID: dict[str, tuple[EffectSpec, ...]] = {
         _effect(EffectTiming.ON_SUMMON, _hagen_summon, condition=_self_source, official_effect="このターンBP+300", official_timing="召喚時"),
         _effect(EffectTiming.ON_ATTACK, _hagen_attack, condition=_self_source, params={"once_per_turn_flag": "turn:pc02_hagen_refresh"}, official_effect="ターンに1回アクティブ", official_timing="アタック時"),
     ),
-    "colorless_08_02_02_00": (_effect(EffectTiming.TURN_END, _hydra_end, template_id="create_tokens", params={"amount": 1}, official_effect="ドラゴン・トークンを出す", official_timing="自分のターン終了時"),),
+    "colorless_08_02_02_00": (_effect(EffectTiming.TURN_END, _hydra_end, condition=_own_turn_end, template_id="create_tokens", params={"amount": 1}, official_effect="ドラゴン・トークンを出す", official_timing="自分のターン終了時"),),
     "colorless_010_02_02_00": (_effect(EffectTiming.ON_SUMMON, _regenerate_summon, condition=_self_source, params={"once_per_turn_flag": "turn:pc02_regenerate_used", "once_per_turn_scope": "owner"}, official_effect="有色マナ全てをアクティブ（同名ターン1回）", official_timing="召喚時"),),
 }
 

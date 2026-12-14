@@ -48,20 +48,11 @@ def _search_nymph_base(source: CardInstance, state: Any, _ctx: Context) -> None:
     engine.rng.shuffle(owner.deck)
 
 
-def _this_minion_retreats(source: CardInstance, _state: Any, ctx: Context) -> bool:
-    return ctx.source is source
-
-
-def _rest_when_moved_to_base(source: CardInstance, _state: Any, _ctx: Context) -> None:
-    if source.area is not AreaType.BASE:
-        raise RuntimeError(f"{CARD_ID} MOVE_TO_BASE resolved outside the Base")
-    source.rested = True
-
-
 def build_card(row: dict[str, Any]):
     if str(row.get("image_id") or "").strip() != CARD_ID:
         raise ValueError(f"{CARD_ID} cannot build row {row.get('image_id')!r}")
     card = _card_from_row(row, infer_effects=False)
+    card.retreat_enters_rested = True
     card.effects = list(card.effects) + [
         EffectSpec(
             timing=EffectTiming.ON_SUMMON,
@@ -74,14 +65,6 @@ def build_card(row: dict[str, Any]):
             params={"card_type": CardType.B_MINION.value, "race": "ニンフ", "max_dp": 0, "exclude_color": Color.COLORLESS},
             official_effect="種族「ニンフ」を持つDP0の有色ベース・ミニオン1枚を公開して手札に加え、デッキをシャッフルできる",
             official_timing="召喚時",
-        ),
-        EffectSpec(
-            timing=EffectTiming.MOVE_TO_BASE,
-            fn=_rest_when_moved_to_base,
-            condition=_this_minion_retreats,
-            active_areas=(AreaType.BASE,),
-            official_effect="このミニオンはベースに移動するときレスト状態になる",
-            official_timing="常時",
         ),
     ]
     return card

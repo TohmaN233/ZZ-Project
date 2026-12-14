@@ -19,8 +19,8 @@ def _look_top_three(source: CardInstance, state: Any, _ctx: Context) -> None:
     owner = source.owner
     window = list(owner.deck[:3])
     if not window:
-        raise RuntimeError(f"{CARD_ID} summon look started with an empty deck")
-    selected = engine.select_target(owner, "top3_card", 0, 1, source=source)
+        return
+    selected = engine.select_target(owner, "top3_card", 1, 1, source=source)
     if len(selected) > 1:
         raise RuntimeError(f"{CARD_ID} selected more than one card")
     chosen = selected[0] if selected else None

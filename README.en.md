@@ -14,9 +14,9 @@ An unofficial, non-commercial desktop recreation of ZENONZARD and an AI experime
 
 ## Installation
 
-v0.7.0 adds the EX03 and PC04 FORBIDDEN card packs. The Windows build stores decks in `data/decks/` inside the installation directory and migrates legacy per-user decks without overwriting existing files. Both online clients and the server must use matching versions.
+v0.8.0 updates the highest-difficulty AI trained on the current card pool (stronger and more aggressive than before) alongside rules and battle UI fixes. The Windows build stores decks in `data/decks/` inside the installation directory and migrates legacy per-user decks without overwriting existing files. Both online clients and the server must use matching versions.
 
-[Windows installer](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.7.0/ZZ-Project-v0.7.0-Windows-Setup.exe) · [Linux portable bundle](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.7.0/ZZ-Project-v0.7.0-Linux.tar.gz) · [Source package](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.7.0/ZZ-Project-v0.7.0-source.zip) · [Self-hosted multiplayer server](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.7.0/ZZ-Multiplayer-v0.7.0.tar.gz) · [SHA256 checksums](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.7.0/SHA256SUMS.txt)
+[Windows installer](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.0/ZZ-Project-v0.8.0-Windows-Setup.exe) · [Linux portable bundle](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.0/ZZ-Project-v0.8.0-Linux.tar.gz) · [Source package](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.0/ZZ-Project-v0.8.0-source.zip) · [Self-hosted multiplayer server](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.0/ZZ-Multiplayer-v0.8.0.tar.gz) · [SHA256 checksums](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.0/SHA256SUMS.txt)
 
 Windows players should use the installer, Linux players the portable package, and macOS players and developers the source package. See the [installation guide](INSTALL.md) for complete steps.
 

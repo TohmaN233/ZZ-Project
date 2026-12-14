@@ -26,9 +26,10 @@ def _self_summoned(source: CardInstance, _state: Any, ctx: Context) -> bool:
     return ctx.source is source and source.area is AreaType.FIELD
 
 
-def _refresh_on_attack(source: CardInstance, state: Any, _ctx: Context) -> bool:
+def _refresh_on_attack(source: CardInstance, state: Any, ctx: Context) -> bool:
     return (
-        source.area is AreaType.FIELD
+        ctx.source is source
+        and source.area is AreaType.FIELD
         and state.active is source.owner
         and _yellow_evoker_mana_count(source.owner, state.engine) >= 2
         and REFRESH_FLAG not in source.flags

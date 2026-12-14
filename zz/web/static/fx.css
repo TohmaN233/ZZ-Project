@@ -316,6 +316,64 @@
 @media (prefers-reduced-motion:reduce) {
   .core-shatter-ring, .core-shatter-cracks, .core-shatter-shards { display: none; }
 }
+
+/* Public deck-search reveal: showcase the revealed card face with a luminous halo before sweeping into hand. */
+.board-zone-move.search-to-hand { z-index: 88; }
+.board-zone-move.search-to-hand .board-zone-move-card.search-reveal-card {
+  overflow: visible;
+  border-color: #ffe28acc;
+  box-shadow: 0 18px 36px #030912c0, 0 0 26px 4px #ffd874b8, 0 0 42px 8px #66e6ff66;
+}
+.board-zone-move.search-to-hand .board-zone-move-card.search-reveal-card:not(.fx-flight) {
+  animation: fx-search-to-hand 1120ms cubic-bezier(.22,.66,.26,1) both;
+}
+.board-zone-move.search-to-hand .board-zone-move-card.search-reveal-card img {
+  border-radius: inherit;
+}
+.board-search-reveal-aura {
+  position: absolute;
+  inset: -14%;
+  border: 2px solid #ffe79ed9;
+  border-radius: 12px;
+  box-shadow: 0 0 22px 4px #ffd874a6, inset 0 0 14px 2px #7ceeff88;
+  pointer-events: none;
+  animation: fx-search-reveal-aura 1060ms ease-out both;
+}
+.board-search-reveal-badge {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 10px);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 3px 9px;
+  border: 1px solid #ffe28acc;
+  border-radius: 999px;
+  background: rgba(6, 14, 24, 0.88);
+  color: #ffe9a8;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-shadow: 0 1px 4px #000;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .55);
+  pointer-events: none;
+}
+@keyframes fx-search-to-hand {
+  0% { left: var(--from-x); top: var(--from-y); opacity: 0; transform: translate(-50%, -50%) scale(.72) rotate(-8deg); }
+  22% { left: calc(var(--from-x) * .38 + 31%); top: calc(var(--from-y) * .44 + 28%); opacity: 1; transform: translate(-50%, -50%) scale(1.36) rotate(-2deg); }
+  58% { left: calc(var(--from-x) * .38 + 31%); top: calc(var(--from-y) * .44 + 26%); opacity: 1; transform: translate(-50%, -50%) scale(1.4) rotate(0deg); }
+  90% { left: var(--to-x); top: var(--to-y); opacity: .96; transform: translate(-50%, -50%) scale(.84) rotate(2deg); }
+  100% { left: var(--to-x); top: var(--to-y); opacity: 0; transform: translate(-50%, -50%) scale(.72) rotate(0deg); }
+}
+@keyframes fx-search-reveal-aura {
+  0% { opacity: 0; transform: scale(.82); }
+  24% { opacity: 1; transform: scale(1.06); }
+  65% { opacity: .78; transform: scale(1.16); }
+  100% { opacity: 0; transform: scale(1.28); }
+}
+.app.fx-reduced .board-search-reveal-aura { display: none; }
+@media (prefers-reduced-motion:reduce) {
+  .board-search-reveal-aura { display: none; }
+}
 @keyframes fx-card-fracture {
   0%,18% {opacity:1;transform:scale(1);filter:brightness(1)}
   36% {opacity:1;transform:scale(1.035);filter:brightness(1.6)}

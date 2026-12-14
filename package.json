@@ -1,6 +1,6 @@
 {
   "name": "zenonzard-clone",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "description": "Local Zenonzard clone and debugging client.",
   "main": "electron/main.js",
@@ -46,6 +46,10 @@
       "zz/**/*",
       "data/*.tsv",
       "data/ai_training/quality_tactical_latest/best_league.json",
+      "data/ai_training/curve2/policy.json",
+      "data/ai_training/curve2/actor.npz",
+      "data/ai_training/curve2/value.npz",
+      "data/ai_training/curve2/priors.json.gz",
       "docs/rules/**/*",
       "image.png",
       "package.json",

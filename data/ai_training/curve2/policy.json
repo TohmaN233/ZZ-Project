@@ -1,0 +1,18 @@
+{
+  "format": "zz-curve2-v1",
+  "options": {
+    "movement": "balanced",
+    "opening": "selective",
+    "conserve": "phoenix",
+    "finish": "pressure",
+    "defend": true,
+    "review": "pma",
+    "margin": 0.22,
+    "limit": 2
+  },
+  "files": {
+    "actor.npz": "6c0ba8af3b1b49c908bee4bba9ddebd7dc91d8bd58796c8c426fe3f6cd4784be",
+    "value.npz": "0480e01e4e62fad9c17be40fa7a9b70292c79ccbc5e9588897f319a76abfb91d",
+    "priors.json.gz": "81b0f9d75435c9eeb8901729b7004cb9d9c7ead8c3b8664d73b859a1d60a9eb5"
+  }
+}

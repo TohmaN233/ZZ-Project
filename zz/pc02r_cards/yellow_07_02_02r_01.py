@@ -28,19 +28,18 @@ def _buff_other_minions(source: CardInstance, state: Any, _ctx: Context) -> None
 
 def _lock_low_cost_enemy_minion(source: CardInstance, state: Any, _ctx: Context) -> None:
     engine = state.engine
-    eligible = [
-        candidate
-        for candidate in state.players[1 - state.players.index(source.owner)].field
-        if sum(candidate.card.cost.values()) <= 6
-    ]
-    if not eligible:
+
+    def low_cost(candidate: CardInstance) -> bool:
+        return sum(candidate.card.cost.values()) <= 6
+
+    if not engine._eligible_targets(source.owner, "enemy_minion", filter_fn=low_cost, source=source):
         return
     selected = engine.select_target(
         source.owner,
         "enemy_minion",
         1,
         1,
-        filter_fn=lambda candidate: sum(candidate.card.cost.values()) <= 6,
+        filter_fn=low_cost,
         source=source,
     )
     if len(selected) != 1:

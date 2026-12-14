@@ -1,6 +1,6 @@
 {
   "kind": "zz_public_release_manifest_v2",
-  "releaseVersion": "0.7.0",
+  "releaseVersion": "0.8.0",
   "sourceWorkspace": "clean_runtime_release_v2",
   "currentCardPacks": [
     "basic",
@@ -33,23 +33,23 @@
     }
   ],
   "windowsInstaller": {
-    "filename": "ZZ-Project-v0.7.0-Windows-Setup.exe",
+    "filename": "ZZ-Project-v0.8.0-Windows-Setup.exe",
     "contains": [
       "Electron desktop client",
       "frozen Python web server with EX03 and PC04 FORBIDDEN card content",
       "first-launch asset downloader and bundled 7-Zip",
-      "current PC01-trained runtime AI models"
+      "updated full-card-pool High-difficulty AI and public runtime models"
     ],
     "sampleDecks": "read-only default samples under resources/default-decks; saved decks under installation-root data/decks; previous per-user decks are migrated without overwriting",
     "privateData": "data/codeman_ai, ai_challenges, training traces, and local training actors are excluded",
     "training": "source package only; optional CUDA/PyTorch training dependencies are not bundled",
     "asserts": "external sibling directory next to ZZ-Project.exe",
-    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.7.0/ZZ-Project-v0.7.0-Windows-Setup.exe",
-    "bytes": 161268797,
-    "sha256": "51768CE18DB108E471DDC0EC5AB85A8F83E926E7C52756518716DC92C1E7F028"
+    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.0/ZZ-Project-v0.8.0-Windows-Setup.exe",
+    "bytes": 161259225,
+    "sha256": "0C4350AC10C4F9B409BE271DBADD7D0142F84556F9CAB808722AE9661ABC23C9"
   },
   "linuxBundle": {
-    "filename": "ZZ-Project-v0.7.0-Linux.tar.gz",
+    "filename": "ZZ-Project-v0.8.0-Linux.tar.gz",
     "contains": [
       "portable Linux source/runtime bundle",
       "launch-electron.sh with private runtime bootstrap"
@@ -57,9 +57,9 @@
     "firstLaunch": "extract and run ./launch-electron.sh; Node.js, Electron and Python runtime are prepared in the user cache",
     "asserts": "external asserts directory at the bundle root",
     "training": "source package only; optional CUDA/PyTorch training dependencies are not bundled",
-    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.7.0/ZZ-Project-v0.7.0-Linux.tar.gz",
-    "bytes": 23636678,
-    "sha256": "629B11CA13F1E9C000F65FDAED827DA9B20C6FDC561F9A4CFADBDDE4F1B33377"
+    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.0/ZZ-Project-v0.8.0-Linux.tar.gz",
+    "bytes": 23735686,
+    "sha256": "F84373181E1DDF6104FE207E57036E6E4D014AA212DCEA258C2B8B756BE1CEA5"
   },
   "externalAssetPack": {
     "archive": "asserts.7z",
@@ -74,6 +74,30 @@
   "runtimeModels": [
     {
       "role": "public_deep_fallback",
+      "path": "data/ai_training/curve2/policy.json",
+      "bytes": 513,
+      "sha256": "D2C6FADD188082677B282FA3064A3CD2D92B3CE57670D0022412D3E764ADA228"
+    },
+    {
+      "role": "curve2_actor",
+      "path": "data/ai_training/curve2/actor.npz",
+      "bytes": 20974,
+      "sha256": "6C0BA8AF3B1B49C908BEE4BBA9DDEBD7DC91D8BD58796C8C426FE3F6CD4784BE"
+    },
+    {
+      "role": "curve2_position",
+      "path": "data/ai_training/curve2/value.npz",
+      "bytes": 3952,
+      "sha256": "0480E01E4E62FAD9C17BE40FA7A9B70292C79CCBC5E9588897F319A76ABFB91D"
+    },
+    {
+      "role": "curve2_training_priors",
+      "path": "data/ai_training/curve2/priors.json.gz",
+      "bytes": 52663,
+      "sha256": "81B0F9D75435C9EEB8901729B7004CB9D9C7EAD8C3B8664D73B859A1D60A9EB5"
+    },
+    {
+      "role": "legacy_deep_advice",
       "path": "data/ai_training/deep_p2_specialist_v1_latest/best_greedy.runtime.npz",
       "bytes": 15559037,
       "sha256": "2D51B07EE06B5BE54AD622919F3681B2B37DFF711C34B4AF6EF28359BF549490"
@@ -99,29 +123,29 @@
   ],
   "releaseStatus": "published",
   "sourcePackage": {
-    "filename": "ZZ-Project-v0.7.0-source.zip",
+    "filename": "ZZ-Project-v0.8.0-source.zip",
     "contains": [
       "current product source, build tools and deployment examples",
       "focused tests and PC02R, EX02C and PC03 semantic scenarios",
       "public runtime models and public Windows rebuild checkpoint"
     ],
-    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.7.0/ZZ-Project-v0.7.0-source.zip",
-    "bytes": 41057826,
-    "sha256": "91109814B5D3CD2A9D441D7F141278051B4993F9409E267AD1313A31552C5882"
+    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.0/ZZ-Project-v0.8.0-source.zip",
+    "bytes": 41169478,
+    "sha256": "0D34FC2C20C3F55DAD301036FEE3587AEC0CF3A3935DA42E01A242256311BF52"
   },
   "multiplayerServer": {
-    "filename": "ZZ-Multiplayer-v0.7.0.tar.gz",
+    "filename": "ZZ-Multiplayer-v0.8.0.tar.gz",
     "contains": [
       "authoritative multiplayer server with EX03 and PC04 FORBIDDEN card content",
       "public card data, translations, rules and deployment examples"
     ],
     "excluded": "desktop UI, media assets, AI model files and private training data",
-    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.7.0/ZZ-Multiplayer-v0.7.0.tar.gz",
-    "bytes": 928829,
-    "sha256": "0AAAAADF3EE20ED63574D00DD45AEF8B9C707409DB620A0FB22297BBDBDC77FD"
+    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.0/ZZ-Multiplayer-v0.8.0.tar.gz",
+    "bytes": 932196,
+    "sha256": "EE2C09F8BC214060DC8D911ED1D0074FC42448987262CDE820D3FA444FB6A50B"
   },
   "artifactIntegrity": "SHA256SUMS.txt distributed beside the release artifacts",
-  "releasePage": "https://github.com/TohmaN233/ZZ-Project/releases/tag/v0.7.0",
-  "checksumUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.7.0/SHA256SUMS.txt",
-  "releaseSummary": "Adds EX03 (61 card faces) and PC04 FORBIDDEN (193 card faces), with shared rules and online compatibility updates."
+  "releasePage": "https://github.com/TohmaN233/ZZ-Project/releases/tag/v0.8.0",
+  "checksumUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.0/SHA256SUMS.txt",
+  "releaseSummary": "Updates the highest-difficulty AI trained on the current card pool (stronger and more aggressive), with rules, reveal animation, and battle UI fixes."
 }

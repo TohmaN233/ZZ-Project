@@ -1298,6 +1298,7 @@ def _policy_template_for_kind(
         "requestedKind": resolved.requested_kind,
         "resolvedKind": resolved.resolved_kind,
         "checkpointPath": resolved.checkpoint_path,
+        "policyFactory": getattr(resolved.policy, "for_seed", None),
         "model": getattr(resolved.policy, "model", None),
         "runtimePriorWeights": dict(runtime_prior_weights or {}),
         "usesObservedOpponentFeatures": model_uses_observed_opponent_features(getattr(resolved.policy, "model", None)),
@@ -1317,6 +1318,8 @@ def _policy_from_template(
     checkpoint_path = template.get("checkpointPath")
     if checkpoint_path is None:
         return GreedyLegalPolicy(random.Random(seed))
+    if template.get("policyFactory") is not None:
+        return template["policyFactory"](seed)
     path = Path(checkpoint_path)
     model = template.get("model")
     if model is None:

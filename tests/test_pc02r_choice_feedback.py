@@ -95,6 +95,32 @@ def test_ascended_hardin_attack_prompt_uses_attack_text_in_each_language():
     assert "When Transformed" not in prompt["effectTextEn"]
 
 
+@pytest.mark.parametrize("with_legal_target", [False, True])
+def test_ascended_hardin_respects_protection_when_determining_mandatory_targets(with_legal_target):
+    runner = scenario("yellow_07_02_02r_01")
+    session = runner.session
+    state = session.engine.state
+    defender = state.players[1]
+    six = next(c for c in defender.field if c.iid == runner.captures["locked_minion"])
+    if with_legal_target:
+        add_debug_card_to_zone(session, "white_04_02_02_00", side="P2", zone="field")
+        protected = next(c for c in defender.field if c.card.id == "white_04_02_02_00")
+    else:
+        protected = six
+    protected.flags.add(f"opponent_effect_target_protection:{state.turn}:{defender.side.name}")
+    for action in runner.spec["actions"][:3]:
+        runner._run_action(action)
+    if with_legal_target:
+        assert session.prompt["kind"] == "effect_target"
+        assert [o["cardIid"] for o in session.prompt["options"]] == [six.iid]
+        runner._run_action(runner.spec["actions"][3])
+        assert "pc01r:locked_until_owner_turn_end" in six.flags
+    else:
+        assert not session.prompt or session.prompt["kind"] != "effect_target"
+    assert "pc01r:locked_until_owner_turn_end" not in protected.flags
+    assert session.state_dto()["error"] is None
+
+
 def omitsu_session():
     session = GameSession(seed=710, mode="god")
     setup_debug_lab(session, "yellow_00_01_02r_00", zone="base", compact_board=True, non_minion_mana_only=True)

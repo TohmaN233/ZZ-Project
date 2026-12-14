@@ -21,4 +21,3 @@ Copyright (c) 2011 Effekseer Project. The complete MIT license is included in
 `zz/web/static/fx/effekseer-LICENSE.txt`. File hashes are pinned in the FX manifest.
 This runtime license does not license the particle artwork loaded by it.
 
-

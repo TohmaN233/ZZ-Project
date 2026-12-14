@@ -1,3 +1,31 @@
+# v0.8.0 - Upgraded High-Difficulty AI
+
+## 简体中文
+
+- **最高难度 AI 更新**：使用当前完整卡池重新训练，整体强度高于旧版本，且打法更具攻击性。
+- **规则与前端体验修复**：修复部分卡牌触发范围（如 ソウルホース 等后退/攻击误触发）、公开检索卡（如 マッピーラット）敌方可见与检索加入手牌展示特效、扣血后攻击线残留与血量未即时刷新、Core 破坏碎裂消失特效，以及攻击时临时阻挡限制不再误播 buff 特效。
+- 联机双方和服务器需要使用 v0.8.0。
+
+## 日本語
+
+- **最高難度 AI を更新**：現在のカードプール全体で再学習し、従来より強く、より攻撃的なプレイを行うようになりました。
+- **ルールと演出の修正**：一部カードの誘発条件（ソウルホースの後退時表示やアタック時誘発の誤発動など）、公開サーチカード（マッピーラット等）の相手側表示と手札追加演出、ダメージ後の攻撃ライン残留とライフ更新、コア破壊の破砕・消滅演出、攻撃時の一時制限フラグに対する不要なバフ演出を修正しました。
+- オンライン対戦では両プレイヤーとサーバーを v0.8.0 に更新してください。
+
+## English
+
+- **High-Difficulty AI Update**: Retrained on the current card pool—stronger and more aggressive than previous releases.
+- **Rules & Frontend Fixes**: Scoped self-only retreat/attack triggers (such as Soulhorse and similar cards), fixed opponent visibility for public deck searches (such as Mappirat) with a reveal-to-hand flight effect, fixed attack-line cleanup and life updates after damage, added Core shatter-and-vanish handling, and silenced buff VFX for temporary attack-only restriction flags.
+- Both online clients and the server need v0.8.0.
+
+## Downloads
+
+- [Windows installer](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.0/ZZ-Project-v0.8.0-Windows-Setup.exe)
+- [Linux portable bundle](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.0/ZZ-Project-v0.8.0-Linux.tar.gz)
+- [Source package](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.0/ZZ-Project-v0.8.0-source.zip)
+- [Self-hosted multiplayer server](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.0/ZZ-Multiplayer-v0.8.0.tar.gz)
+- [SHA256 checksums](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.0/SHA256SUMS.txt)
+
 # v0.7.0 - EX03 and PC04 FORBIDDEN
 
 ## 简体中文

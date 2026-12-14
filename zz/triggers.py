@@ -205,7 +205,7 @@ class TriggerRegistry:
                             continue
                         # Source-timing templates declare their own event scope.
                         # Explicit listeners, evolution and Switch keep their own contracts.
-                        if (timing in (EffectTiming.ON_SUMMON, EffectTiming.ON_ATTACK)
+                        if (timing in (EffectTiming.ON_SUMMON, EffectTiming.ON_ATTACK, EffectTiming.MOVE_TO_BASE)
                                 and ci is not ctx.source and not is_switch
                                 and params.get("self_event_only")):
                             continue

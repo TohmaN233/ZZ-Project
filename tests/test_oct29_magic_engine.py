@@ -31,6 +31,46 @@ def magic(effects=(), triggers=()):
                 triggers=list(triggers), flash_timing_ok=True)
 
 
+@pytest.mark.parametrize("race,destination", [("シーワーム", AreaType.HAND), ("ゴレイム", AreaType.TRASH)])
+def test_revolution_symphony_completes_its_cast_in_one_zone(race, destination):
+    from dataclasses import replace
+    from zz.decks import CARD_REGISTRY
+
+    engine, owner, _ = game()
+    target = put(engine, owner, Card("target", "", "", CardType.F_MINION, race_jp=race, bp=500), AreaType.FIELD)
+    spell = put(engine, owner, replace(CARD_REGISTRY["blue_04_03_01_00"], cost={}))
+    engine.play_card(spell)
+    assert "turn:unblockable" in target.flags
+    assert spell.area is destination and spell in getattr(owner, destination.value)
+    assert sum(zone.count(spell) for zone in (owner.hand, owner.resolving, owner.trash)) == 1
+    assert not engine._magic_cast_frames
+    moves = [(event["from"], event["to"]) for event in engine.zone_move_events if event["card"] is spell]
+    assert moves == [(AreaType.HAND, AreaType.RESOLVING), (AreaType.RESOLVING, destination)]
+
+
+def test_self_return_waits_for_both_magic_activations_and_respects_hand_capacity():
+    from zz.engine import HAND_CAP
+    engine, owner, _ = game()
+    owner.flags.add(engine.BATTLE_DOUBLE_MAGIC_FLAG)
+    seen = []
+
+    def return_after_cast(source, _state, _ctx):
+        engine.return_cast_to_hand_on_completion(source)
+        seen.append(source.area)
+        if len(owner.hand) < HAND_CAP:
+            put(engine, owner, magic())
+
+    for _ in range(HAND_CAP - 1):
+        put(engine, owner, magic())
+    source = put(engine, owner, magic([EffectSpec(EffectTiming.ON_CAST_MAGIC, return_after_cast)]))
+    engine.play_card(source)
+    assert seen == [AreaType.RESOLVING, AreaType.RESOLVING]
+    assert len(owner.hand) == HAND_CAP and owner.trash == [source] and not owner.resolving
+    assert not engine._magic_cast_frames
+    assert [(e["to"], e["cause"]) for e in engine.zone_move_events if e["card"] is source] == [
+        (AreaType.RESOLVING, "cast_start"), (AreaType.TRASH, "cast_complete")]
+
+
 def observe(source, state, ctx):
     assert source.area is AreaType.RESOLVING
     assert source in source.owner.resolving

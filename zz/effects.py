@@ -489,6 +489,10 @@ def build_effect(
     }
     if timing in (EffectTiming.ON_SUMMON, EffectTiming.ON_ATTACK) and condition is None:
         stored_params.setdefault("self_event_only", True)
+    if template_id == "move_to_base_rested":
+        stored_params.setdefault("self_event_only", True)
+        if condition is None:
+            condition = _self_move_to_base_rested_condition
     if template_id == "stat_modifier_all":
         stored_params["all_targets"] = True
     if active_areas is None and timing in (EffectTiming.ON_PLACE_BASE, EffectTiming.MOVE_TO_BASE):
@@ -717,11 +721,8 @@ def _grant_unblockable(
         for target in targets[:max_targets]:
             eng.add_keyword(target, Keyword.UNBLOCKABLE, duration="turn")
             target.flags.add("turn:unblockable")
-            if return_if_race and return_if_race in target.card.race_jp:
-                if ci in ci.owner.trash:
-                    ci.owner.trash.remove(ci)
-                if ci not in ci.owner.hand:
-                    eng.add_to_hand(ci.owner, ci, from_area=AreaType.TRASH)
+            if return_if_race and return_if_race in target.card.race_jp.split("|"):
+                eng.return_cast_to_hand_on_completion(ci)
     return fn
 
 
@@ -902,9 +903,9 @@ def _move_to_base_targets(
             filter_fn = _target_filter(eng, max_cost=max_cost, min_cost=min_cost)
         targets = eng.select_target(ci.owner, target_kind, min_targets, max_targets,
                                     filter_fn=filter_fn, source=ci, all_targets=all_targets)
-        for target in targets if all_targets else targets[:max_targets]:
-            if not eng.move_target_to_base_asking_owner(target, rested=rested, source=ci):
-                return
+        eng.move_targets_to_base_asking_owners(
+            targets if all_targets else targets[:max_targets], rested=rested, source=ci,
+        )
     return fn
 
 
@@ -1374,6 +1375,10 @@ def _refresh_self(**_: Any) -> EffectFn:
     def fn(ci: Any, state: Any, ctx: Any) -> None:
         state.engine.refresh_target(ci)
     return fn
+
+
+def _self_move_to_base_rested_condition(ci: Any, _state: Any, ctx: Any) -> bool:
+    return ctx.source is ci and ci.area is AreaType.BASE
 
 
 def _move_to_base_rested(**_: Any) -> EffectFn:

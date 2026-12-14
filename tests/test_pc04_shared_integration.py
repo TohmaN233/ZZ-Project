@@ -1,3 +1,4 @@
+import copy
 import random
 from pathlib import Path
 
@@ -597,6 +598,7 @@ def test_orianna_scout_announces_before_opening_private_search(has_match):
         runner._run_action(select)
         result = runner.state
         assert runner.captures["yellow_minion"] in {card.iid for card in owner.hand}
+        assert runner.captures["yellow_minion"] not in {card.iid for card in owner.deck}
         assert [row["card"]["iid"] for row in result["publicReveals"]] == [runner.captures["yellow_minion"]]
     else:
         prompt = runner.session.prompt
@@ -834,6 +836,29 @@ def test_action_lock_expires_after_target_owners_turn():
     engine.state.active_idx = 1
     engine._fire_turn_end_hooks()
     assert not any(engine._action_restricted(target, action) for action in ("attack", "block", "move"))
+
+
+@pytest.mark.parametrize("make_clone", [Engine.clone_for_simulation, copy.deepcopy])
+def test_simulated_turn_end_does_not_reschedule_or_expire_live_action_locks(make_clone):
+    engine, player, _ = game()
+    card = put(engine, player, "red_01_00_04_00", AreaType.FIELD)
+    engine.apply_temporary_action_restriction(card, blocked_actions=("attack",),
+                                              expires_after_turn_owner=player, expires_after_owner_turns=1)
+    def mark_with_defaults(target=card):
+        target.flags.add("simulated_turn_finished")
+    engine.schedule_turn_end_effect(player, mark_with_defaults)
+    for _ in range(2):
+        sim = make_clone(engine)
+        other_card = sim.state.players[0].field[0]
+        sim._fire_turn_end_hooks()
+        assert len(engine._delayed_turn_end_effects) == 2
+        assert len(sim._delayed_turn_end_effects) == 1
+        assert "simulated_turn_finished" in other_card.flags
+        assert "simulated_turn_finished" not in card.flags
+        assert sim._action_restricted(other_card, "attack")
+        sim._fire_turn_end_hooks()
+        assert not sim._action_restricted(other_card, "attack")
+        assert engine._action_restricted(card, "attack")
 
 
 @pytest.mark.parametrize("second", ["colorless_00_00_04_03", "red_00_00_04_06"])

@@ -1,7 +1,9 @@
+from dataclasses import replace
+
 import pytest
 from zz.cards import CARD_REGISTRY
 from zz.effects import EffectSpec, EffectTiming
-from zz.enums import AreaType, CardType, Color, Keyword
+from zz.enums import AreaType, CardType, Color, Keyword, Step
 from zz.model import Card, CardInstance, Context
 from zz.web.session import GameSession
 
@@ -19,6 +21,79 @@ def add(e, owner, card, area=AreaType.FIELD):
     ci = CardInstance(card, owner, iid=e.state.allocate_iid(), area=area)
     getattr(owner, area.name.lower()).append(ci)
     return ci
+
+
+@pytest.mark.parametrize("chosen", [None, Color.BLUE])
+def test_summon_recolors_all_neutral_mana_with_and_without_a_ui_choice(chosen):
+    engine, owner, opponent = setup()
+    for player in (owner, owner, opponent):
+        engine.place_generated_colorless_mana(player)
+    source = add(engine, owner, CARD_REGISTRY["colorless_06_01_03_02"])
+    if chosen is not None:
+        source.flags.add(f"pending_mana_color:{chosen.name}")
+    engine.triggers.emit(EffectTiming.ON_SUMMON, Context(controller=owner, source=source))
+    engine.triggers.resolve_all()
+    colors = {engine._mana_color_of(mana) for mana in owner.base}
+    assert len(colors) == 1 and Color.COLORLESS not in colors
+    assert chosen is None or colors == {chosen}
+    assert not any(flag.startswith("pending_mana_color:") for flag in source.flags)
+    assert engine._mana_color_of(opponent.base[0]) is Color.COLORLESS
+
+
+@pytest.mark.parametrize("flash", [False, True])
+def test_recovery_draws_even_when_all_own_forces_are_destroyed(flash):
+    from zz.model import Action
+    engine, owner, _ = setup()
+    engine.state.step = Step.MAIN
+    for force in owner.forces:
+        force.destroyed, force.life = True, 0
+    draw = add(engine, owner, CARD_REGISTRY["white_03_02_03_00"], AreaType.DECK)
+    spell = add(engine, owner, replace(CARD_REGISTRY["white_03_02_03_00"], cost={}), AreaType.HAND)
+    if flash:
+        engine.apply_flash_action(owner, Action("play_card", {"iid": spell.iid}))
+    else:
+        engine.play_card(spell)
+    assert owner.hand == [draw] and spell in owner.trash
+    assert not owner.resolving and not engine._magic_cast_frames
+
+
+def test_sasuke_summon_can_look_at_an_empty_deck():
+    engine, owner, _ = setup()
+    source = add(engine, owner, CARD_REGISTRY["yellow_03_01_03_02"])
+    engine.triggers.emit(EffectTiming.ON_SUMMON, Context(controller=owner, source=source))
+    engine.triggers.resolve_all()
+    assert not owner.deck and not owner.hand and source in owner.field
+
+
+@pytest.mark.parametrize("yellow", [False, True])
+def test_sasuke_asks_for_one_card_exactly_when_the_window_contains_a_yellow_minion(yellow):
+    engine, owner, _ = setup()
+    source = add(engine, owner, CARD_REGISTRY["yellow_03_01_03_02"])
+    top = add(engine, owner, Card("top", "", "", CardType.F_MINION, bp=500,
+                                  printed_color=Color.YELLOW if yellow else Color.BLUE), AreaType.DECK)
+    calls = []
+    class MinimumTarget:
+        def choose_target(self, engine, kind, minimum, maximum, eligible):
+            calls.append((kind, minimum))
+            return eligible[:minimum]
+    engine.set_policies(MinimumTarget(), MinimumTarget())
+    engine.triggers.emit(EffectTiming.ON_SUMMON, Context(controller=owner, source=source))
+    engine.triggers.resolve_all()
+    assert calls == [("top3_card", int(yellow))]
+    assert (top in owner.hand) is yellow and (top in owner.deck) is not yellow
+
+
+@pytest.mark.parametrize("cid", ["white_07_01_03_00","white_07_01_03_01","white_07_01_03_02"])
+def test_chrome_charger_summon_with_both_forces_destroyed(cid):
+    e, owner, opp = setup()
+    for force in owner.forces:
+        force.life = 0
+        force.destroyed = True
+    source = add(e, owner, CARD_REGISTRY[cid])
+    target = add(e, opp, Card("defender", "", "", CardType.F_MINION, bp=500))
+    e.triggers.emit(EffectTiming.ON_SUMMON, Context(controller=owner, source=source))
+    e.triggers.resolve_all()
+    assert e.effective_bp(target) == 500
 
 
 def test_flame_ring_blocking_aura_uses_blocker_original_and_current_bp():

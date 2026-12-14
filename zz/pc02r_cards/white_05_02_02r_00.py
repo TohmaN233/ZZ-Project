@@ -30,8 +30,13 @@ def _own_turn_started(source: CardInstance, state: Any, ctx: Context) -> bool:
     return ctx.controller is source.owner and state.active is source.owner
 
 
-def _own_turn_is_active(source: CardInstance, state: Any, _ctx: Context) -> bool:
-    return state.active is source.owner
+def _own_turn_white_dragon_entered(source: CardInstance, state: Any, ctx: Context) -> bool:
+    if state.active is not source.owner:
+        return False
+    entering = ctx.source
+    if entering is source:
+        return any(_eligible_white_dragon_minion(target, source.owner) for target in source.owner.field)
+    return isinstance(entering, CardInstance) and _eligible_white_dragon_minion(entering, source.owner)
 
 
 def _apply_protection_to_white_dragons(source: CardInstance, state: Any, _ctx: Context) -> None:
@@ -63,7 +68,7 @@ def build_card(row: dict[str, Any]):
         EffectSpec(
             timing=EffectTiming.ON_SUMMON,
             fn=_apply_protection_to_white_dragons,
-            condition=_own_turn_is_active,
+            condition=_own_turn_white_dragon_entered,
             active_areas=(AreaType.FIELD,),
             official_effect="自分のターン中、自分の白いDragon Minionは相手のカード効果で選択されない",
             official_timing="自分のターン中",
@@ -71,7 +76,7 @@ def build_card(row: dict[str, Any]):
         EffectSpec(
             timing=EffectTiming.ON_MOVE_TO_FIELD,
             fn=_apply_protection_to_white_dragons,
-            condition=_own_turn_is_active,
+            condition=_own_turn_white_dragon_entered,
             active_areas=(AreaType.FIELD,),
             official_effect="自分のターン中、自分の白いDragon Minionは相手のカード効果で選択されない",
             official_timing="自分のターン中",

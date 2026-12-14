@@ -5351,6 +5351,8 @@ def _cached_policy_template(
 
 
 def _clone_policy_template(template: Any, *, seed: int) -> Any:
+    if hasattr(template, "for_seed"):
+        return template.for_seed(seed)
     cloned = copy.deepcopy(template)
     if hasattr(cloned, "rng"):
         cloned.rng = random.Random(seed)

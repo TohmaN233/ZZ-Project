@@ -25,8 +25,7 @@ def _move_two_small_minions(source: CardInstance, state: Any, _ctx: Context) -> 
         filter_fn=lambda target: sum(target.card.cost.values()) <= 4,
         source=source,
     )
-    for target in targets:
-        engine.move_target_to_base_asking_owner(target, rested=True, source=source)
+    engine.move_targets_to_base_asking_owners(targets, rested=True, source=source)
 
 
 def _add_entry_3_and_banish(source: CardInstance, state: Any, _ctx: Context) -> None:

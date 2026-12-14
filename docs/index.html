@@ -8,7 +8,7 @@
   <title>ZENONZARD Offline Project</title>
   <link rel="icon" href="assets/zzicon.webp">
   <link rel="stylesheet" href="assets/site.css">
-  <script src="assets/site.js?v=0.7.0" defer></script>
+  <script src="assets/site.js?v=0.8.0" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main" data-i18n="skip">跳到正文</a>
@@ -56,7 +56,7 @@
       <div><strong data-i18n="statusOneTitle">当前卡池</strong><span data-i18n="statusOneBody">基础卡、PC01、PC01R、PC02、PC02R、PC03、EX01、EX02、EX02C/SAO、EX03 和 PC04</span></div>
       <div><strong data-i18n="statusTwoTitle">对战方式</strong><span data-i18n="statusTwoBody">单机 / 局域网 / 在线</span></div>
       <div><strong data-i18n="statusThreeTitle">AI 档位</strong><span data-i18n="statusThreeBody">Greedy + 两档 RL</span></div>
-      <div><strong data-i18n="statusFourTitle">版本状态</strong><span data-i18n="statusFourBody">v0.7.0 · 当前版本</span></div>
+      <div><strong data-i18n="statusFourTitle">版本状态</strong><span data-i18n="statusFourBody">v0.8.0 · 当前版本</span></div>
     </section>
 
     <section class="section" id="features">
@@ -121,7 +121,7 @@
 
       <div class="truth-note">
         <strong data-i18n="truthTitle">关于 AI 水平的诚实说明</strong>
-        <p data-i18n="truthBody">作者拥有统计学学位，但没有修读强化学习课程，研究方向也与此无关；模型训练规模同样不大。电脑 AI 的训练数据和卡池目前只覆盖 PC01，PC01R、EX01、PC02、PC02R DIVINE、EX02、EX02C/SAO、PC03 没有进入训练流程。当前 AI 与 ZENONZARD 正式运营时期万代使用的 AI 仍有明显差距。相关实现由 Codex 协助编写，并参考了 ygo-agent 的公开方法与工程结构。</p>
+        <p data-i18n="truthBody">作者拥有统计学学位，但没有修读强化学习课程，研究方向也与此无关；模型训练规模同样不大。Medium 基线仍只覆盖 PC01；v0.8.0 起最高难度 High 已使用当前完整卡池重新训练，但与 ZENONZARD 正式运营时期万代使用的 AI 仍有明显差距。相关实现由 Codex 协助编写，并参考了 ygo-agent 的公开方法与工程结构。</p>
         <a href="https://github.com/sbl1996/ygo-agent" target="_blank" rel="noreferrer">ygo-agent ↗</a>
       </div>
 
@@ -193,8 +193,8 @@
     <section class="section install" id="install">
       <div class="section-heading">
         <p class="eyebrow" data-i18n="installEyebrow">INSTALLATION</p>
-        <h2 data-i18n="installTitle">下载 v0.7.0；首次启动可自动获取资源</h2>
-        <p data-i18n="installLead">v0.7.0 新增 EX03 和 PC04 FORBIDDEN 卡包。Windows 版将卡组保存在安装目录 data/decks/；联机双方和服务器需使用相同版本。建议旧玩家重新下载资源包，以获取完整卡图和 Token 图。</p>
+        <h2 data-i18n="installTitle">下载 v0.8.0；首次启动可自动获取资源</h2>
+        <p data-i18n="installLead">v0.8.0 更新了基于当前卡池训练的最高难度 AI（更强、更具攻击性），并修复部分卡牌触发与对战演出问题。Windows 版将卡组保存在安装目录 data/decks/；联机双方和服务器需使用相同版本。</p>
       </div>
       <div class="install-grid">
         <ol class="steps">
@@ -212,11 +212,11 @@
             <div><dt data-i18n="reqGpu">显卡</dt><dd data-i18n="reqGpuBody">游玩不要求；本地训练需要 NVIDIA GPU / CUDA</dd></div>
           </dl>
           <div class="download-actions">
-            <a class="button primary" data-repo-link href="https://github.com/TohmaN233/ZZ-Project/releases/download/v0.7.0/ZZ-Project-v0.7.0-Windows-Setup.exe" data-i18n="downloadCode">下载 Windows v0.7.0</a>
-            <a class="button secondary" data-linux-link href="https://github.com/TohmaN233/ZZ-Project/releases/download/v0.7.0/ZZ-Project-v0.7.0-Linux.tar.gz" data-i18n="downloadLinux">下载 Linux v0.7.0</a>
-            <a class="button secondary" data-source-link href="https://github.com/TohmaN233/ZZ-Project/releases/download/v0.7.0/ZZ-Project-v0.7.0-source.zip" data-i18n="downloadSource">下载源码</a>
-            <a class="button secondary" data-server-link href="https://github.com/TohmaN233/ZZ-Project/releases/download/v0.7.0/ZZ-Multiplayer-v0.7.0.tar.gz" data-i18n="downloadServer">下载联机服务器</a>
-            <a class="button secondary" data-checksums-link href="https://github.com/TohmaN233/ZZ-Project/releases/download/v0.7.0/SHA256SUMS.txt" data-i18n="downloadChecksums">SHA256 校验清单</a>
+            <a class="button primary" data-repo-link href="https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.0/ZZ-Project-v0.8.0-Windows-Setup.exe" data-i18n="downloadCode">下载 Windows v0.8.0</a>
+            <a class="button secondary" data-linux-link href="https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.0/ZZ-Project-v0.8.0-Linux.tar.gz" data-i18n="downloadLinux">下载 Linux v0.8.0</a>
+            <a class="button secondary" data-source-link href="https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.0/ZZ-Project-v0.8.0-source.zip" data-i18n="downloadSource">下载源码</a>
+            <a class="button secondary" data-server-link href="https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.0/ZZ-Multiplayer-v0.8.0.tar.gz" data-i18n="downloadServer">下载联机服务器</a>
+            <a class="button secondary" data-checksums-link href="https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.0/SHA256SUMS.txt" data-i18n="downloadChecksums">SHA256 校验清单</a>
             <a class="button secondary" data-asset-link href="https://drive.google.com/drive/folders/1R8NwBsR2QBvDHUwynZqLooZYI8TlX8TZ?usp=sharing" target="_blank" rel="noreferrer" data-i18n="downloadAssets">打开 asserts.7z 资源文件夹（含英文卡图）</a>
           </div>
           <p class="hash-note"><code>asserts.7z · 1,535,230,963 bytes</code><br><span data-i18n="hashNote">asserts.7z 为 1,535,230,963 bytes，展开后为 1,577,650,106 bytes，需预留至少 3.2 GB。客户端校验 SHA-256 和 7-Zip CRC。</span></p>

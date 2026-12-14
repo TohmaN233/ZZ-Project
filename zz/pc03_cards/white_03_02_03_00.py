@@ -26,9 +26,8 @@ def _restore_one_force_and_draw(source: CardInstance, state: Any, _ctx: Context)
         filter_fn=lambda force: isinstance(force, ForceInstance) and not force.destroyed,
         source=source,
     )
-    if len(selected) != 1 or not isinstance(selected[0], ForceInstance):
-        raise RuntimeError(f"{CARD_ID} expected exactly one live owned Force")
-    engine.heal_target(selected[0], 2)
+    if selected:
+        engine.heal_target(selected[0], 2)
     engine.draw(source.owner, 1)
 
 

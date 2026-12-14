@@ -202,7 +202,13 @@ def _heal_when_demete_village_placed(ci: CardInstance, state, ctx: Context) -> N
 
 
 def _rabbie_heal_active(ci: CardInstance, state, ctx: Context) -> bool:
-    return ci.area is AreaType.FIELD
+    source = ctx.source
+    return (
+        ci.area is AreaType.FIELD
+        and isinstance(source, CardInstance)
+        and source.owner is ci.owner
+        and source.card.id == "green_00_01_00_00"
+    )
 
 
 def _rest_enemy_cost_at_most(max_cost: int):

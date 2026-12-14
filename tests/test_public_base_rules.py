@@ -136,6 +136,36 @@ def test_ivy_dragon_debuff_is_visible_in_public_details():
     assert any(effect["kind"] == "cannot_attack_player" for effect in dto["activeEffects"])
 
 
+@pytest.mark.parametrize("protected", [False, True], ids=["empty", "protected"])
+@pytest.mark.parametrize("via_session", [True, False], ids=["session", "engine"])
+def test_ivy_dragon_summon_without_legal_target(protected, via_session):
+    session, owner = lab("green_06_02_02r_01", base_count=6)
+    engine = session.engine
+    source = next(card for card in owner.hand if card.card.id == "green_06_02_02r_01")
+    opponent = engine.state.players[1]
+    assert not opponent.field
+    if protected:
+        add_debug_card_to_zone(session, "red_02_02_02r_00", side="P2", zone="field")
+        enemy, = opponent.field
+        enemy.flags.add(f"opponent_effect_target_protection:{engine.state.turn}:{opponent.side.name}")
+    assert not engine._eligible_targets(owner, "enemy_minion", source=source)
+
+    if via_session:
+        session._prompt_main_action()
+        assert choose_kind(session, "play_card", iid=source.iid)["error"] is None
+        assert session.prompt["kind"] == "main_action"
+    else:
+        session._clear_prompt()
+        engine.defer_trigger_choice = None
+        engine.play_card(source)
+        assert session.prompt is None
+    assert source in owner.field and source not in owner.hand
+    assert not engine.triggers._queue
+    if protected:
+        assert enemy in opponent.field
+        assert "pc02r:cannot_attack_life:granted" not in enemy.flags
+
+
 @pytest.mark.parametrize("base_count", [8, 9, 10])
 def test_retreat_returns_host_and_bless_mana_through_owner_capacity_choices(base_count):
     session, owner = lab("blue_02_02_02r_00", zone="field", base_count=base_count)

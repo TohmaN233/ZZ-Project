@@ -855,6 +855,15 @@ def _vicerave_battle_win_damage(ci: CardInstance, state, ctx: Context) -> None:
         build_effect("damage_targets", EffectTiming.ON_BATTLE_WIN, target_kind="opponent_player_and_forces").fn(ci, state, ctx)
 
 
+def _own_minion_battle_win(ci: CardInstance, state, ctx: Context) -> bool:
+    source = ctx.source
+    return ci.area is AreaType.FIELD and isinstance(source, CardInstance) and source.owner is ci.owner
+
+
+def _own_player_damaged(ci: CardInstance, state, ctx: Context) -> bool:
+    return ctx.target is ci.owner and ci.area is AreaType.FIELD
+
+
 def _axe_biter_gain_bp(ci: CardInstance, state, ctx: Context) -> None:
     source = ctx.source
     if ci.area is not AreaType.FIELD or not isinstance(source, CardInstance) or source.owner is not ci.owner:
@@ -870,6 +879,20 @@ def _raven_cat_gain_bp(ci: CardInstance, state, ctx: Context) -> None:
     eng = getattr(state, "engine", None)
     if eng is not None:
         eng.modify_stat(ci, bp_delta=200)
+
+
+def _brigitte_green_cost5_enter_condition(ci: CardInstance, state, ctx: Context) -> bool:
+    source = ctx.source
+    return (
+        ci.area is AreaType.FIELD
+        and _is_own_turn(ci, state)
+        and isinstance(source, CardInstance)
+        and source is not ci
+        and source.owner is ci.owner
+        and source.area is AreaType.FIELD
+        and sum(source.card.cost.values()) >= 5
+        and _is_card_color(source.card, Color.GREEN)
+    )
 
 
 def _brigitte_draw_on_green_cost5_enter(ci: CardInstance, state, ctx: Context) -> None:
@@ -890,6 +913,18 @@ def _brigitte_draw_on_green_cost5_enter(ci: CardInstance, state, ctx: Context) -
         eng.draw(ci.owner, 1)
 
 
+def _angela_yellow_enter_condition(ci: CardInstance, state, ctx: Context) -> bool:
+    source = ctx.source
+    return (
+        ci.area is AreaType.FIELD
+        and isinstance(source, CardInstance)
+        and source is not ci
+        and source.owner is ci.owner
+        and source.area is AreaType.FIELD
+        and _is_card_color(source.card, Color.YELLOW)
+    )
+
+
 def _angela_buff_on_yellow_enter(ci: CardInstance, state, ctx: Context) -> None:
     source = ctx.source
     if (
@@ -905,6 +940,18 @@ def _angela_buff_on_yellow_enter(ci: CardInstance, state, ctx: Context) -> None:
     if eng is not None:
         for target in list(ci.owner.field):
             eng.modify_stat(target, bp_delta=100)
+
+
+def _asogi_flying_enter_condition(ci: CardInstance, state, ctx: Context) -> bool:
+    source = ctx.source
+    eng = getattr(state, "engine", None)
+    return (
+        ci.area is AreaType.FIELD
+        and isinstance(source, CardInstance)
+        and source.owner is ci.owner
+        and source.area is AreaType.FIELD
+        and ((eng is not None and eng.has_keyword(source, Keyword.FLYING)) or Keyword.FLYING in source.keywords)
+    )
 
 
 def _asogi_buff_flying_enter(ci: CardInstance, state, ctx: Context) -> None:
@@ -1042,6 +1089,20 @@ def _basic_emergency_excavation(ci: CardInstance, state, ctx: Context) -> None:
     eng.draw(ci.owner, 2)
 
 
+def _marisa_blue_damage_condition(ci: CardInstance, state, ctx: Context) -> bool:
+    source = ctx.source
+    return (
+        ci.area is AreaType.FIELD
+        and _is_own_turn(ci, state)
+        and isinstance(source, CardInstance)
+        and source is not ci
+        and source.owner is ci.owner
+        and source.area is AreaType.FIELD
+        and source.card.type in (CardType.F_MINION, CardType.B_MINION)
+        and _is_card_color(source.card, Color.BLUE)
+    )
+
+
 def _marisa_buff_blue_damage_source(ci: CardInstance, state, ctx: Context) -> None:
     source = ctx.source
     if (
@@ -1118,6 +1179,17 @@ def _basic_gert_force_blocker(ci: CardInstance, state, ctx: Context) -> None:
     eng.apply_status_flag(target, "turn:must_block", "debuff")
 
 
+def _basic_pinkscara_damage_condition(ci: CardInstance, state, ctx: Context) -> bool:
+    source = ctx.source
+    return (
+        ci.area is AreaType.FIELD
+        and _is_own_turn(ci, state)
+        and isinstance(source, CardInstance)
+        and source is not ci
+        and source.owner is ci.owner
+    )
+
+
 def _basic_pinkscara_damage_draw(ci: CardInstance, state, ctx: Context) -> None:
     source = ctx.source
     if (
@@ -1147,7 +1219,7 @@ def _extra_keyword_aura(card_id: str):
 
 _EXTRA_EFFECTS_BY_ID = {
     "blue_02_02_00_00": (
-        EffectSpec(EffectTiming.ON_CAST_MAGIC, _basic_tuba_magic_gain_bp),
+        EffectSpec(EffectTiming.ON_CAST_MAGIC, _basic_tuba_magic_gain_bp, condition=_own_magic_cast),
     ),
     "red_02_02_00_00": (
         EffectSpec(EffectTiming.ON_ATTACK, _basic_eola_raptor_attack, condition=_self_source),
@@ -1179,8 +1251,8 @@ _EXTRA_EFFECTS_BY_ID = {
         ),
     ),
     "blue_05_02_00_00": (
-        EffectSpec(EffectTiming.ON_DAMAGE_PLAYER, _basic_pinkscara_damage_draw),
-        EffectSpec(EffectTiming.ON_DAMAGE_FORCE, _basic_pinkscara_damage_draw),
+        EffectSpec(EffectTiming.ON_DAMAGE_PLAYER, _basic_pinkscara_damage_draw, condition=_basic_pinkscara_damage_condition),
+        EffectSpec(EffectTiming.ON_DAMAGE_FORCE, _basic_pinkscara_damage_draw, condition=_basic_pinkscara_damage_condition),
     ),
     "blue_02_03_00_00": (
         EffectSpec(
@@ -1400,7 +1472,7 @@ _EXTRA_EFFECTS_BY_ID = {
         build_effect("place_colorless_mana", EffectTiming.ON_DESTROY),
     ),
     "colorless_03_02_01_03": (
-        EffectSpec(EffectTiming.ON_DAMAGE_PLAYER, _pixie_draw_once),
+        EffectSpec(EffectTiming.ON_DAMAGE_PLAYER, _pixie_draw_once, condition=_own_player_damaged),
     ),
     "colorless_03_02_01_04": (
         build_effect(
@@ -1414,7 +1486,7 @@ _EXTRA_EFFECTS_BY_ID = {
         ),
     ),
     "colorless_04_02_01_02": (
-        EffectSpec(EffectTiming.ON_DAMAGE_PLAYER, _acid_dragon_gain_dp),
+        EffectSpec(EffectTiming.ON_DAMAGE_PLAYER, _acid_dragon_gain_dp, condition=_own_player_damaged),
     ),
     "colorless_04_02_01_04": (_marker_effect(),),
     "colorless_04_02_01_06": (
@@ -1452,7 +1524,7 @@ _EXTRA_EFFECTS_BY_ID = {
         EffectSpec(EffectTiming.ON_ATTACK, _barichalguo_refresh, condition=_barichalguo_trigger),
     ),
     "green_03_02_01_02": (
-        EffectSpec(EffectTiming.ON_ENTER_FIELD, _brigitte_draw_on_green_cost5_enter),
+        EffectSpec(EffectTiming.ON_ENTER_FIELD, _brigitte_draw_on_green_cost5_enter, condition=_brigitte_green_cost5_enter_condition),
     ),
     "green_04_02_01_01": (_marker_effect(),),
     "green_05_02_01_00": (
@@ -1516,11 +1588,11 @@ _EXTRA_EFFECTS_BY_ID = {
     ),
     "white_04_02_01_01": (_marker_effect(),),
     "white_06_02_01_02": (
-        EffectSpec(EffectTiming.ON_BATTLE_WIN, _axe_biter_gain_bp),
+        EffectSpec(EffectTiming.ON_BATTLE_WIN, _axe_biter_gain_bp, condition=_own_minion_battle_win),
     ),
     "white_08_02_01_00": (
         _marker_effect(),
-        EffectSpec(EffectTiming.ON_BATTLE_WIN, _vicerave_battle_win_damage),
+        EffectSpec(EffectTiming.ON_BATTLE_WIN, _vicerave_battle_win_damage, condition=_self_source_on_own_turn),
     ),
     "white_08_02_01_01": (
         build_effect(
@@ -1544,13 +1616,13 @@ _EXTRA_EFFECTS_BY_ID = {
         ),
     ),
     "yellow_03_02_01_00": (
-        EffectSpec(EffectTiming.ON_ENTER_FIELD, _raven_cat_gain_bp),
+        EffectSpec(EffectTiming.ON_ENTER_FIELD, _raven_cat_gain_bp, condition=_other_own_source),
     ),
     "yellow_03_02_01_02": (
-        EffectSpec(EffectTiming.ON_ENTER_FIELD, _angela_buff_on_yellow_enter),
+        EffectSpec(EffectTiming.ON_ENTER_FIELD, _angela_buff_on_yellow_enter, condition=_angela_yellow_enter_condition),
     ),
     "yellow_04_02_01_02": (
-        EffectSpec(EffectTiming.ON_ENTER_FIELD, _asogi_buff_flying_enter),
+        EffectSpec(EffectTiming.ON_ENTER_FIELD, _asogi_buff_flying_enter, condition=_asogi_flying_enter_condition),
     ),
     "blue_02_03_01_01": (
         build_effect(
@@ -1585,8 +1657,8 @@ _EXTRA_EFFECTS_BY_ID = {
         ),
     ),
     "blue_03_02_01_01": (
-        EffectSpec(EffectTiming.ON_DAMAGE_PLAYER, _marisa_buff_blue_damage_source),
-        EffectSpec(EffectTiming.ON_DAMAGE_FORCE, _marisa_buff_blue_damage_source),
+        EffectSpec(EffectTiming.ON_DAMAGE_PLAYER, _marisa_buff_blue_damage_source, condition=_marisa_blue_damage_condition),
+        EffectSpec(EffectTiming.ON_DAMAGE_FORCE, _marisa_buff_blue_damage_source, condition=_marisa_blue_damage_condition),
     ),
     "blue_02_03_01_00": (
         build_effect(
@@ -1860,7 +1932,7 @@ _EXTRA_EFFECTS_BY_ID = {
         build_effect(
             "destroy_targets",
             EffectTiming.ON_ATTACK,
-            condition=_own_color_mana_at_least(Color.PURPLE, 4),
+            condition=_self_source_and_own_color_mana_at_least(Color.PURPLE, 4),
             target_kind="enemy_minion_cost_at_most_4",
         ),
     ),
@@ -2028,7 +2100,7 @@ _EXTRA_EFFECTS_BY_ID = {
         build_effect(
             "return_to_hand",
             EffectTiming.ON_ATTACK,
-            condition=_own_color_mana_at_least(Color.YELLOW, 4),
+            condition=_self_source_and_own_color_mana_at_least(Color.YELLOW, 4),
             target_kind="enemy_minion_cost_at_most_4",
         ),
     ),

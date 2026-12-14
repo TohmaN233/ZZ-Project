@@ -28,6 +28,7 @@ def _look_top_three_and_add_entry2(source: CardInstance, state: Any, _ctx: Conte
     if chosen is not None:
         if chosen not in window:
             raise RuntimeError(f"{CARD_ID} selected a card outside its top-three window")
+        owner.deck.remove(chosen)
         engine.reveal_card(owner, chosen, "deck_search")
         engine.add_to_hand(owner, chosen, from_area=AreaType.DECK)
     remaining = [card for card in window if card is not chosen and card in owner.deck]

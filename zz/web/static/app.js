@@ -397,6 +397,7 @@ const UI_TEXT = {
     selected: "已选择",
     confirm: "确定",
     publicReveal: "公开",
+    revealedToHand: "公开加入手牌",
     trash: "废弃区",
     newestFirst: "新卡在前",
     life: "生命",
@@ -699,6 +700,7 @@ const UI_TEXT = {
     selected: "選択中",
     confirm: "決定",
     publicReveal: "公開",
+    revealedToHand: "公開して手札へ",
     trash: "トラッシュ",
     newestFirst: "新しい順",
     life: "ライフ",
@@ -977,6 +979,7 @@ const UI_TEXT = {
     selected: "selected",
     confirm: "Confirm",
     publicReveal: "Reveal",
+    revealedToHand: "REVEALED TO HAND",
     trash: "Trash",
     newestFirst: "newest first",
     life: "Life",
@@ -1402,7 +1405,7 @@ function animationEventNeedsHeldState(event) {
 }
 
 function animationEventSettlesVisualState(event) {
-  return Boolean(event && ["zone_move", "draw", "destroy", "heal", "refresh", "evolution", "transform", "attack"].includes(event.type));
+  return Boolean(event && ["zone_move", "draw", "destroy", "damage", "heal", "block", "refresh", "evolution", "transform", "attack"].includes(event.type));
 }
 
 function zoneMoveSourceKey(iid, area) {
@@ -1435,7 +1438,9 @@ function promptBlockedByAnimation(prompt = rawActivePrompt()) {
 
 function pendingVisualStateStillNeeded() {
   if (!pendingVisualState) return false;
-  if (visualStateStaged) return false;
+  if (visualStateStaged) {
+    return pendingVisualEvents().some((event) => event && ["damage", "heal"].includes(event.type));
+  }
   return pendingVisualEvents().some((event) => animationEventNeedsHeldState(event));
 }
 
@@ -1469,8 +1474,18 @@ function playerAreaCardsFromState(sourceState, side, area) {
 
 function pendingVisualCard(event, area) {
   const card = event && event.card ? event.card : {};
-  if (!card.iid || !pendingVisualState || !pendingVisualState.state) return card;
+  if (!pendingVisualState || !pendingVisualState.state) return card;
   const pendingCards = playerAreaCardsFromState(pendingVisualState.state, event.side, area);
+  if (area === "hand" && pendingCards.some((item) => item && item.faceDown === true)) {
+    return {
+      ownerSide: event.side || card.ownerSide,
+      faceDown: true,
+      assetId: "card_back",
+      area: "hand",
+      rested: false,
+    };
+  }
+  if (!card.iid) return card;
   return pendingCards.find((item) => String(item.iid || "") === String(card.iid || "")) || card;
 }
 
@@ -1543,6 +1558,9 @@ function startAnimationEventVisualState(event) {
     const attacker = findCardByIid(event.attackerIid);
     if (!attacker) return false;
     attacker.rested = true;
+  } else if (event.type === "damage") {
+    if (!state.pendingAttack || (pendingVisualState.state && pendingVisualState.state.pendingAttack)) return false;
+    state.pendingAttack = null;
   } else if (event.type === "draw") {
     const player = findPlayerBySide(event.side);
     if (!player) return false;
@@ -1611,6 +1629,42 @@ function settleRefreshVisualState(event) {
   }
   if (changed) syncUiStateFromCurrentState();
   return changed;
+}
+
+function settleDamageVisualState(event) {
+  if (!state || !pendingVisualState || !event || event.type !== "damage") return false;
+  const amount = Number(event.amount || 0);
+  const player = findPlayerBySide(event.side);
+  let changed = false;
+  if (player && amount > 0) {
+    if (event.targetKind === "force" && event.forceId) {
+      const force = (player.forces || []).find((item) => item.id === event.forceId);
+      if (force) {
+        const nextLife = Math.max(0, Number(force.life || 0) - amount);
+        force.life = nextLife;
+        if (nextLife <= 0) force.destroyed = true;
+        changed = true;
+      }
+    } else {
+      player.life = Math.max(0, Number(player.life || 0) - amount);
+      changed = true;
+    }
+  }
+  if (state.pendingAttack && (!pendingVisualState.state || !pendingVisualState.state.pendingAttack)) {
+    state.pendingAttack = null;
+    changed = true;
+  }
+  if (changed) syncUiStateFromCurrentState();
+  return changed;
+}
+
+function settleBlockVisualState(event) {
+  if (!state || !pendingVisualState || !event || event.type !== "block") return false;
+  if (!state.pendingAttack || (pendingVisualState.state && pendingVisualState.state.pendingAttack)) return false;
+  if (animationEventQueue.some((queued) => queued && queued.type === "damage")) return false;
+  state.pendingAttack = null;
+  syncUiStateFromCurrentState();
+  return true;
 }
 
 function settleHealVisualState(event) {
@@ -1686,6 +1740,8 @@ function settleFinishedAnimationEvent(event) {
   if (event.type === "draw") return settleDrawVisualState(event);
   if (["evolution", "transform"].includes(event.type)) return settleCardFaceChangeVisualState(event);
   if (event.type === "destroy") return settleDestroyVisualState(event);
+  if (event.type === "damage") return settleDamageVisualState(event);
+  if (event.type === "block") return settleBlockVisualState(event);
   if (event.type === "heal") return settleHealVisualState(event);
   if (isRefreshVisualEvent(event)) return settleRefreshVisualState(event);
   return false;
@@ -1744,7 +1800,12 @@ function stageDuelState(nextState, nextError = null) {
 }
 
 function stageNextDuelState() {
-  while (!activeAnimationEvent && !animationEventQueue.length && stagedDuelStateQueue.length) {
+  while (
+    !activeAnimationEvent &&
+    !animationEventQueue.length &&
+    !(typeof activePublicReveal !== "undefined" && activePublicReveal && !activePublicReveal.batch) &&
+    stagedDuelStateQueue.length
+  ) {
     const next = stagedDuelStateQueue.shift();
     stageDuelState(next.state, next.error);
   }
@@ -4634,7 +4695,7 @@ function localizedTriggeredEffectText(event, card) {
 }
 
 function visualPlaybackActive() {
-  return Boolean(activeAnimationEvent || animationEventQueue.length || stagedDuelStateQueue.length || pendingVisualStateStillNeeded());
+  return Boolean(activeAnimationEvent || animationEventQueue.length || pendingVisualStateStillNeeded());
 }
 
 const OPEN_REVEAL_REASONS = new Set(["top_four", "top_cards", "top_deck_search", "deck_search"]);
@@ -4707,7 +4768,10 @@ function enqueuePublicReveals(reveals) {
 function closePublicReveal() {
   clearPublicRevealBatchTimer();
   activePublicReveal = null;
-  activatePublicRevealIfIdle();
+  if (!activatePublicRevealIfIdle()) {
+    stageNextDuelState();
+    activatePublicRevealIfIdle();
+  }
   if (!activePublicReveal) scheduleAutoStep(AI_AUTO_VISUAL_POLL_MS);
   renderPreservingActiveViewScroll();
 }
@@ -4732,7 +4796,9 @@ function animationEventDuration(event) {
   if (event.type === "shuffle") return 520;
   if (event.type === "attack") return 860;
   if (event.type === "block") return 1060;
-  if (event.type === "zone_move") return 900;
+  if (event.type === "zone_move") {
+    return event.revealed && event.fromArea === "deck" && event.toArea === "hand" ? 1180 : 900;
+  }
   if (event.type === "refresh") return 280;
   if (event.type === "status_applied") return 400;
   if (event.type === "damage" || event.type === "heal") return 840;
@@ -4746,7 +4812,13 @@ function showNextAnimationEvent(rerender = true) {
     animationOverlayTimer = null;
   }
   const finishedEvent = activeAnimationEvent;
-  if (globalThis.ZZFx) globalThis.ZZFx.onEventEnd(finishedEvent);
+  if (globalThis.ZZFx) {
+    try {
+      globalThis.ZZFx.onEventEnd(finishedEvent);
+    } catch (error) {
+      console.error("[ZZFx] onEventEnd failed:", error);
+    }
+  }
   settleFinishedAnimationEvent(finishedEvent);
   activeAnimationEvent = animationEventQueue.shift() || null;
   activeAnimationSourceAnchor = null;
@@ -4767,15 +4839,23 @@ function showNextAnimationEvent(rerender = true) {
     }
     playBattleSfx(activeAnimationEvent);
     const duration = animationEventDuration(activeAnimationEvent);
-    if (globalThis.ZZFx) globalThis.ZZFx.onEventStart(activeAnimationEvent, duration);
     if (duration > 0) {
       animationOverlayTimer = setTimeout(() => showNextAnimationEvent(true), duration);
+    }
+    if (globalThis.ZZFx) {
+      try {
+        globalThis.ZZFx.onEventStart(activeAnimationEvent, duration);
+      } catch (error) {
+        console.error("[ZZFx] onEventStart failed:", error);
+      }
     }
   } else {
     commitPendingVisualState({ rerender: false });
     hiddenZoneMoveSourceKeys.clear();
-    stageNextDuelState();
-    activatePublicRevealIfIdle();
+    if (!activatePublicRevealIfIdle()) {
+      stageNextDuelState();
+      activatePublicRevealIfIdle();
+    }
     scheduleAutoStep(AI_AUTO_VISUAL_POLL_MS);
   }
   if (rerender) render();
@@ -5190,6 +5270,7 @@ function renderBoardAnchoredDraw(event) {
 function renderBoardAnchoredZoneMove(event) {
   if (event.summonFx === "graveyard") return renderBoardAnchoredGraveyardSummon(event);
   const summonFx = ["hand", "graveyard"].includes(event.summonFx) ? event.summonFx : "";
+  const searchToHand = Boolean(event.revealed && event.fromArea === "deck" && event.toArea === "hand");
   const from = activeAnimationSourceAnchor || (event.summonFx === "hand"
     ? boardAnchorForZone(event.side, "hand")
     : event.fromArea === "deck"
@@ -5200,9 +5281,10 @@ function renderBoardAnchoredZoneMove(event) {
   const art = localizedCardAssetUrl(card) || "";
   const name = cardTitle(card);
   return `
-    <div class="board-zone-move ${esc(summonFx)}" style="${boardAnchorStyle(from, "from")} ${boardAnchorStyle(to, "to")}">
-      <div class="board-zone-move-card">
+    <div class="board-zone-move ${esc(summonFx)} ${searchToHand ? "search-to-hand" : ""}" style="${boardAnchorStyle(from, "from")} ${boardAnchorStyle(to, "to")}">
+      <div class="board-zone-move-card ${searchToHand ? "search-reveal-card" : ""}">
         ${art ? `<img src="${esc(art)}" alt="${esc(name)}">` : `<span>${esc(name.slice(0, 1) || "?")}</span>`}
+        ${searchToHand ? `<span class="board-search-reveal-aura"></span><span class="board-search-reveal-badge">${esc(t("revealedToHand"))}</span>` : ""}
       </div>
     </div>
   `;

@@ -4,6 +4,7 @@ from typing import Any
 
 from zz.effects import EffectSpec, EffectTiming
 from zz.enums import AreaType, CardType, Color
+from zz.ex03_helpers import DEFAULT_MANA_COLOR_CHOICES
 from zz.model import CardInstance, Context
 from zz.pc01 import _card_from_row
 
@@ -38,16 +39,15 @@ def _change_all_own_neutral_non_minion_mana(
         for flag in source.flags
         if flag.startswith(_PENDING_COLOR_PREFIX)
     ]
-    if len(pending) != 1:
+    if len(pending) > 1:
         raise RuntimeError(f"{CARD_ID} expected one pending mana color, found {pending!r}")
-    try:
-        color = Color[pending[0]]
-    except KeyError as exc:
-        raise RuntimeError(f"{CARD_ID} received invalid pending mana color {pending[0]!r}") from exc
-    pending_flags = [
-        flag for flag in source.flags if flag.startswith(_PENDING_COLOR_PREFIX)
-    ]
-    source.flags.difference_update(pending_flags)
+    if pending:
+        color = Color.__members__.get(pending[0])
+        if color not in DEFAULT_MANA_COLOR_CHOICES:
+            raise RuntimeError(f"{CARD_ID} received invalid pending mana color {pending[0]!r}")
+        source.flags.remove(_PENDING_COLOR_PREFIX + pending[0])
+    else:
+        color = engine.rng.choice(DEFAULT_MANA_COLOR_CHOICES)
     for mana in source.owner.base:
         if (
             mana.card.type is CardType.MANA_TOKEN

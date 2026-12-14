@@ -3895,46 +3895,19 @@ class FeatureExtractor:
         attacker_dp: float,
         attack_features: dict[str, float],
     ) -> dict[str, float]:
-        try:
-            blockers = list(engine.legal_blockers(attacker))
-        except Exception:
-            blockers = []
-        fallback_blockers = [
-            candidate
-            for candidate in getattr(self._opponent(engine, player), "field", []) or []
-            if self._field_minion_can_block(engine, candidate)
-        ]
+        # A ready minion need not be able to block this attacker (e.g. Infiltrate).
+        blockers = engine.legal_blockers(attacker)
         if not blockers:
-            blockers = fallback_blockers
+            return {}
         attacker_bp = self._effective_bp(engine, attacker)
         larger_blockers = [
             blocker
             for blocker in blockers
             if self._effective_bp(engine, blocker) > attacker_bp
         ]
-        if not larger_blockers and fallback_blockers:
-            larger_blockers = [
-                blocker
-                for blocker in fallback_blockers
-                if self._effective_bp(engine, blocker) > attacker_bp
-            ]
-            if larger_blockers:
-                blockers = fallback_blockers
-        contesting_blockers = list(larger_blockers)
-        if not contesting_blockers:
-            contesting_blockers = [
-                blocker
-                for blocker in blockers
-                if self._effective_bp(engine, blocker) >= attacker_bp
-            ]
-        if not contesting_blockers and fallback_blockers:
-            contesting_blockers = [
-                blocker
-                for blocker in fallback_blockers
-                if self._effective_bp(engine, blocker) >= attacker_bp
-            ]
-            if contesting_blockers:
-                blockers = fallback_blockers
+        contesting_blockers = larger_blockers or [
+            blocker for blocker in blockers if self._effective_bp(engine, blocker) == attacker_bp
+        ]
         if not contesting_blockers:
             return {}
         features: dict[str, float] = {}

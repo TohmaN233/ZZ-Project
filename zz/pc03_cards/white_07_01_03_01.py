@@ -45,7 +45,7 @@ def _reduce_opponent_minions_by_highest_force_life(
         force.life for force in source.owner.forces if not force.destroyed
     ]
     if not living_force_lives:
-        raise RuntimeError(f"{CARD_ID} summon effect requires a living Force")
+        return
     amount = max(living_force_lives) * 100
     opponent = state.players[1 - state.players.index(source.owner)]
     for target in list(opponent.field):

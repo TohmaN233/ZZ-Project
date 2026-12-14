@@ -104,6 +104,9 @@ class ReleasePackagingContractTests(unittest.TestCase):
         self.assertNotIn(selector.DEEP_SOURCE_RELATIVE, linux_files)
         self.assertEqual(selector.DEEP_RUNTIME_RELATIVE.name, "best_greedy.runtime.npz")
         self.assertIn(selector.NORMAL_MODEL_RELATIVE, linux_files)
+        for relative in (*selector.CURVE2_FILES, Path("zz/curve2/__init__.py")):
+            self.assertIn(relative, linux_files)
+            self.assertNotIn(relative, multiplayer_files)
         self.assertFalse(any(path.parts[0] in {"local_ai_training", "ai_training"}
                              for path in linux_files))
         self.assertFalse(any("codeman_ai" in path.parts for path in linux_files))

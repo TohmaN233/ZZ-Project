@@ -107,6 +107,7 @@ class MagicCastFrame:
     continuation_queued: bool = False
     listeners_collected: bool = False
     remaining_activations: int = 1
+    return_to_hand_on_completion: bool = False
 
 
 @dataclass

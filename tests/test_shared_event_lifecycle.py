@@ -173,3 +173,112 @@ def test_generated_minion_leaving_field_disappears(operation):
     token = session.engine.create_token(owner, Card('generated-body', 'token', 'token', CardType.F_MINION, is_token=True))
     assert getattr(session.engine, operation)(token)
     assert all(token not in zone for zone in (owner.hand, owner.deck, owner.field, owner.base, owner.trash, owner.removed))
+
+
+def test_soul_horse_and_self_event_cards_do_not_trigger_on_other_minions():
+    from zz.cards import CARD_REGISTRY
+    from zz.enums import Color
+    from zz.model import Context
+
+    # 1. Every move_to_base_rested effect must be scoped to its own card.
+    rested_cards = [
+        (cid, eff)
+        for cid, card in CARD_REGISTRY.items()
+        for eff in card.effects
+        if eff.template_id == 'move_to_base_rested'
+    ]
+    assert len(rested_cards) >= 22
+    for cid, eff in rested_cards:
+        assert eff.params.get('self_event_only') is True, cid
+        assert eff.condition is not None, cid
+
+    # 2. Soul Horse in Base must not emit an effect banner when another minion retreats,
+    #    and must rest itself when Soul Horse itself retreats.
+    session, owner = lab('purple_01_01_04_01')
+    session._clear_prompt()
+    eng = session.engine
+    owner.base.clear()
+    owner.field.clear()
+    soul_horse_in_base = CardInstance(
+        CARD_REGISTRY['purple_01_01_04_01'], owner, iid=eng.state.allocate_iid(), area=AreaType.BASE, rested=False,
+    )
+    owner.base.append(soul_horse_in_base)
+    other = CardInstance(
+        Card('other-field', 'Other', 'Other', CardType.F_MINION, bp=300),
+        owner, iid=eng.state.allocate_iid(), area=AreaType.FIELD,
+    )
+    owner.field.append(other)
+    owner.movement_right_count = 2
+    eng.visual_events.clear()
+    eng.move_card(other, 'field_to_base')
+    assert not any(
+        ev.get('type') == 'effect' and ev.get('card') is soul_horse_in_base
+        for ev in eng.visual_events
+    )
+    assert soul_horse_in_base.rested is False
+
+    soul_horse_on_field = CardInstance(
+        CARD_REGISTRY['purple_01_01_04_01'], owner, iid=eng.state.allocate_iid(), area=AreaType.FIELD, rested=False,
+    )
+    owner.field.append(soul_horse_on_field)
+    eng.visual_events.clear()
+    eng.move_card(soul_horse_on_field, 'field_to_base')
+    assert soul_horse_on_field in owner.base and soul_horse_on_field.rested is True
+    assert not any(
+        ev.get('type') == 'effect' and ev.get('card') is soul_horse_in_base
+        for ev in eng.visual_events
+    )
+
+    # 3. Wall Crusher, Elephant Turtle, and Hawk Swordsman must not fire ON_ATTACK on another attacker.
+    for cid, mana_color in (
+        ('purple_08_02_01_01', Color.PURPLE),
+        ('yellow_08_02_01_01', Color.YELLOW),
+        ('yellow_07_01_04_00', Color.YELLOW),
+    ):
+        owner.base.clear()
+        owner.field.clear()
+        for idx in range(4):
+            owner.base.append(CardInstance(
+                Card(f'm-{cid}-{idx}', 'm', 'm', CardType.B_MINION, mana_color=mana_color, race_jp='エヴォーカー'),
+                owner, iid=eng.state.allocate_iid(), area=AreaType.BASE,
+            ))
+        watcher = CardInstance(CARD_REGISTRY[cid], owner, iid=eng.state.allocate_iid(), area=AreaType.FIELD, rested=True)
+        attacker = CardInstance(Card('atk', 'Atk', 'Atk', CardType.F_MINION, bp=300), owner, iid=eng.state.allocate_iid(), area=AreaType.FIELD)
+        owner.field.extend([watcher, attacker])
+        eng.visual_events.clear()
+        eng.triggers.emit(EffectTiming.ON_ATTACK, Context(controller=owner, source=attacker))
+        eng.triggers.resolve_all()
+        assert not any(ev.get('type') == 'effect' and ev.get('card') is watcher for ev in eng.visual_events), cid
+        assert watcher.rested is True, cid
+
+    # 4. Morpheo Rabbie must not emit an effect banner when another Base card is placed.
+    owner.field.clear()
+    rabbie = CardInstance(CARD_REGISTRY['green_01_02_01_00'], owner, iid=eng.state.allocate_iid(), area=AreaType.FIELD)
+    other_base = CardInstance(Card('other-base', 'OtherBase', 'OtherBase', CardType.B_MINION), owner, iid=eng.state.allocate_iid(), area=AreaType.BASE)
+    owner.field.append(rabbie)
+    owner.base.append(other_base)
+    eng.visual_events.clear()
+    eng.triggers.emit(EffectTiming.ON_PLACE_BASE, Context(controller=owner, source=other_base))
+    eng.triggers.resolve_all()
+    assert not any(ev.get('type') == 'effect' and ev.get('card') is rabbie for ev in eng.visual_events)
+
+
+def test_temporary_battle_flags_do_not_emit_buff_status_vfx():
+    session, owner = lab('red_08_01_04_01')
+    session._clear_prompt()
+    eng = session.engine
+    attacker = CardInstance(
+        Card('tmp-atk', 'Attacker', 'Attacker', CardType.F_MINION, bp=500, dp=1),
+        owner, iid=eng.state.allocate_iid(), area=AreaType.FIELD,
+    )
+    owner.field.append(attacker)
+    eng.visual_events.clear()
+    eng.apply_status_flag(attacker, 'must_be_blocked', 'buff')
+    eng.apply_status_flag(attacker, 'battle:must_be_blocked', 'buff')
+    eng.apply_status_flag(attacker, 'unblockable_by_cost_at_most_3', 'buff')
+    assert 'must_be_blocked' in attacker.flags
+    assert 'battle:must_be_blocked' in attacker.flags
+    assert 'unblockable_by_cost_at_most_3' in attacker.flags
+    assert not any(ev.get('type') == 'status_applied' for ev in eng.visual_events)
+
+

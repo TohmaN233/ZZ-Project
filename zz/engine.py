@@ -152,6 +152,7 @@ class Engine:
         if hasattr(clone, "triggers") and hasattr(clone.triggers, "_engine"):
             clone.triggers._engine = clone
         self._rebind_cloned_force_passives(clone, memo)
+        self._rebind_cloned_turn_end_effects(clone, memo)
         return clone
 
     def clone_for_simulation(self) -> "Engine":
@@ -174,7 +175,35 @@ class Engine:
         if hasattr(clone, "triggers") and hasattr(clone.triggers, "_engine"):
             clone.triggers._engine = clone
         self._rebind_cloned_force_passives(clone, memo)
+        self._rebind_cloned_turn_end_effects(clone, memo)
         return clone
+
+    def _rebind_cloned_turn_end_effects(self, clone: "Engine", memo: dict[int, Any]) -> None:
+        """Turn-end callbacks capture a specific board, sometimes their own countdown."""
+        if not self._delayed_turn_end_effects:
+            return
+        import copy
+        from types import CellType, FunctionType
+
+        effects = []
+        for player, callback in self._delayed_turn_end_effects:
+            if isinstance(callback, FunctionType) and (callback.__closure__ or callback.__defaults__ or callback.__kwdefaults__):
+                if id(callback) not in memo:
+                    original_cells = callback.__closure__ or ()
+                    cells = tuple(memo.setdefault(id(cell), CellType()) for cell in original_cells)
+                    bound = FunctionType(callback.__code__, callback.__globals__, callback.__name__,
+                                         closure=cells or None)
+                    memo[id(callback)] = bound  # A countdown can schedule itself again.
+                    for old, new in zip(original_cells, cells):
+                        new.cell_contents = copy.deepcopy(old.cell_contents, memo)
+                    bound.__defaults__ = copy.deepcopy(callback.__defaults__, memo)
+                    bound.__kwdefaults__ = copy.deepcopy(callback.__kwdefaults__, memo)
+                    bound.__qualname__ = callback.__qualname__
+                callback = memo[id(callback)]
+            else:
+                callback = copy.deepcopy(callback, memo)
+            effects.append((memo[id(player)], callback))
+        clone._delayed_turn_end_effects = effects
 
     def _rebind_cloned_force_passives(self, clone: "Engine", memo: dict[int, Any]) -> None:
         """Recreate Force closures with cloned owners and engine, preserving order."""
@@ -424,11 +453,20 @@ class Engine:
             self.triggers.emit(EffectTiming.ON_CARD_USED, frame.context)
         if resolving:
             source.owner.resolving.remove(source)
-            source.area = AreaType.TRASH
-            source.owner.trash.append(source)
+            if frame.return_to_hand_on_completion:
+                self.add_to_hand(source.owner, source, from_area=AreaType.RESOLVING, record_event=False)
+            else:
+                source.area = AreaType.TRASH
+                source.owner.trash.append(source)
         del self._magic_cast_frames[source.iid]
         if resolving:
-            self._record_zone_move(source, AreaType.RESOLVING, AreaType.TRASH, cause="cast_complete")
+            self._record_zone_move(source, AreaType.RESOLVING, source.area, cause="cast_complete")
+
+    def return_cast_to_hand_on_completion(self, source: CardInstance) -> None:
+        frame = self._magic_cast_frames.get(source.iid)
+        if frame is None or frame.source is not source or source.area is not AreaType.RESOLVING:
+            raise IllegalActionError("Magic is not resolving")
+        frame.return_to_hand_on_completion = True
 
     def banish_resolving_magic(self, source: CardInstance) -> None:
         if (source.iid not in self._magic_cast_frames or source.area is not AreaType.RESOLVING
@@ -555,10 +593,31 @@ class Engine:
                 subject["applyVfx"] = effect.apply_vfx
         self._record_visual_event({"type": "status_applied", "targets": [subject]})
 
-    def apply_status_flag(self, target: CardInstance | ForceInstance, flag: str, polarity: StatusPolarity) -> None:
+    _SILENT_STATUS_FLAGS = frozenset({
+        "must_be_blocked",
+        "unblockable_by_cost_at_most_3",
+    })
+    _SILENT_STATUS_FLAG_PREFIXES = (
+        "battle:",
+        "opponent_effect_target_protection:",
+    )
+
+    @classmethod
+    def _is_silent_status_flag(cls, flag: str) -> bool:
+        return flag in cls._SILENT_STATUS_FLAGS or flag.startswith(cls._SILENT_STATUS_FLAG_PREFIXES)
+
+    def apply_status_flag(
+            self,
+            target: CardInstance | ForceInstance,
+            flag: str,
+            polarity: StatusPolarity,
+            *,
+            record_visual: bool = True,
+    ) -> None:
         if flag not in target.flags:
             target.flags.add(flag)
-            self.record_status_applied(target, polarity)
+            if record_visual and not self._is_silent_status_flag(flag):
+                self.record_status_applied(target, polarity)
 
     def _visual_source_card(self, source) -> dict[str, Any] | None:
         """Freeze public attribution before zone cleanup changes the source."""
@@ -588,6 +647,14 @@ class Engine:
         }
         if cause is not None:
             event["cause"] = cause
+        if from_area is AreaType.DECK and to_area is AreaType.HAND:
+            reveal_reason = next(
+                (reason for _player, revealed_ci, reason in reversed(self.public_reveals) if revealed_ci is ci),
+                None,
+            )
+            if reveal_reason is not None:
+                event["revealed"] = True
+                event["revealReason"] = reveal_reason
         self.zone_move_events.append(event)
         self._record_visual_event({"type": "zone_move", **event})
 
@@ -2942,8 +3009,12 @@ class Engine:
             raise IllegalActionError("card cannot move from base to field")
         if replace_field_iid is None:
             replace_field_iid = self.select_field_replacement_iid(player)
-        self._make_field_space(player, replace_field_iid)
+        replacement = self._field_replacement(player, replace_field_iid)
+        # This Mana vacates Base as part of the move. A displaced host's Bless
+        # can return to that slot, and cannot select the moving Mana to eject.
         player.base.remove(ci)
+        if replacement is not None:
+            self._eject_field_card(player, replacement)
         from zz.pc02 import on_base_mana_removed
 
         on_base_mana_removed(self, player, ci, reason="move_to_field")
@@ -3190,6 +3261,42 @@ class Engine:
         replace_iid = self.select_base_replacement_iid(ci.owner, source)
         self.move_target_to_base(ci, rested=rested, replace_base_iid=replace_iid, source=source)
         return True
+
+    @staticmethod
+    def base_move_entry_counts(targets: Iterable[CardInstance]) -> list[tuple[Player, int]]:
+        """A token disappears, but its attached Bless Mana still returns."""
+        counts: list[tuple[Player, int]] = []
+        for target in targets:
+            incoming = int(not target.card.is_token) + len(target.blessings)
+            if not incoming:
+                continue
+            for index, (owner, count) in enumerate(counts):
+                if owner is target.owner:
+                    counts[index] = (owner, count + incoming)
+                    break
+            else:
+                counts.append((target.owner, incoming))
+        return counts
+
+    def move_targets_to_base_asking_owners(
+            self, targets: Iterable[CardInstance], *, rested: bool, source: CardInstance,
+    ) -> None:
+        """Resolve one effect's capacity choices before any of its targets enter Base."""
+        moving = [ci for ci in targets if self.can_move_field_minion_to_base(ci)]
+        replacements: list[CardInstance] = []
+        for owner, count in self.base_move_entry_counts(moving):
+            needed = len(owner.base) + count - BASE_CAP
+            if needed <= 0:
+                continue
+            chosen = self.select_target(owner, "ally_base", needed, needed)
+            if (len(chosen) != needed or len({ci.iid for ci in chosen}) != needed
+                    or any(ci not in owner.base for ci in chosen)):
+                raise IllegalActionError("base owner must choose distinct replacements")
+            replacements.extend(chosen)
+        for ci in replacements:
+            self._eject_base_card(ci.owner, ci, reason="replacement")
+        for ci in moving:
+            self.move_target_to_base(ci, rested=rested, source=source)
 
     # ---- combat -------------------------------------------------------
 

@@ -49,6 +49,10 @@ def _self_source(source: CardInstance, state: Any, ctx: Context) -> bool:
     return ctx.source is source
 
 
+def _own_turn_end(source: CardInstance, _state: Any, ctx: Context) -> bool:
+    return ctx.controller is source.owner
+
+
 def _opponent(state: Any, player: Player) -> Player:
     return state.players[1 - state.players.index(player)]
 
@@ -356,7 +360,18 @@ def _mill_top_five(source: CardInstance, state: Any, ctx: Context) -> None:
 
 
 def _kiska_is_active_listener(source: CardInstance, state: Any, ctx: Context) -> bool:
-    if state.active is not source.owner or source.area is not AreaType.FIELD:
+    if (
+        state.active is not source.owner
+        or ctx.controller is not source.owner
+        or source.area is not AreaType.FIELD
+    ):
+        return False
+    milled = ctx.target if isinstance(ctx.target, list) else []
+    if not any(
+        _card_color(card.card) is Color.PURPLE
+        and any(effect.timing is EffectTiming.ON_DESTROY for effect in card.card.effects)
+        for card in milled
+    ):
         return False
     leaders = [
         card
@@ -771,7 +786,7 @@ _PC01R_EFFECTS_BY_ID: dict[str, tuple[EffectSpec, ...]] = {
     "colorless_04_02_01r_00": (_effect(EffectTiming.ON_SUMMON, _hidden_wolf_growth, condition=_self_source, official_effect="相手のミニオン1体毎にBP+100を付与", official_timing="召喚時"),),
     "colorless_05_02_01r_01": (_effect(EffectTiming.ON_CARD_USED, _puma_growth, condition=_opponent_magic_used, official_effect="BP+100/DP+1を付与", official_timing="相手がマジックを使用するたび"),),
     "colorless_06_02_01r_01": (_effect(EffectTiming.MOVE_TO_BASE, _put_cost_six_from_hand, condition=_self_source, target_kind="hand_card", params={"card_type": CardType.F_MINION.value, "max_cost": 6, "puts_targets_on_field": True}, official_effect="本来のコスト6以下を手札から置く", official_timing="後退時", active_areas=(AreaType.BASE,)),),
-    "colorless_07_02_01r_01": (_effect(EffectTiming.TURN_END, _gorgon_turn_end, official_effect="モンスターでない全ミニオンにBP-200を付与", official_timing="自分のターン終了時"),),
+    "colorless_07_02_01r_01": (_effect(EffectTiming.TURN_END, _gorgon_turn_end, condition=_own_turn_end, official_effect="モンスターでない全ミニオンにBP-200を付与", official_timing="自分のターン終了時"),),
     "colorless_07_02_01r_02": (_effect(EffectTiming.ON_SUMMON, _bald_lord, condition=_self_source, target_kind="enemy_minion", params={"max_bp": 1200}, official_effect="BP1200以下を破壊し自分の全フォースに1ダメージ", official_timing="召喚時"),),
     "colorless_010_02_01r_00": (_effect(EffectTiming.ON_SUMMON, _kirin_damage, condition=_self_source, official_effect="ビースト/ファイブスター数と同じダメージ", official_timing="召喚時"),),
 }

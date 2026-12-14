@@ -28,6 +28,7 @@ FUNCTIONS = [
     "playerAreaCards", "playerAreaCardsFromState", "pendingVisualCard", "refreshPlayerZoneCounts",
     "removeVisualCardFromArea", "addVisualCardToArea", "rememberDestroySource",
     "settleDestroyVisualState", "isRefreshVisualEvent", "settleRefreshVisualState",
+    "settleDamageVisualState", "settleBlockVisualState",
     "settleHealVisualState", "settleZoneMoveVisualState", "settleDrawVisualState", "settleCardFaceChangeVisualState",
     "settleFinishedAnimationEvent", "stagePendingVisualStateForEffect", "commitPendingVisualState",
     "stageDuelState", "api", "rawActivePrompt", "activePrompt", "players", "cardsFor",
@@ -743,4 +744,119 @@ check();
 assert.equal(state.players.human.base.length, 0);
 assert.equal(state.players.human.trash.length, 0);
 assert.equal(state.players.human.field[0].rested, false);
+""")
+
+
+def test_opponent_mappirat_revealed_deck_search_shows_face_and_keeps_hand_hidden():
+    from zz.cards import CARD_REGISTRY
+    from zz.enums import AreaType, Step
+    from zz.model import CardInstance
+    from zz.multiplayer.views import build_player_view, player_id_for_side
+    from zz.web.session import GameSession
+
+    session = GameSession(seed=101, mode="god")
+    session._clear_prompt()
+    engine = session.engine
+    p1, p2 = engine.state.players
+    engine.state.active_idx = 1
+    engine.state.step = Step.MAIN
+    p2.hand.clear()
+    p2.field.clear()
+    p2.base.clear()
+    p2.deck.clear()
+    rat = CardInstance(CARD_REGISTRY["colorless_01_02_02r_00"], p2, iid=engine.state.allocate_iid(), area=AreaType.HAND)
+    mana = CardInstance(CARD_REGISTRY["yellow_00_01_00_00"], p2, iid=engine.state.allocate_iid(), area=AreaType.BASE)
+    nymph_card = next(
+        c for c in CARD_REGISTRY.values()
+        if c.type.value == "b_minion" and c.dp == 0 and "ニンフ" in c.race_jp and c.printed_color.name != "COLORLESS"
+    )
+    nymph = CardInstance(nymph_card, p2, iid=engine.state.allocate_iid(), area=AreaType.DECK)
+    p2.hand.append(rat)
+    p2.base.append(mana)
+    p2.deck.append(nymph)
+    session._prompt_main_action()
+
+    play_opt = next(o for o in session.prompt["options"] if o.get("kind") == "play_card" and o.get("iid") == rat.iid)
+    session.choose(session.prompt["id"], play_opt["id"], {"paymentBaseIids": play_opt["paymentDefaultIids"]})
+    p1_id = player_id_for_side("P1")
+    before_p1 = build_player_view(session, player_id=p1_id, revision=1, state_hash="h1")
+
+    pick_opt = next(o for o in session.prompt["options"] if o.get("cardIid") == nymph.iid)
+    step2 = session.choose(session.prompt["id"], pick_opt["id"])
+    assert any(r["reason"] == "deck_search" and r["card"]["cardId"] == nymph_card.id for r in step2["publicReveals"])
+    search_moves = [
+        ev for ev in step2["animationEvents"]
+        if ev.get("type") == "zone_move" and ev.get("fromArea") == "deck" and ev.get("toArea") == "hand"
+    ]
+    assert len(search_moves) == 1 and search_moves[0].get("revealed") is True
+    assert search_moves[0]["card"]["cardId"] == nymph_card.id
+
+    after_p1 = build_player_view(
+        session,
+        player_id=p1_id,
+        revision=2,
+        state_hash="h2",
+        animation_events=step2["animationEvents"],
+        public_reveals=step2["publicReveals"],
+    )
+    assert any(r["card"]["cardId"] == nymph_card.id for r in after_p1["publicReveals"])
+    p1_search_move = next(
+        ev for ev in after_p1["animationEvents"]
+        if ev.get("type") == "zone_move" and ev.get("fromArea") == "deck" and ev.get("toArea") == "hand"
+    )
+    assert p1_search_move["revealed"] is True
+    assert p1_search_move["card"]["cardId"] == nymph_card.id
+    assert p1_search_move["card"].get("faceDown") is not True
+    assert all(c.get("faceDown") is True and "cardId" not in c for c in after_p1["players"]["opponent"]["hand"])
+
+    _run("const packet = " + json.dumps([before_p1, after_p1], ensure_ascii=True) + r""";
+state = packet[0];
+stageDuelState(packet[1]);
+assert.equal(activeAnimationEvent.type, 'zone_move');
+assert.equal(activeAnimationEvent.revealed, true);
+assert.equal(animationEventDuration(activeAnimationEvent), 1180);
+const html = renderBoardAnchoredZoneMove(activeAnimationEvent);
+assert.match(html, /class="board-zone-move [^"]*search-to-hand/);
+assert.match(html, /board-search-reveal-aura/);
+assert.match(html, /board-search-reveal-badge/);
+drain();
+check();
+assert.equal(state.players.opponent.hand.length, 1);
+assert.equal(state.players.opponent.hand[0].faceDown, true);
+assert.equal(state.players.opponent.hand[0].cardId, undefined);
+""")
+
+
+def test_damage_clears_pending_attack_and_updates_life_immediately_before_later_events():
+    _run(r"""
+const attacker = card(5, 'field', 'P2');
+const drawn = card(9, 'hand', 'P1');
+const initialHuman = player('P1');
+initialHuman.life = 10;
+const initialOpponent = player('P2', [], [], [attacker]);
+state = {
+  ...dto(initialHuman, [], null, initialOpponent),
+  pendingAttack: {type: 'attack', side: 'P2', attackerIid: 5, targetKind: 'player', targetSide: 'P1'},
+};
+const afterHuman = player('P1', [drawn]);
+afterHuman.life = 8;
+const next = {
+  ...dto(afterHuman, [
+    {type: 'damage', side: 'P1', targetKind: 'player', amount: 2},
+    draw([drawn]),
+  ], null, initialOpponent),
+  pendingAttack: null,
+};
+stageDuelState(next);
+assert.equal(activeAnimationEvent.type, 'damage');
+assert.equal(state.pendingAttack, null, 'resolved attack line clears when damage hits');
+assert.equal(state.players.human.life, 10, 'pre-damage life holds while damage impact plays');
+tick();
+assert.equal(activeAnimationEvent.type, 'draw');
+assert.equal(state.players.human.life, 8, 'life updates immediately when damage finishes');
+assert.equal(state.pendingAttack, null);
+drain();
+check();
+assert.equal(state.players.human.life, 8);
+assert.equal(state.pendingAttack, null);
 """)
