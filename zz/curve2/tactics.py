@@ -6,8 +6,78 @@ from copy import deepcopy
 
 from zz.effects import EffectTiming, effect_target_filter
 from zz.engine import GameOver
-from zz.enums import AttackTargetKind, CardType, Step
+from zz.enums import AreaType, AttackTargetKind, CardType, Step
 from zz.model import CardInstance
+
+from .combat import CombatPlanner, exchange
+
+
+def forced_block_target(engine, eligible):
+    contract = getattr(engine, "_effect_target_contract", None)
+    if not contract or not contract[1].params.get("battle_scoped_forced_blocker"):
+        return None
+    attacker = contract[2].source
+    legal = engine.legal_blockers(attacker)
+    # This choice specifies who fights our attacker. Generic removal scoring
+    # would instead aim at the largest enemy, even when that enemy wins.
+    return min(
+        (c for c in eligible if c in legal),
+        key=lambda c: exchange(engine, attacker, c).cost,
+        default=None,
+    )
+
+
+def _attack_pays_off(policy, engine, iid):
+    """Check a projected losing block for actual declaration, Flash and death effects."""
+    sim = engine.clone_for_simulation()
+    actor = deepcopy(policy)
+    sim._policies[policy.seat] = actor
+    own, rival = sim.state.active, sim.state.opponent
+    before, enemy = engine.state.active, engine.state.opponent
+    attacker = sim._find(own.field, iid)
+    target = actor.choose_attack_target(sim, attacker, sim.legal_attack_targets(attacker))
+    flash_heal = flash_draw = 0
+    try:
+        sim.declare_attack(attacker, target)
+        if attacker in own.field:
+            # Do not inspect, play or assume any particular opposing hand.
+            sim._flash_ctx = ("attack", attacker, target)
+            flash = sim.legal_flash_actions(own)
+            if len(flash) > 1:
+                # A spell like Minor Heal can also be played without attacking.
+                # Credit combat changes, not the spell's independent resource gain.
+                life, hand = own.life, len(own.hand)
+                sim.apply_flash_action(own, actor.choose_flash(sim, flash))
+                flash_heal = max(0, own.life - life)
+                flash_draw = max(0, len(own.hand) - hand)
+            sim._flash_ctx = None
+        if attacker in own.field:
+            legal = sim.legal_blockers(attacker)
+            blockers = sim.required_blockers(attacker, legal) or legal
+            if not blockers:
+                return True
+            blocker = max(blockers, key=lambda c: exchange(sim, attacker, c).cost)
+            sim.resolve_attack_after_flash(attacker, target, blocker)
+    except GameOver as end:
+        return end.winner is not None and end.winner.side == own.side
+
+    # The planner has already priced spending a blocker. Merely resting it,
+    # drawing one card or healing one life does not pay for a lost body.
+    return (
+        attacker in own.field
+        or len(own.field) >= len(before.field)
+        or len(rival.field) < len(enemy.field)
+        or rival.life < enemy.life
+        or any(b.life < a.life for a, b in zip(enemy.forces, rival.forces))
+        or any(
+            event["from"] is AreaType.DECK
+            and event["to"] in (AreaType.TRASH, AreaType.REMOVED)
+            and event["card"].owner is rival
+            for event in sim.zone_move_events
+        )
+        or len(own.hand) - flash_draw > len(before.hand) + 1
+        or own.life - flash_heal > before.life + 1
+    )
 
 
 def attack_targets(engine, unit, targets):
@@ -295,4 +365,14 @@ def candidates(policy, engine, legal, *, flash=False):
             ):
                 continue
         result.append(action)
+    if not flash and engine.state.opponent.field and any(a.kind == "attack" for a in result):
+        risky = CombatPlanner(engine, result).losing_openers()
+        if risky:
+            result = [
+                a
+                for a in result
+                if a.kind != "attack"
+                or a.payload["attacker_iid"] not in risky
+                or _attack_pays_off(policy, engine, a.payload["attacker_iid"])
+            ]
     return result

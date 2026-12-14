@@ -11,7 +11,7 @@ import numpy as np
 
 from zz.rl_ai import tactical_action_prior, target_selection_prior
 
-from .tactics import bp_target, candidates
+from .tactics import bp_target, candidates, forced_block_target
 
 DIMS = 192
 
@@ -84,10 +84,23 @@ class ActorPolicy:
     def _actions(self, engine, legal):
         me = engine.state.players[self.seat]
         choices = self.ext.features_for_actions(engine, me, legal)
-        instances = {c.iid: c.card for c in (*me.hand, *me.base, *me.field)}
+        instances = {c.iid: c for c in (*me.hand, *me.base, *me.field)}
+        hits = None
         for action, f in choices:
-            card = instances.get(action.payload.get("iid", action.payload.get("attacker_iid")))
-            if card:
+            unit = instances.get(action.payload.get("iid", action.payload.get("attacker_iid")))
+            if unit:
+                # The shared model counts every ready body, including 0-DP
+                # declarations and attacks already ruled out by the planner.
+                if f.get("attack_multi_attacker_pressure_outnumbers_blockers"):
+                    if hits is None:
+                        hits = sum(
+                            engine.effective_dp(instances[a.payload["attacker_iid"]]) > 0
+                            for a in legal
+                            if a.kind == "attack"
+                        )
+                    if hits <= len(engine.legal_blockers(unit)):
+                        del f["attack_multi_attacker_pressure_outnumbers_blockers"]
+                card = unit.card
                 f["id:" + action.kind + ":" + card.id] = 1.0
                 for effect in card.effects:
                     f["effect:" + action.kind + ":" + str(effect.template_id)] = 1.0
@@ -134,7 +147,7 @@ class ActorPolicy:
         if min_n >= len(eligible):
             return list(eligible)
         if kind == "enemy_minion" and min_n == max_n == 1:
-            target = bp_target(engine, eligible)
+            target = forced_block_target(engine, eligible) or bp_target(engine, eligible)
             if target is not None:
                 return [target]
         p = engine.state.players[self.seat]

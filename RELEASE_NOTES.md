@@ -1,3 +1,31 @@
+# v0.8.2 - High-Difficulty AI Combat Decisions
+
+## 简体中文
+
+- 困难档 AI 会评估对手能挡住几次进攻，减少用低 BP 随从白白撞上高 BP 防守者的情况。没有伤害的 0 DP 攻击不再被当作突破防线的打点。
+- 可以指定阻挡者时，AI 会优先挑选能打赢的目标。它也会考虑连续进攻、攻击触发效果和能改变战果的 Flash，避免把单独施法就能获得的回血算成出击收益。
+- 本次更新沿用原有模型权重和卡牌规则。联机双方和服务器需使用 v0.8.2。
+
+## 日本語
+
+- 最高難度 AI がブロック可能な回数を考慮し、低 BP のミニオンを一方的に失う攻撃を減らしました。ダメージを与えられない DP 0 の攻撃は防御を突破できる打点に数えません。
+- ブロックする相手を指定できる場合は、バトルに勝てる相手を優先します。連続攻撃、アタック時効果、バトルの結果を変えるフラッシュを考慮し、単独で使える回復マジックの効果を攻撃の利点として扱わないようにしました。
+- 学習済みモデルの重みとカードのルールに変更はありません。オンライン対戦では両プレイヤーとサーバーを v0.8.2 に更新してください。
+
+## English
+
+- The High-difficulty AI now checks how many attacks the opponent can block. It makes fewer trades that lose a low-BP attacker while leaving a stronger blocker intact. It no longer counts zero-DP attacks that deal no damage toward breaking through a defense.
+- When it can choose the opposing blocker, the AI favors a battle it can win. It considers follow-up attacks, attack triggers and Flash effects that change combat outcomes. Healing available without attacking no longer justifies an otherwise losing attack.
+- Model weights and card rules are unchanged. Both online clients and the server need v0.8.2.
+
+## Downloads
+
+- [Windows installer](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.2/ZZ-Project-v0.8.2-Windows-Setup.exe)
+- [Linux portable bundle](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.2/ZZ-Project-v0.8.2-Linux.tar.gz)
+- [Source package](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.2/ZZ-Project-v0.8.2-source.zip)
+- [Self-hosted multiplayer server](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.2/ZZ-Multiplayer-v0.8.2.tar.gz)
+- [SHA256 checksums](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.2/SHA256SUMS.txt)
+
 # v0.8.1 - Mana Color Condition Fix
 
 ## 简体中文

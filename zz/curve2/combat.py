@@ -72,6 +72,30 @@ class Exchange:
     spill: int
 
 
+def exchange(engine, attacker, blocker):
+    """Estimate a block using current stats and the Engine's battle exceptions."""
+    own = attacker.owner
+    bp, dp = engine.effective_bp(attacker), max(0, engine.effective_dp(attacker))
+    other_bp, other_dp = engine.effective_bp(blocker), engine.effective_dp(blocker)
+    android = "アンドロイド" in attacker.card.race_jp.split("|") and any(
+        getattr(c.card, "pc03_android_battle_win", False) for c in own.field
+    )
+    override = (True, False) if android else second_override(attacker, blocker, engine.state)
+    if override is None:
+        override = battle_outcome_override(attacker, blocker)
+    kill, lost = (bp >= other_bp, other_bp >= bp) if override is None else override
+    spill = (
+        max(0, dp - other_dp)
+        if kill and not lost and engine.has_keyword(attacker, Keyword.PENETRATE)
+        else 0
+    )
+    kill = kill or engine._should_death_blow_destroy(attacker, blocker, own)
+    lost = lost or engine._should_death_blow_destroy(blocker, attacker, own)
+    gain = 0.78 * _worth(other_bp, other_dp) if kill else 0
+    loss = _worth(bp, dp) if lost else 0
+    return Exchange(loss - gain, kill, lost, spill)
+
+
 @dataclass(frozen=True)
 class Attacker:
     iid: int
@@ -238,27 +262,7 @@ class CombatPlanner:
             mandatory = engine.required_blockers(a, blocks)
             mask = sum(1 << slots[b.iid] for b in blocks)
             required = sum(1 << slots[b.iid] for b in mandatory)
-            exchanges = {}
-            bp = engine.effective_bp(a)
-            for b in blocks:
-                other_bp, other_dp = engine.effective_bp(b), engine.effective_dp(b)
-                android = "アンドロイド" in a.card.race_jp.split("|") and any(
-                    getattr(c.card, "pc03_android_battle_win", False) for c in own.field
-                )
-                override = (True, False) if android else second_override(a, b, engine.state)
-                if override is None:
-                    override = battle_outcome_override(a, b)
-                kill, lost = (bp >= other_bp, other_bp >= bp) if override is None else override
-                spill = (
-                    max(0, dp - other_dp)
-                    if kill and not lost and engine.has_keyword(a, Keyword.PENETRATE)
-                    else 0
-                )
-                kill = kill or engine._should_death_blow_destroy(a, b, own)
-                lost = lost or engine._should_death_blow_destroy(b, a, own)
-                gain = 0.78 * _worth(other_bp, other_dp) if kill else 0
-                loss = _worth(bp, dp) if lost else 0
-                exchanges[slots[b.iid]] = Exchange(loss - gain, kill, lost, spill)
+            exchanges = {slots[b.iid]: exchange(engine, a, b) for b in blocks}
             face = _face_damage(engine, rival, a, dp)
             restored = face if self.kai is None else _face_damage(without_kai, rival, a, dp)
             self.attackers.append(
@@ -358,3 +362,26 @@ class CombatPlanner:
                 self.depth,
             )
         return self.root
+
+    def losing_openers(self):
+        """Find one-sided losses with no compensating continuation over holding."""
+        risky = {
+            a.iid
+            for a in self.attackers
+            if any(
+                a.exchanges[j].loses_attacker and not a.exchanges[j].kills_blocker
+                for j in _hits(a.forced or a.blocks)
+            )
+        }
+        if not risky:
+            return set()
+        # On wide boards the search can stop before the last attacker. Don't
+        # suppress a real overload just because that last hit is out of view.
+        face = [a for a in self.attackers if a.can_face and a.face > 0 and a.blocks]
+        if len(face) > self.depth:
+            blockers = 0
+            for a in face:
+                blockers |= a.blocks
+            if len(face) > blockers.bit_count():
+                risky.difference_update(a.iid for a in face)
+        return risky.difference(plan.attacker for plan in self.plans() if plan.score >= 0)

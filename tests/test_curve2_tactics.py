@@ -8,7 +8,7 @@ from zz.ai_registry import resolve_battle_policy
 from zz.curve2.tactics import candidates
 from zz.decks import CARD_REGISTRY
 from zz.engine import Engine
-from zz.enums import AreaType, AttackTargetKind, Side, Step
+from zz.enums import AreaType, AttackTargetKind, Keyword, Side, Step
 from zz.forces import F_CHIRON, F_PHOENIX
 from zz.model import CardInstance, ForceInstance, GameState, Player
 
@@ -20,6 +20,9 @@ NOVA = "red_08_01_04_00"
 DUSKURSE = "colorless_08_02_01_02"
 DATA_ANALYSIS = "white_07_02_03_00"
 WHITE_MANA = "white_00_01_02_00"
+SIEGWURM = "red_04_01_04_01"
+ANDROS_LV2 = "purple_05_01_03_03"
+SAKURA = "green_05_01_03_01"
 
 
 def table(mana=0):
@@ -299,3 +302,132 @@ def test_spell_with_future_targets_survives_empty_field():
     legal = engine.legal_flash_actions(source.owner)
     with policy.view(engine, "choose_flash"):
         assert len(legal) == 2 and candidates(policy.policy, engine, legal, flash=True) == legal
+
+
+def test_forcing_a_losing_block_does_not_turn_it_into_a_good_attack():
+    engine, policy = table()
+    attacker = add(engine, 0, SIEGWURM)
+    blocker = add(engine, 1, ANDROS_LV2, bp=800)
+    assert engine.legal_blockers(attacker) == [blocker]
+    assert policy.choose(engine).kind == "end_turn"
+    assert not attacker.rested and not blocker.rested and not engine.triggers.has_pending()
+
+
+def test_two_real_attacks_into_two_larger_guards_despite_zero_dp_bodies():
+    engine, policy = table()
+    add(engine, 0, CHAMELEON)
+    add(engine, 0, "colorless_02_01_04_01")
+    add(engine, 0, SIEGWURM)
+    add(engine, 0, "red_05_01_03_00")
+    add(engine, 1, ANDROS_LV2, bp=900)
+    add(engine, 1, ANDROS_LV2, bp=800)
+    enemy = engine.state.opponent
+    engine.install_forces(enemy, [ForceInstance(F_PHOENIX, enemy, 2)])
+    legal = engine.legal_actions()
+    assert sum(a.kind == "attack" for a in legal) == 4
+    assert not any(a.kind == "attack" for a in choices(engine, policy))
+    with policy.view(engine, "choose"):
+        rows = policy.policy._actions(engine, legal)
+    assert not any(f.get("attack_multi_attacker_pressure_outnumbers_blockers") for _, f in rows)
+
+
+def test_low_life_is_not_lethal_if_every_attacker_can_be_stopped():
+    engine, policy = table()
+    engine.state.opponent.life = 3
+    small = add(engine, 0, SAKURA)
+    big = add(engine, 0, "green_06_02_02c_00", bp=800)
+    add(engine, 1, ANDROS_LV2, bp=800)
+    add(engine, 1, ANDROS, bp=600)
+    add(engine, 1, CHAMELEON)
+    assert engine.effective_dp(small) + engine.effective_dp(big) >= 3
+    assert [a.payload["attacker_iid"] for a in choices(engine, policy) if a.kind == "attack"] == [big.iid]
+
+
+def test_outnumbering_blockers_preserves_a_real_lethal_and_rechecks_when_a_guard_appears():
+    engine, policy = table()
+    engine.state.opponent.life = 1
+    a = add(engine, 0, SIEGWURM)
+    b = add(engine, 0, SIEGWURM)
+    add(engine, 1, ANDROS_LV2, bp=900)
+    assert policy.choose(engine).kind == "attack"
+    add(engine, 1, ANDROS_LV2, bp=800)
+    assert policy.choose(engine).kind == "end_turn"
+    assert not a.rested and not b.rested
+
+
+@pytest.mark.parametrize("keyword", [Keyword.DEATH_BLOW, Keyword.UNBLOCKABLE])
+def test_larger_bp_does_not_suppress_bypass_or_reciprocal_removal(keyword):
+    engine, policy = table()
+    attacker = add(engine, 0, SAKURA)
+    attacker.extra_keywords.append(keyword)
+    add(engine, 1, ANDROS_LV2, bp=800)
+    assert any(a.kind == "attack" for a in choices(engine, policy))
+
+
+def test_choose_a_winnable_forced_block_over_the_largest_enemy():
+    engine, policy = table()
+    attacker = add(engine, 0, "red_06_01_04_01")
+    add(engine, 1, ANDROS_LV2, bp=800)
+    small = add(engine, 1, "purple_03_02_02r_01")
+    assert any(a.kind == "attack" for a in choices(engine, policy))
+    target = engine.legal_attack_targets(attacker)[0]
+    engine.declare_attack(attacker, target)
+    assert engine.required_blockers(attacker, engine.legal_blockers(attacker)) == [small]
+
+
+@pytest.mark.parametrize("mana,viable", [(3, False), (4, True)])
+def test_losing_attack_can_be_saved_by_affordable_flash(mana, viable):
+    engine, policy = table(mana)
+    attacker = add(engine, 0, SIEGWURM)
+    guard = add(engine, 1, ANDROS_LV2, bp=800)
+    spell = add(engine, 0, "red_04_03_01_00", "hand")
+    before = engine.rng.getstate()
+    assert any(a.kind == "attack" for a in choices(engine, policy)) is viable
+    assert guard.bp == 800 and not guard.rested and not attacker.rested
+    assert spell in engine.state.active.hand and not any(c.rested for c in engine.state.active.base)
+    assert engine.rng.getstate() == before
+
+
+def test_a_heal_available_in_main_does_not_make_a_losing_attack_profitable():
+    engine, policy = table()
+    engine.state.active.life = 7
+    add(engine, 0, "green_06_02_02_00")
+    add(engine, 0, "green_00_01_00_00", "base")
+    heal = add(engine, 0, "green_01_03_02r_00", "hand")
+    add(engine, 1, ANDROS_LV2, bp=1000)
+    for _ in range(3):
+        add(engine, 1, CHAMELEON)
+    moves = choices(engine, policy)
+    assert any(a.kind == "play_card" and a.payload["iid"] == heal.iid for a in moves)
+    assert not any(a.kind == "attack" for a in moves)
+
+
+def test_attack_that_mills_the_opponent_still_has_a_payoff_against_a_larger_blocker():
+    engine, policy = table()
+    add(engine, 0, "blue_08_01_04_01")
+    add(engine, 1, ANDROS_LV2, bp=1700)
+    for _ in range(4):
+        add(engine, 1, CHAMELEON, "deck")
+    assert any(a.kind == "attack" for a in choices(engine, policy))
+    assert len(engine.state.opponent.deck) == 4
+
+
+def test_lethal_attack_trigger_fires_before_a_larger_blocker_can_stop_it():
+    engine, policy = table()
+    engine.state.opponent.life = 3
+    add(engine, 0, "colorless_010_02_01_00")
+    add(engine, 1, ANDROS_LV2, bp=1700)
+    assert any(a.kind == "attack" for a in choices(engine, policy))
+    assert engine.state.opponent.life == 3
+
+
+def test_wide_attack_wave_with_a_last_lethal_hit_beyond_search_depth():
+    engine, policy = table()
+    enemy = engine.state.opponent
+    enemy.life = 1
+    engine.install_forces(enemy, [ForceInstance(F_PHOENIX, enemy, 4), ForceInstance(F_CHIRON, enemy, 4)])
+    for _ in range(4):
+        add(engine, 0, SIEGWURM)
+    for _ in range(3):
+        add(engine, 1, ANDROS_LV2, bp=800)
+    assert any(a.kind == "attack" for a in choices(engine, policy))
