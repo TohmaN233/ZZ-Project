@@ -4,7 +4,7 @@ from typing import Any
 
 from zz.engine import LIFE_CAP
 from zz.enums import CardType, Color
-from zz.model import CardInstance, ForceInstance, Player
+from zz.model import CardInstance, ForceInstance, Player, mana_color_of
 from zz.web.assets import AssetIndex
 from zz.web.localization import card_japanese_ability, card_translation, force_translation
 
@@ -33,17 +33,10 @@ def _first(*values: object) -> str:
 
 
 def _current_mana_color(engine, ci: CardInstance) -> str:
-    mana_color_of = getattr(engine, "_mana_color_of", None)
-    if mana_color_of is not None:
-        return mana_color_of(ci).name
-    if ci.mana_color_override is not None:
-        return ci.mana_color_override.name
-    if ci.card.mana_color is not None:
-        return ci.card.mana_color.name
-    for color in ci.card.cost:
-        if color is not Color.COLORLESS:
-            return color.name
-    return Color.COLORLESS.name
+    mana_color_fn = getattr(engine, "_mana_color_of", None)
+    if mana_color_fn is not None:
+        return mana_color_fn(ci).name
+    return mana_color_of(ci).name
 
 
 def serialize_card(engine, ci: CardInstance, asset_index: AssetIndex,

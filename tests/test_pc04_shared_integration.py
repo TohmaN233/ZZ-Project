@@ -1266,3 +1266,32 @@ def test_asklepiooze_only_offers_trash_recovery_after_a_legal_sacrifice(can_sacr
     assert [option["cardIid"] for option in session.prompt["options"]] == [recovery.iid]
     assert session.choose(session.prompt["id"], session.prompt["options"][0]["id"])["error"] is None
     assert recovery in owner.hand and sacrifice in owner.trash
+
+
+@pytest.mark.parametrize("third_kind", ["field_minion", "swapped_token"])
+def test_pendragon_counts_field_minion_and_swapped_purple_mana_on_deploy(third_kind):
+    from zz.ai import PassOnlyPolicy
+    from zz.enums import CardType, Step
+    from zz.model import Card
+
+    engine, owner, opponent = game()
+    engine.set_policies(PassOnlyPolicy(), PassOnlyPolicy())
+    engine.state.step = Step.MANA
+    put(engine, owner, "purple_00_00_04_07", AreaType.BASE)
+    if third_kind == "field_minion":
+        put(engine, owner, "purple_01_01_04_01", AreaType.BASE)
+    else:
+        token_card = Card(id="mana_token", name_jp="無色マナ", name_en="Colorless Mana", type=CardType.MANA_TOKEN, cost={})
+        token = CardInstance(token_card, owner, iid=engine.state.allocate_iid(), area=AreaType.BASE)
+        token.mana_color_override = Color.PURPLE
+        owner.base.append(token)
+    pendragon = put(engine, owner, "purple_00_00_04_06", AreaType.HAND)
+    put(engine, owner, "purple_00_00_04_07", AreaType.DECK)
+    enemy = put(engine, opponent, "purple_01_01_04_01", AreaType.FIELD)
+    hand_before = len(owner.hand)
+
+    engine.play_to_base(pendragon)
+
+    assert pendragon in owner.base
+    assert enemy in opponent.trash
+    assert len(owner.hand) == hand_before

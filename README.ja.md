@@ -14,9 +14,9 @@
 
 ## インストール
 
-v0.8.0 では現在のカードプールで学習した最高難度 AI を更新し（従来より強く、より攻撃的）、一部カードのルールと対戦演出も修正しました。Windows 版のデッキはインストール先の `data/decks/` に保存し、従来のユーザー別フォルダーから既存ファイルを上書きせずに移行します。オンライン対戦では両プレイヤーとサーバーを同じバージョンにしてください。
+v0.8.1 では現在のカードプールで学習した最高難度 AI を更新し（従来より強く、より攻撃的）、一部カードのルールと対戦演出も修正しました。Windows 版のデッキはインストール先の `data/decks/` に保存し、従来のユーザー別フォルダーから既存ファイルを上書きせずに移行します。オンライン対戦では両プレイヤーとサーバーを同じバージョンにしてください。
 
-[Windows インストーラー](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.0/ZZ-Project-v0.8.0-Windows-Setup.exe) · [Linux ポータブル版](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.0/ZZ-Project-v0.8.0-Linux.tar.gz) · [ソースパッケージ](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.0/ZZ-Project-v0.8.0-source.zip) · [対戦サーバー](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.0/ZZ-Multiplayer-v0.8.0.tar.gz) · [SHA256 チェックサム](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.0/SHA256SUMS.txt)
+[Windows インストーラー](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.1/ZZ-Project-v0.8.1-Windows-Setup.exe) · [Linux ポータブル版](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.1/ZZ-Project-v0.8.1-Linux.tar.gz) · [ソースパッケージ](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.1/ZZ-Project-v0.8.1-source.zip) · [対戦サーバー](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.1/ZZ-Multiplayer-v0.8.1.tar.gz) · [SHA256 チェックサム](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.1/SHA256SUMS.txt)
 
 Windows ではインストーラー、Linux ではポータブル版、macOS のプレイヤーと開発者はソースパッケージを使用してください。詳しい手順は[インストールガイド](INSTALL.md)を参照してください。
 

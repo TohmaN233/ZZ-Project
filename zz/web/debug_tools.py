@@ -8,7 +8,7 @@ from zz.decks import is_catalog_card_id, is_user_deck_card_id, validate_forces
 from zz.engine import BASE_CAP, LIFE_CAP
 from zz.enums import AreaType, CardType, Color, Phase, Side, Step
 from zz.forces import ALL_FORCES
-from zz.model import Card, CardInstance, ForceInstance
+from zz.model import Card, CardInstance, ForceInstance, mana_color_of
 from zz.transformations import is_transformed_card_id
 
 
@@ -206,16 +206,7 @@ def _mana_token(session, owner, area: AreaType = AreaType.BASE) -> CardInstance:
 
 
 def _debug_mana_color_of(ci: CardInstance) -> Color:
-    if ci.mana_color_override is not None:
-        return ci.mana_color_override
-    if ci.card.type is CardType.MANA_TOKEN:
-        return Color.COLORLESS
-    if ci.card.mana_color is not None:
-        return ci.card.mana_color
-    for color in ci.card.cost:
-        if color is not Color.COLORLESS:
-            return color
-    return Color.COLORLESS
+    return mana_color_of(ci)
 
 
 def _cooperation_colors(card: Card) -> list[Color]:

@@ -1,3 +1,31 @@
+# v0.8.1 - Mana Color Condition Fix
+
+## 简体中文
+
+- 修复 `騎士王蛇ペンドラゴン`（`purple_00_00_04_06`）配置时统计紫 Mana 漏算退回 Base 的紫色 Field Minion 与换色紫 Mana 的问题，并同步修复 PC01 / PC03 / PC04 与引擎中同类 Mana/卡牌颜色判断漏查 `printed_color` 或绕过 `_mana_color_of` 的问题。
+- 包含 v0.8.0 更新的基于当前完整卡池训练的最高难度 AI 及全部规则与演出修复。
+- 联机双方和服务器需要使用 v0.8.1。
+
+## 日本語
+
+- `騎士王蛇ペンドラゴン`（`purple_00_00_04_06`）の【配置時】紫マナ枚数判定で、ベースにある紫のフィールドミニオンや色変更されたマナが数えられない不具合および、PC01 / PC03 / PC04・エンジン内の同種のマナ色・カード色判定漏れを修正しました。
+- v0.8.0 で更新された現行カードプール学習済みの最高難度 AI および各種ルール・演出修正を含みます。
+- オンライン対戦では両プレイヤーとサーバーを v0.8.1 に更新してください。
+
+## English
+
+- Fixed `The KnightSnake Pendragon` (`purple_00_00_04_06`) failing to count purple Field Minions in Base or color-swapped Purple Mana on placement, and fixed similar mana/card color checks across PC01, PC03, PC04, and the engine that skipped `printed_color` or `_mana_color_of`.
+- Includes the v0.8.0 upgraded full-card-pool High-difficulty AI and rules/UI fixes.
+- Both online clients and the server need v0.8.1.
+
+## Downloads
+
+- [Windows installer](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.1/ZZ-Project-v0.8.1-Windows-Setup.exe)
+- [Linux portable bundle](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.1/ZZ-Project-v0.8.1-Linux.tar.gz)
+- [Source package](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.1/ZZ-Project-v0.8.1-source.zip)
+- [Self-hosted multiplayer server](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.1/ZZ-Multiplayer-v0.8.1.tar.gz)
+- [SHA256 checksums](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.1/SHA256SUMS.txt)
+
 # v0.8.0 - Upgraded High-Difficulty AI
 
 ## 简体中文

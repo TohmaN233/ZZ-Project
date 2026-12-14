@@ -199,6 +199,28 @@ class ForceInstance:
         return clone
 
 
+def card_color(card: Card) -> Color:
+    """Authoritative intrinsic color of a Card definition."""
+    if getattr(card, "printed_color", None) is not None:
+        return card.printed_color
+    if getattr(card, "mana_color", None) is not None:
+        return card.mana_color
+    for color in getattr(card, "cost", ()):
+        if color is not Color.COLORLESS:
+            return color
+    return Color.COLORLESS
+
+
+def mana_color_of(ci: CardInstance) -> Color:
+    """Authoritative mana color produced by a CardInstance (respecting HR2 override)."""
+    override = getattr(ci, "mana_color_override", None)
+    if override is not None:
+        return override
+    if getattr(ci.card, "type", None) is CardType.MANA_TOKEN:
+        return Color.COLORLESS
+    return card_color(ci.card)
+
+
 @dataclass
 class Player:
     name: str

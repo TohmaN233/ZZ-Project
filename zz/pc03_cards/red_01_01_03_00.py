@@ -4,7 +4,7 @@ from typing import Any
 
 from zz.effects import EffectSpec, EffectTiming
 from zz.enums import AreaType, AttackTargetKind, CardType, Color
-from zz.model import CardInstance, Context, Player
+from zz.model import CardInstance, Context, Player, mana_color_of
 from zz.pc01 import _card_from_row
 
 
@@ -16,7 +16,7 @@ def _has_red_or_neutral_evoker_mana(source: CardInstance) -> bool:
     return any(
         mana.card.type is CardType.B_MINION
         and EVOKER_RACE in mana.card.race_jp.split("|")
-        and (mana.mana_color_override or mana.card.mana_color) in {Color.RED, Color.COLORLESS}
+        and mana_color_of(mana) in {Color.RED, Color.COLORLESS}
         for mana in source.owner.base
     )
 

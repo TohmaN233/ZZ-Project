@@ -4,6 +4,7 @@ from typing import Any
 
 from zz.effects import EffectTiming, build_effect
 from zz.enums import CardType, Color
+from zz.model import mana_color_of
 from zz.pc01 import _card_from_row
 
 
@@ -13,7 +14,7 @@ CARD_ID = "blue_01_01_03_00"
 def _has_blue_or_colorless_evoker_mana(source: Any, _state: Any, _ctx: Any) -> bool:
     return any(
         mana.card.type is CardType.B_MINION
-        and mana.card.mana_color in (Color.BLUE, Color.COLORLESS)
+        and mana_color_of(mana) in (Color.BLUE, Color.COLORLESS)
         and "エヴォーカ" in mana.card.race_jp
         for mana in source.owner.base
     )

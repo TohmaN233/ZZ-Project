@@ -8,7 +8,8 @@ from zz.enums import AreaType, CardType, Color, Keyword, Phase, Side, Step, Trig
 from zz import keyword_rules
 from zz.effects import TEAM_ARMOR_FLAG, EffectTiming, EffectSpec, StatusPolarity, effect_once_per_turn_used
 from zz.model import (Action, AttackTarget, Card, CardInstance, Context,
-                       ForceInstance, GameState, MagicCastFrame, Player)
+                       ForceInstance, GameState, MagicCastFrame, Player,
+                       card_color, mana_color_of)
 from zz.triggers import TriggerRegistry
 
 
@@ -1828,19 +1829,7 @@ class Engine:
 
     def _mana_color_of(self, ci: CardInstance) -> Color:
         """Color this base card produces. Mana-token is colorless. HR2 override consulted."""
-        if ci.mana_color_override is not None:
-            return ci.mana_color_override
-        if ci.card.type is CardType.MANA_TOKEN:
-            return Color.COLORLESS
-        if ci.card.printed_color is not None:
-            return ci.card.printed_color
-        if ci.card.mana_color is not None:
-            return ci.card.mana_color
-        # primary color = first non-colorless in cost
-        for c in ci.card.cost:
-            if c is not Color.COLORLESS:
-                return c
-        return Color.COLORLESS
+        return mana_color_of(ci)
 
     def grant_movement_right(self, player: Player, amount: int = 1) -> None:
         if amount <= 0:
@@ -2519,7 +2508,7 @@ class Engine:
             ctx = Context(controller=active, source=ci)
             frame = self._begin_magic_cast(ci, ctx)
             active.flags.add("cast_magic_this_turn")
-            if ci.card.mana_color is Color.BLUE or Color.BLUE in ci.card.cost:
+            if self._card_color(ci.card) is Color.BLUE:
                 active.flags.add("cast_blue_magic_this_turn")
             if resolve_source_effects:
                 self._resolve_magic_source(frame)
@@ -4351,7 +4340,7 @@ class Engine:
                 ctx = Context(controller=player, source=ci)
                 frame = self._begin_magic_cast(ci, ctx)
                 player.flags.add("cast_magic_this_turn")
-                if ci.card.mana_color is Color.BLUE or Color.BLUE in ci.card.cost:
+                if self._card_color(ci.card) is Color.BLUE:
                     player.flags.add("cast_blue_magic_this_turn")
                 self._resolve_magic_source(frame)
                 frame.dispatching = False
@@ -5450,14 +5439,7 @@ class Engine:
         return True
 
     def _card_color(self, card: Card) -> Color:
-        if card.printed_color is not None:
-            return card.printed_color
-        if card.mana_color is not None:
-            return card.mana_color
-        for color in card.cost:
-            if color is not Color.COLORLESS:
-                return color
-        return Color.COLORLESS
+        return card_color(card)
 
     def _color_value(self, color: Color | str | None) -> Color | None:
         if color is None or isinstance(color, Color):

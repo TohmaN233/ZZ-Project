@@ -7,7 +7,7 @@ from typing import Any, Callable, Iterable
 from zz.cards import CARD_REGISTRY, register
 from zz.effects import EffectSpec, EffectTiming, build_effect
 from zz.enums import AreaType, AttackTargetKind, CardType, Color, Keyword, Step, TriggerTiming
-from zz.model import AttackTarget, Card, CardInstance, Context, ForceInstance, Player
+from zz.model import AttackTarget, Card, CardInstance, Context, ForceInstance, Player, card_color
 from zz.pc01 import DEFAULT_CARD_TSV, _card_from_row
 
 
@@ -66,11 +66,7 @@ def _opponent(state: Any, player: Player) -> Player:
 
 
 def _card_color(card: Card) -> Color:
-    if card.printed_color is not None:
-        return card.printed_color
-    if card.mana_color is not None:
-        return card.mana_color
-    return next((color for color in card.cost if color is not Color.COLORLESS), Color.COLORLESS)
+    return card_color(card)
 
 
 def _total_cost(card: Card) -> int:

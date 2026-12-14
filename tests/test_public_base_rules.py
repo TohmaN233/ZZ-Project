@@ -259,3 +259,45 @@ def test_token_pushed_to_full_base_disappears_without_replacing_any_mana():
     assert session.engine.move_target_to_base_asking_owner(token)
     assert token not in owner.removed and token not in owner.field
     assert {card.iid for card in owner.base} == existing
+
+
+def test_unified_card_and_mana_color_helpers_cover_full_catalog():
+    from zz.cards import CARD_REGISTRY
+    from zz.enums import Color
+    from zz.model import card_color, mana_color_of
+    from zz.pc01 import _is_card_color, _mana_color_of
+
+    session, owner = lab("purple_00_00_04_06", zone="hand")
+    engine = session.engine
+    for card in CARD_REGISTRY.values():
+        expected = card_color(card)
+        assert engine._card_color(card) is expected
+        assert _is_card_color(card, expected)
+        ci = CardInstance(card, owner, iid=engine.state.allocate_iid(), area=AreaType.BASE)
+        assert mana_color_of(ci) is expected
+        assert engine._mana_color_of(ci) is expected
+        assert _mana_color_of(ci) is expected
+        ci.mana_color_override = Color.PURPLE
+        assert mana_color_of(ci) is Color.PURPLE
+        assert engine._mana_color_of(ci) is Color.PURPLE
+
+    token = CardInstance(Card("mana_token", "無色マナ", "Colorless Mana", CardType.MANA_TOKEN, cost={}), owner,
+                         iid=engine.state.allocate_iid(), area=AreaType.BASE)
+    assert mana_color_of(token) is Color.COLORLESS
+    token.mana_color_override = Color.RED
+    assert mana_color_of(token) is Color.RED
+
+
+def test_card_modules_do_not_bypass_unified_mana_color_helper():
+    import ast
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1] / "zz"
+    offenders: list[str] = []
+    for pack_dir in sorted(root.glob("*_cards")):
+        for path in sorted(pack_dir.glob("*.py")):
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Attribute) and node.attr == "mana_color":
+                    offenders.append(f"{path.relative_to(root.parent)}:{node.lineno}")
+    assert not offenders, f"Card modules must use mana_color_of() instead of direct .mana_color: {offenders}"

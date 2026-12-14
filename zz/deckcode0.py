@@ -3,7 +3,7 @@ from __future__ import annotations
 from zz.cards import CARD_REGISTRY, register
 from zz.effects import EffectSpec, EffectTiming, build_effect
 from zz.enums import AreaType, CardType, Color, Keyword
-from zz.model import Card, CardInstance, Context
+from zz.model import Card, CardInstance, Context, mana_color_of
 
 
 def _cost(total: int, color: Color | None = None, colored: int = 0) -> dict[Color, int]:
@@ -253,11 +253,7 @@ def _wallace_aura(source: CardInstance, target: CardInstance, state) -> tuple[in
 def _pelchelsea_aura(source: CardInstance, target: CardInstance, state) -> tuple[int, int]:
     if target is not source:
         return 0, 0
-    eng = getattr(state, "engine", None)
-    if eng is None:
-        green_mana = sum(1 for card in source.owner.base if card.card.mana_color is Color.GREEN)
-    else:
-        green_mana = sum(1 for card in source.owner.base if eng._mana_color_of(card) is Color.GREEN)
+    green_mana = sum(1 for card in source.owner.base if mana_color_of(card) is Color.GREEN)
     if green_mana >= 4:
         return 200, 1
     return 0, 0

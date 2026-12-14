@@ -7,7 +7,7 @@ from pathlib import Path
 from zz.cards import CARD_REGISTRY, register
 from zz.effects import EffectSpec, EffectTiming, build_effect
 from zz.enums import AreaType, AttackTargetKind, CardType, Color, Keyword
-from zz.model import Card, CardInstance, Context, ForceInstance, Player
+from zz.model import Card, CardInstance, Context, ForceInstance, Player, card_color, mana_color_of
 from zz.keyword_rules import cooperation_requirement
 
 
@@ -167,15 +167,7 @@ def _own_turn_start(ci: CardInstance, state, ctx: Context) -> bool:
 
 
 def _mana_color_of(ci: CardInstance) -> Color:
-    override = getattr(ci, "mana_color_override", None)
-    if override is not None:
-        return override
-    if ci.card.mana_color is not None:
-        return ci.card.mana_color
-    for color in ci.card.cost:
-        if color is not Color.COLORLESS:
-            return color
-    return Color.COLORLESS
+    return mana_color_of(ci)
 
 
 def _own_color_mana_count(ci: CardInstance, color: Color) -> int:
@@ -511,9 +503,7 @@ def _is_own_turn(source: CardInstance, state) -> bool:
 
 
 def _is_card_color(card, color: Color) -> bool:
-    if card.mana_color is not None:
-        return card.mana_color is color
-    return color in card.cost
+    return card_color(card) is color
 
 
 def _other_own_field_minion(source: CardInstance, target: CardInstance) -> bool:

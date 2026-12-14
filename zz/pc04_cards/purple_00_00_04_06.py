@@ -4,7 +4,7 @@ from typing import Any
 
 from zz.effects import EffectSpec, EffectTiming
 from zz.enums import AreaType, CardType, Color, Keyword
-from zz.model import CardInstance, Context
+from zz.model import CardInstance, Context, mana_color_of
 from zz.pc01 import _card_from_row
 
 
@@ -19,7 +19,7 @@ def _self_placed_with_three_purple_mana(
     return (
         ctx.source is source
         and source.area is AreaType.BASE
-        and sum(mana.card.mana_color is Color.PURPLE for mana in source.owner.base) >= 3
+        and sum(mana_color_of(mana) is Color.PURPLE for mana in source.owner.base) >= 3
     )
 
 

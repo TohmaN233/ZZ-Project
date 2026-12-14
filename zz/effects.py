@@ -1557,14 +1557,9 @@ def _owner_has_card(owner: Any, card_id: str) -> bool:
 
 
 def _card_color(card: Any) -> Color | None:
-    if getattr(card, "printed_color", None) is not None:
-        return card.printed_color
-    if getattr(card, "mana_color", None) is not None:
-        return card.mana_color
-    for color in getattr(card, "cost", {}):
-        if color is not Color.COLORLESS:
-            return color
-    return Color.COLORLESS
+    from zz.model import card_color
+
+    return card_color(card)
 
 
 def _card_type_from_value(value: CardType | str | None) -> CardType | None:

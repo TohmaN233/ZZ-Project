@@ -6,7 +6,7 @@ from typing import Any
 from zz.cards import CARD_REGISTRY
 from zz.effects import EffectSpec, EffectTiming
 from zz.enums import AreaType, Color
-from zz.model import CardInstance, Context
+from zz.model import CardInstance, Context, mana_color_of
 from zz.pc01 import _card_from_row
 
 
@@ -22,18 +22,8 @@ _ANJU_FORMS = {
 }
 
 
-def _card_color(card) -> Color:
-    if card.printed_color is not None:
-        return card.printed_color
-    if card.mana_color is not None:
-        return card.mana_color
-    return next((color for color in card.cost if color is not Color.COLORLESS), Color.COLORLESS)
-
-
 def _mana_color(mana: CardInstance) -> Color:
-    if mana.mana_color_override is not None:
-        return mana.mana_color_override
-    return _card_color(mana.card)
+    return mana_color_of(mana)
 
 
 def _self_blessed(source, state, ctx: Context) -> bool:

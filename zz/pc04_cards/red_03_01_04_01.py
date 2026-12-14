@@ -4,7 +4,7 @@ from typing import Any
 
 from zz.effects import EffectTiming, build_effect
 from zz.enums import AreaType, CardType, Color
-from zz.model import CardInstance, Context
+from zz.model import CardInstance, Context, mana_color_of
 from zz.pc01 import _card_from_row
 
 
@@ -16,7 +16,7 @@ def _has_red_evoker_mana(source: CardInstance) -> bool:
     return any(
         mana.area is AreaType.BASE
         and mana.card.type in (CardType.B_MINION, CardType.F_MINION)
-        and mana.card.printed_color is Color.RED
+        and mana_color_of(mana) is Color.RED
         and EVOKER_RACE in mana.card.race_jp.split("|")
         for mana in source.owner.base
     )
