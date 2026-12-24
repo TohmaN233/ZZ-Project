@@ -1,6 +1,6 @@
 {
   "kind": "zz_public_release_manifest_v2",
-  "releaseVersion": "0.8.2",
+  "releaseVersion": "0.8.3",
   "sourceWorkspace": "clean_runtime_release_v2",
   "currentCardPacks": [
     "basic",
@@ -33,7 +33,7 @@
     }
   ],
   "windowsInstaller": {
-    "filename": "ZZ-Project-v0.8.2-Windows-Setup.exe",
+    "filename": "ZZ-Project-v0.8.3-Windows-Setup.exe",
     "contains": [
       "Electron desktop client",
       "frozen Python web server with EX03 and PC04 FORBIDDEN card content",
@@ -44,12 +44,10 @@
     "privateData": "data/codeman_ai, ai_challenges, training traces, and local training actors are excluded",
     "training": "source package only; optional CUDA/PyTorch training dependencies are not bundled",
     "asserts": "external sibling directory next to ZZ-Project.exe",
-    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.2/ZZ-Project-v0.8.2-Windows-Setup.exe",
-    "bytes": 161262868,
-    "sha256": "D04BDC8FE9390F0F0B29E05F441B3CBC160BA52621CE9F104D9A09C57DCB978A"
+    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-Windows-Setup.exe"
   },
   "linuxBundle": {
-    "filename": "ZZ-Project-v0.8.2-Linux.tar.gz",
+    "filename": "ZZ-Project-v0.8.3-Linux.tar.gz",
     "contains": [
       "portable Linux source/runtime bundle",
       "launch-electron.sh with private runtime bootstrap"
@@ -57,9 +55,7 @@
     "firstLaunch": "extract and run ./launch-electron.sh; Node.js, Electron and Python runtime are prepared in the user cache",
     "asserts": "external asserts directory at the bundle root",
     "training": "source package only; optional CUDA/PyTorch training dependencies are not bundled",
-    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.2/ZZ-Project-v0.8.2-Linux.tar.gz",
-    "bytes": 23738157,
-    "sha256": "4D37CF1B748D56083C83D1280A89C68A77F91E5A875554E4625FF5E97236C9D9"
+    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-Linux.tar.gz"
   },
   "externalAssetPack": {
     "archive": "asserts.7z",
@@ -121,31 +117,27 @@
     "large media assets stored in the external asset pack",
     "local deck screenshot corpus and OCR working files"
   ],
-  "releaseStatus": "published",
+  "releaseStatus": "prepared",
   "sourcePackage": {
-    "filename": "ZZ-Project-v0.8.2-source.zip",
+    "filename": "ZZ-Project-v0.8.3-source.zip",
     "contains": [
       "current product source, build tools and deployment examples",
       "focused tests and PC02R, EX02C and PC03 semantic scenarios",
       "public runtime models and public Windows rebuild checkpoint"
     ],
-    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.2/ZZ-Project-v0.8.2-source.zip",
-    "bytes": 41174195,
-    "sha256": "17E3D289B1E3FB231F7426B6E25BCA303A606B5B6E87CDFD2062632E4C77F2C1"
+    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-source.zip"
   },
   "multiplayerServer": {
-    "filename": "ZZ-Multiplayer-v0.8.2.tar.gz",
+    "filename": "ZZ-Multiplayer-v0.8.3.tar.gz",
     "contains": [
       "authoritative multiplayer server with EX03 and PC04 FORBIDDEN card content",
       "public card data, translations, rules and deployment examples"
     ],
     "excluded": "desktop UI, media assets, AI model files and private training data",
-    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.2/ZZ-Multiplayer-v0.8.2.tar.gz",
-    "bytes": 933301,
-    "sha256": "293C1217EF7E62C26D4DDDF00E8AAFEBD0FFD8C0C336872043179BE55EF00993"
+    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Multiplayer-v0.8.3.tar.gz"
   },
   "artifactIntegrity": "SHA256SUMS.txt distributed beside the release artifacts",
-  "releasePage": "https://github.com/TohmaN233/ZZ-Project/releases/tag/v0.8.2",
-  "checksumUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.2/SHA256SUMS.txt",
-  "releaseSummary": "The High-difficulty AI considers available blockers, follow-up attacks and Flash effects to avoid losing attackers without a payoff. Model weights and card rules are unchanged."
+  "releasePage": "https://github.com/TohmaN233/ZZ-Project/releases/tag/v0.8.3",
+  "checksumUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/SHA256SUMS.txt",
+  "releaseSummary": "Exposes God View and AI vs AI directly in the Game Lobby without Developer Mode and fixes responsive layout clipping in smaller desktop windows. Card rules and AI model weights are unchanged."
 }

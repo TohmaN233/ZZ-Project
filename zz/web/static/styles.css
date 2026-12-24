@@ -122,7 +122,7 @@ button:disabled {
 
 .app {
   height: 100vh;
-  min-height: 760px;
+  min-height: 0;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
 }
@@ -135,7 +135,7 @@ button:disabled {
 .topbar {
   min-height: 46px;
   display: grid;
-  grid-template-columns: minmax(250px, 0.86fr) minmax(280px, 1fr) auto;
+  grid-template-columns: minmax(200px, 0.86fr) minmax(220px, 1fr) minmax(0, auto);
   gap: 10px;
   align-items: center;
   padding: 7px 14px;
@@ -238,7 +238,7 @@ button:disabled {
   position: relative;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(720px, 1fr) max(330px, 27vw);
+  grid-template-columns: minmax(0, 1fr) max(300px, 27vw);
   grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
   grid-template-areas:
     "arena opponent"
@@ -271,7 +271,7 @@ button:disabled {
   min-height: 0;
   height: 100%;
   display: grid;
-  grid-template-columns: 70px minmax(0, 1fr) 70px;
+  grid-template-columns: minmax(54px, 70px) minmax(0, 1fr) minmax(54px, 70px);
   --cockpit-identity-min: 118px;
   grid-template-rows: minmax(var(--cockpit-identity-min), 1fr) auto auto;
   grid-template-areas:
@@ -295,9 +295,108 @@ button:disabled {
   overflow: visible;
 }
 
+@media (min-width: 981px) and (max-width: 1320px) {
+  .topbar {
+    grid-template-columns: minmax(150px, 0.5fr) minmax(140px, 0.7fr) minmax(0, auto);
+    gap: 6px;
+    padding: 5px 10px;
+  }
+
+  .topbar .brand {
+    gap: 6px;
+    font-size: 13px;
+    overflow: hidden;
+  }
+
+  .topbar .brand.duel-brand {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+  }
+
+  .topbar .brand-logo {
+    max-width: 100%;
+    height: clamp(22px, 2.2vw, 32px);
+  }
+
+  .topbar .brand.duel-brand .brand-logo {
+    height: 22px;
+  }
+
+  .topbar .duel-status-meta {
+    font-size: 11px;
+    line-height: 1.1;
+    min-height: 14px;
+    gap: 6px;
+  }
+
+  .topbar .controls {
+    gap: 4px;
+  }
+
+  .topbar .controls button,
+  .topbar .controls select {
+    min-height: 28px;
+    padding: 4px 6px;
+    font-size: 12px;
+  }
+
+  .topbar .language-switch select {
+    min-width: 72px;
+    padding: 4px 6px;
+  }
+
+  .topbar .topbar-bgm-control select {
+    width: min(124px, 13vw);
+    padding: 4px 6px;
+  }
+}
+
+@media (min-width: 981px) and (max-width: 1120px) {
+  .cockpit-hud {
+    grid-template-columns: minmax(48px, 60px) minmax(0, 1fr) minmax(44px, 56px);
+  }
+
+  .cockpit-hud .avatar {
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .cockpit-hud .avatar-ring {
+    width: 44px;
+    height: 44px;
+  }
+
+  .cockpit-hud .avatar-ring span {
+    font-size: 20px;
+  }
+}
+
 @media (min-width: 981px) and (max-height: 850px) {
+  .cockpit.top .cockpit-hud,
   .cockpit.bottom .cockpit-hud {
     --cockpit-identity-min: 58px;
+  }
+}
+
+@media (min-width: 981px) and (max-height: 760px) {
+  .cockpit-deck-dock {
+    transform: translate(2px, 0);
+  }
+
+  .cockpit-trash-dock .trash-zone {
+    gap: 2px;
+    padding: 3px;
+  }
+
+  .cockpit-trash-dock .trash-title {
+    font-size: 9px;
+  }
+
+  .cockpit-trash-dock .trash-stack {
+    width: 38px;
+    height: 50px;
+    min-height: 50px;
   }
 }
 
@@ -781,7 +880,9 @@ button:disabled {
 
 .force {
   position: relative;
-  width: 150px;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 150px;
   min-height: 44px;
   display: grid;
   grid-template-columns: 34px minmax(0, 1fr) auto;
@@ -791,7 +892,6 @@ button:disabled {
   border-radius: 7px;
   padding: 5px;
   background: rgba(3, 8, 12, 0.62);
-  flex: 0 0 150px;
   cursor: zoom-in;
 }
 
@@ -889,7 +989,7 @@ button:disabled {
   isolation: isolate;
   min-height: 0;
   display: grid;
-  grid-template-rows: minmax(72px, 0.42fr) minmax(150px, 1fr) minmax(150px, 1fr) minmax(72px, 0.46fr);
+  grid-template-rows: minmax(54px, 0.42fr) minmax(110px, 1fr) minmax(110px, 1fr) minmax(54px, 0.46fr);
   gap: 4px;
   border: 1px solid rgba(50, 213, 200, 0.42);
   border-radius: 10px;
@@ -6661,6 +6761,12 @@ button.end-turn-action {
   gap: 10px;
 }
 
+@media (max-width: 1120px) {
+  .lobby-launch-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .lobby-launch-strip .opponent-deck-picker,
 .lobby-launch-strip .opponent-ai-picker {
   max-width: none;
@@ -7207,6 +7313,10 @@ button.end-turn-action {
   }
 
   .deck-manager-grid .saved-deck-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .deck-builder-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }

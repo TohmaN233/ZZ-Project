@@ -1,3 +1,31 @@
+# v0.8.3 - Duel Modes and Responsive Layout
+
+## 简体中文
+
+- **模式入口调整**：游戏大厅现直接开放上帝视角（`god`，用于自己测试左手打右手）和 `AI vs AI` 模式，不再受开发者模式开关限制。`DEBUG` 调试面板与 `/api/debug/*` 接口仍保留在开发者模式内。
+- **窗口自适应修复**：消除桌面端 `981px~1075px` 宽及 `< 760px` 高时的裁切问题，优化窄高窗口下的顶栏、棋盘、手牌、Force 槽位与弃牌/卡组布局，并补齐大厅启动条 `<= 1120px` 及卡组编辑器 `<= 980px` 的换行/单列适配。
+- 本次更新不改变卡牌规则和 AI 模型权重。联机双方和服务器需使用 v0.8.3。
+
+## 日本語
+
+- **対戦モードの開放**：ゲームロビーで神視点（`god`、一人二役のテスト用）と `AI vs AI` を開発者モードなしで直接選択できるようにしました。`DEBUG` パネルと `/api/debug/*` は引き続き開発者モード専用です。
+- **レスポンシブ表示の修正**：デスクトップの `981px〜1075px` 幅および `760px` 未満の高さで画面が切れる問題を解消し、狭い・低いウィンドウでの上部バー、盤面、手札、Force、トラッシュ／デッキ配置、ロビー起動欄（`<= 1120px`）およびデッキ構築画面（`<= 980px`）の折り返しを調整しました。
+- カードルールおよび AI モデルの重みに変更はありません。オンライン対戦では両プレイヤーとサーバーを v0.8.3 に更新してください。
+
+## English
+
+- **Lobby battle modes**: God View (`god`, for testing both sides yourself) and `AI vs AI` are now directly available in the Game Lobby without enabling Developer Mode. The `DEBUG` panel and `/api/debug/*` endpoints remain gated by Developer Mode.
+- **Responsive layout fixes**: Fixed desktop clipping between `981px` and `1075px` wide and below `760px` tall. Tuned compact topbar, duel board, Force cards, deck/trash docks, lobby launch strip (`<= 1120px`), and deck-builder stacking (`<= 980px`).
+- Card rules and AI model weights are unchanged. Both online clients and the server need v0.8.3.
+
+## Downloads
+
+- [Windows installer](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-Windows-Setup.exe)
+- [Linux portable bundle](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-Linux.tar.gz)
+- [Source package](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-source.zip)
+- [Self-hosted multiplayer server](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Multiplayer-v0.8.3.tar.gz)
+- [SHA256 checksums](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/SHA256SUMS.txt)
+
 # v0.8.2 - High-Difficulty AI Combat Decisions
 
 ## 简体中文

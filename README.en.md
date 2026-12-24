@@ -14,9 +14,9 @@ An unofficial, non-commercial desktop recreation of ZENONZARD and an AI experime
 
 ## Installation
 
-v0.8.2 improves how the High-difficulty AI chooses when to attack and which opponent to force into a block. It makes fewer costly attacks into stronger defenders. The Windows build stores decks in `data/decks/` inside the installation directory and migrates legacy per-user decks without overwriting existing files. Both online clients and the server must use matching versions.
+v0.8.3 makes God View and AI vs AI directly available in the Game Lobby without Developer Mode, and fixes responsive layout clipping in smaller desktop windows. The Windows build stores decks in `data/decks/` inside the installation directory and migrates legacy per-user decks without overwriting existing files. Both online clients and the server must use matching versions.
 
-[Windows installer](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.2/ZZ-Project-v0.8.2-Windows-Setup.exe) · [Linux portable bundle](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.2/ZZ-Project-v0.8.2-Linux.tar.gz) · [Source package](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.2/ZZ-Project-v0.8.2-source.zip) · [Self-hosted multiplayer server](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.2/ZZ-Multiplayer-v0.8.2.tar.gz) · [SHA256 checksums](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.2/SHA256SUMS.txt)
+[Windows installer](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-Windows-Setup.exe) · [Linux portable bundle](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-Linux.tar.gz) · [Source package](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-source.zip) · [Self-hosted multiplayer server](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Multiplayer-v0.8.3.tar.gz) · [SHA256 checksums](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/SHA256SUMS.txt)
 
 Windows players should use the installer, Linux players the portable package, and macOS players and developers the source package. See the [installation guide](INSTALL.md) for complete steps.
 

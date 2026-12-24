@@ -3771,16 +3771,11 @@ function selectedBattlePayload() {
 }
 
 function launchModeOptions() {
-  const modes = [
+  return [
     { id: "human-vs-ai", label: t("modeHumanAi") },
+    { id: "god", label: t("modeGod") },
+    { id: "ai-vs-ai", label: t("modeAiVsAi") },
   ];
-  if (devModeEnabled()) {
-    modes.push(
-      { id: "god", label: t("modeGod") },
-      { id: "ai-vs-ai", label: t("modeAiVsAi") },
-    );
-  }
-  return modes;
 }
 
 function currentLaunchMode() {

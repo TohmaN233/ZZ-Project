@@ -2,9 +2,9 @@
 
 [Chinese overview](README.md) | [日本語 overview](README.ja.md) | [English overview](README.en.md)
 
-## Current release: v0.8.2
+## Current release: v0.8.3
 
-The v0.8.2 package links below target its [GitHub Releases page](https://github.com/TohmaN233/ZZ-Project/releases/tag/v0.8.2).
+The v0.8.3 package links below target its [GitHub Releases page](https://github.com/TohmaN233/ZZ-Project/releases/tag/v0.8.3).
 See [PUBLIC_RELEASE_MANIFEST.json](PUBLIC_RELEASE_MANIFEST.json) for package
 sizes and SHA-256 values. The Windows build stores decks in
 `<installation directory>/data/decks/` and migrates decks from the legacy
@@ -57,11 +57,11 @@ location. Changing the published archive requires updating
 
 Download the package for your platform:
 
-- [ZZ-Project-v0.8.2-Windows-Setup.exe](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.2/ZZ-Project-v0.8.2-Windows-Setup.exe)
-- [ZZ-Project-v0.8.2-Linux.tar.gz](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.2/ZZ-Project-v0.8.2-Linux.tar.gz)
-- [ZZ-Project-v0.8.2-source.zip](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.2/ZZ-Project-v0.8.2-source.zip)
-- [ZZ-Multiplayer-v0.8.2.tar.gz](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.2/ZZ-Multiplayer-v0.8.2.tar.gz)
-- [SHA256SUMS.txt](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.2/SHA256SUMS.txt)
+- [ZZ-Project-v0.8.3-Windows-Setup.exe](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-Windows-Setup.exe)
+- [ZZ-Project-v0.8.3-Linux.tar.gz](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-Linux.tar.gz)
+- [ZZ-Project-v0.8.3-source.zip](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-source.zip)
+- [ZZ-Multiplayer-v0.8.3.tar.gz](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Multiplayer-v0.8.3.tar.gz)
+- [SHA256SUMS.txt](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/SHA256SUMS.txt)
 
 - **Windows players:** use the installable desktop package. It includes
   Electron, the frozen Python server, the EX03 and PC04 rules runtime, the current
@@ -86,7 +86,7 @@ Download the package for your platform:
 
 ## 3. Windows installer
 
-Run the v0.8.2 Windows installer. Python,
+Run the v0.8.3 Windows installer. Python,
 Node.js, and `npm install` are not required. Start the installed game from the
 Start menu or the desktop shortcut.
 
@@ -128,11 +128,11 @@ installation directory.
 
 ## 4. Linux portable bundle
 
-Extract the v0.8.2 Linux bundle and run:
+Extract the v0.8.3 Linux bundle and run:
 
 ```bash
-tar -xzf ZZ-Project-v0.8.2-Linux.tar.gz
-cd ZZ-Project-v0.8.2
+tar -xzf ZZ-Project-v0.8.3-Linux.tar.gz
+cd ZZ-Project-v0.8.3
 ./launch-electron.sh --check
 ./launch-electron.sh
 ```
@@ -148,7 +148,7 @@ needed for the first bootstrap unless those runtime files are already cached.
 
 ## 5. Source launch and macOS
 
-Use the v0.8.2 source ZIP or clone the repository. The source
+Use the v0.8.3 source ZIP or clone the repository. The source
 package contains the release snapshot, runtime models, tests, documentation,
 and `image.png`.
 
@@ -229,7 +229,7 @@ log.
 - **Internet:** the default personal server is in Canada. Cross-region
   stability has not been fully verified; users in mainland China may need a
   proxy.
-- **Self-hosted:** download [ZZ-Multiplayer-v0.8.2.tar.gz](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.2/ZZ-Multiplayer-v0.8.2.tar.gz)
+- **Self-hosted:** download [ZZ-Multiplayer-v0.8.3.tar.gz](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Multiplayer-v0.8.3.tar.gz)
   and follow [docs/ONLINE.md](docs/ONLINE.md).
 - **Client compatibility:** the online handshake requires the client and server
   `applicationVersion` values to match exactly. Both players' clients and the
@@ -254,8 +254,8 @@ GPU memory, time, and disk space.
 
 ### Resource installation reports `Redirect was cancelled`
 
-If resource installation reports this error, reinstall the v0.8.2 package from
-[GitHub Releases](https://github.com/TohmaN233/ZZ-Project/releases/tag/v0.8.2)
+If resource installation reports this error, reinstall the v0.8.3 package from
+[GitHub Releases](https://github.com/TohmaN233/ZZ-Project/releases/tag/v0.8.3)
 and retry resource setup. The in-game version checker does not offer replacement
 packages when the application version remains unchanged.
 

@@ -14,9 +14,9 @@
 
 ## 安装
 
-v0.8.2 调整了困难档 AI 的进攻决策，减少面对高 BP 防守时的无效牺牲，并改进了指定阻挡者的选择。Windows 版将卡组保存在安装目录的 `data/decks/`，并从旧的每用户目录迁移卡组而不覆盖已有文件。联机双方客户端和服务器需使用相同版本。
+v0.8.3 开放了游戏大厅中的上帝视角与 AI vs AI 模式（不再受开发者模式限制），并修复了桌面小窗口下的裁切与自适应布局。Windows 版将卡组保存在安装目录的 `data/decks/`，并从旧的每用户目录迁移卡组而不覆盖已有文件。联机双方客户端和服务器需使用相同版本。
 
-[Windows 安装包](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.2/ZZ-Project-v0.8.2-Windows-Setup.exe) · [Linux 便携包](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.2/ZZ-Project-v0.8.2-Linux.tar.gz) · [源码包](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.2/ZZ-Project-v0.8.2-source.zip) · [自建联机服务器](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.2/ZZ-Multiplayer-v0.8.2.tar.gz) · [SHA256 校验清单](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.2/SHA256SUMS.txt)
+[Windows 安装包](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-Windows-Setup.exe) · [Linux 便携包](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-Linux.tar.gz) · [源码包](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-source.zip) · [自建联机服务器](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Multiplayer-v0.8.3.tar.gz) · [SHA256 校验清单](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/SHA256SUMS.txt)
 
 Windows 玩家使用安装包，Linux 玩家使用便携包；macOS 玩家和开发者使用源码包。完整步骤见[安装说明](INSTALL.md)。
 

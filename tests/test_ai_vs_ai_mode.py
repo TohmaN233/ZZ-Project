@@ -29,3 +29,14 @@ def test_duel_reload_restarts_ai_vs_ai_automatically() -> None:
 
     assert 'state.mode === "ai-vs-ai" && !state.gameOver' in app_source
     assert "startAuto();" in app_source[app_source.index("function loadState()") :]
+
+
+def test_lobby_exposes_god_and_ai_vs_ai_without_developer_mode() -> None:
+    app_source = (ROOT / "zz" / "web" / "static" / "app.js").read_text(encoding="utf-8")
+    start = app_source.index("function launchModeOptions()")
+    body = app_source[start : app_source.index("function currentLaunchMode()", start)]
+
+    assert '"human-vs-ai"' in body
+    assert '"god"' in body
+    assert '"ai-vs-ai"' in body
+    assert "devModeEnabled" not in body

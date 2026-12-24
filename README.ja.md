@@ -14,9 +14,9 @@
 
 ## インストール
 
-v0.8.2 では最高難度 AI の攻撃判断を調整し、高 BP のブロッカーに対する無駄な攻撃を減らしました。ブロックする相手の選び方も改善しました。Windows 版のデッキはインストール先の `data/decks/` に保存し、従来のユーザー別フォルダーから既存ファイルを上書きせずに移行します。オンライン対戦では両プレイヤーとサーバーを同じバージョンにしてください。
+v0.8.3 ではゲームロビーで神視点と AI vs AI を開発者モードなしで選択できるようにし、小さいデスクトップウィンドウでの表示切れとレスポンシブ配置を修正しました。Windows 版のデッキはインストール先の `data/decks/` に保存し、従来のユーザー別フォルダーから既存ファイルを上書きせずに移行します。オンライン対戦では両プレイヤーとサーバーを同じバージョンにしてください。
 
-[Windows インストーラー](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.2/ZZ-Project-v0.8.2-Windows-Setup.exe) · [Linux ポータブル版](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.2/ZZ-Project-v0.8.2-Linux.tar.gz) · [ソースパッケージ](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.2/ZZ-Project-v0.8.2-source.zip) · [対戦サーバー](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.2/ZZ-Multiplayer-v0.8.2.tar.gz) · [SHA256 チェックサム](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.2/SHA256SUMS.txt)
+[Windows インストーラー](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-Windows-Setup.exe) · [Linux ポータブル版](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-Linux.tar.gz) · [ソースパッケージ](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-source.zip) · [対戦サーバー](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Multiplayer-v0.8.3.tar.gz) · [SHA256 チェックサム](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/SHA256SUMS.txt)
 
 Windows ではインストーラー、Linux ではポータブル版、macOS のプレイヤーと開発者はソースパッケージを使用してください。詳しい手順は[インストールガイド](INSTALL.md)を参照してください。
 
