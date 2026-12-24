@@ -44,7 +44,9 @@
     "privateData": "data/codeman_ai, ai_challenges, training traces, and local training actors are excluded",
     "training": "source package only; optional CUDA/PyTorch training dependencies are not bundled",
     "asserts": "external sibling directory next to ZZ-Project.exe",
-    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-Windows-Setup.exe"
+    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-Windows-Setup.exe",
+    "bytes": 161263269,
+    "sha256": "7675FA66B66B0CD862AEE5139C8249AFF641A302D2A29683B704BEF1B9BFECC3"
   },
   "linuxBundle": {
     "filename": "ZZ-Project-v0.8.3-Linux.tar.gz",
@@ -55,7 +57,9 @@
     "firstLaunch": "extract and run ./launch-electron.sh; Node.js, Electron and Python runtime are prepared in the user cache",
     "asserts": "external asserts directory at the bundle root",
     "training": "source package only; optional CUDA/PyTorch training dependencies are not bundled",
-    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-Linux.tar.gz"
+    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-Linux.tar.gz",
+    "bytes": 23739032,
+    "sha256": "A627C5E03EBFE3637727A4278C862D6A8D335CA514F80AA6BA037689ED1504E4"
   },
   "externalAssetPack": {
     "archive": "asserts.7z",
@@ -117,7 +121,7 @@
     "large media assets stored in the external asset pack",
     "local deck screenshot corpus and OCR working files"
   ],
-  "releaseStatus": "prepared",
+  "releaseStatus": "published",
   "sourcePackage": {
     "filename": "ZZ-Project-v0.8.3-source.zip",
     "contains": [
@@ -125,7 +129,9 @@
       "focused tests and PC02R, EX02C and PC03 semantic scenarios",
       "public runtime models and public Windows rebuild checkpoint"
     ],
-    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-source.zip"
+    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-source.zip",
+    "bytes": 41175633,
+    "sha256": "EFF6DE5E5E26A80C83FDD81D57ED69E3C5A22CCF7FE4E1FBE6CF2C94B7D711B7"
   },
   "multiplayerServer": {
     "filename": "ZZ-Multiplayer-v0.8.3.tar.gz",
@@ -134,7 +140,9 @@
       "public card data, translations, rules and deployment examples"
     ],
     "excluded": "desktop UI, media assets, AI model files and private training data",
-    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Multiplayer-v0.8.3.tar.gz"
+    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Multiplayer-v0.8.3.tar.gz",
+    "bytes": 934280,
+    "sha256": "C1CFB05CCA6857E0ED4B4FBBDAAC5D0D22A70BF22E3919494EF8966FCFC410B5"
   },
   "artifactIntegrity": "SHA256SUMS.txt distributed beside the release artifacts",
   "releasePage": "https://github.com/TohmaN233/ZZ-Project/releases/tag/v0.8.3",
