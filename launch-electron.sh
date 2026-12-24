@@ -31,20 +31,44 @@ fi
 BOOTSTRAP_LOG="$RUNTIME_DIR/bootstrap.log"
 NODE_VERSION=v22.23.1
 MIN_NODE_MAJOR=20
-LAUNCHER_VERSION=2026.08.01.5
+LAUNCHER_VERSION=2026.12.23.1
 CURRENT_STAGE=initializing
-mkdir -p "$RUNTIME_DIR"
-: > "$BOOTSTRAP_LOG"
+LOG_READY=0
 
 log() {
   printf '%s\n' "$*"
-  printf '%s\n' "$*" >> "$BOOTSTRAP_LOG"
+  if [ "$LOG_READY" -eq 1 ]; then
+    printf '%s\n' "$*" >> "$BOOTSTRAP_LOG"
+  fi
 }
 
 fail() {
   log "[ERROR] $*"
   exit 1
 }
+
+if [ "$OS_NAME" = Linux ] && [ "$(id -u)" -eq 0 ] && [ "${ZZ_ALLOW_ROOT:-0}" != "1" ]; then
+  printf '%s\n' "[ERROR] Do not run ./launch-electron.sh as root or with sudo." >&2
+  printf '%s\n' "[ERROR] Electron refuses to run as root without --no-sandbox, sudo strips desktop display/audio variables, and cached files would become root-owned." >&2
+  printf '%s\n' "[ERROR] Run ./launch-electron.sh as your normal desktop user. If missing system packages are reported, install them once manually with sudo, then run ./launch-electron.sh again." >&2
+  printf '%s\n' "[ERROR] (If you really need to bypass this check inside a container, set ZZ_ALLOW_ROOT=1.)" >&2
+  exit 1
+fi
+
+if [ -d "$RUNTIME_DIR" ] && [ ! -w "$RUNTIME_DIR" ]; then
+  printf '%s\n' "[ERROR] Runtime cache directory is not writable: $RUNTIME_DIR" >&2
+  printf '%s\n' "[ERROR] If a previous sudo run created root-owned files there, repair ownership with:" >&2
+  printf '%s\n' "  sudo chown -R \"$(id -un):$(id -gn)\" \"$RUNTIME_DIR\"" >&2
+  exit 1
+fi
+mkdir -p "$RUNTIME_DIR"
+if [ -e "$BOOTSTRAP_LOG" ] && [ ! -w "$BOOTSTRAP_LOG" ]; then
+  printf '%s\n' "[ERROR] Bootstrap log is not writable: $BOOTSTRAP_LOG" >&2
+  printf '%s\n' "[ERROR] Repair ownership with: sudo chown -R \"$(id -un):$(id -gn)\" \"$RUNTIME_DIR\"" >&2
+  exit 1
+fi
+: > "$BOOTSTRAP_LOG"
+LOG_READY=1
 
 run_with_heartbeat() {
   label=$1
@@ -66,7 +90,9 @@ on_exit() {
   status=$?
   if [ "$status" -ne 0 ]; then
     log "[ERROR] Bootstrap failed during: $CURRENT_STAGE"
-    log "[ERROR] Diagnostic log: $BOOTSTRAP_LOG"
+    if [ "$LOG_READY" -eq 1 ]; then
+      log "[ERROR] Diagnostic log: $BOOTSTRAP_LOG"
+    fi
   fi
 }
 trap on_exit EXIT HUP INT TERM
@@ -113,17 +139,64 @@ detect_package_manager() {
   fi
 }
 
+apt_package_available() {
+  candidate=$(apt-cache policy "$1" 2>/dev/null | awk '/Candidate:/ {print $2; exit}')
+  [ -n "$candidate" ] && [ "$candidate" != "(none)" ]
+}
+
+pick_apt_package() {
+  for pkg in "$@"; do
+    if apt_package_available "$pkg"; then
+      printf '%s\n' "$pkg"
+      return 0
+    fi
+  done
+  printf '%s\n' "$1"
+}
+
+electron_apt_packages() {
+  printf '%s\n' \
+    "$(pick_apt_package libasound2t64 libasound2) \
+$(pick_apt_package libatk-bridge2.0-0t64 libatk-bridge2.0-0) \
+$(pick_apt_package libatk1.0-0t64 libatk1.0-0) \
+libcairo2 \
+$(pick_apt_package libcups2t64 libcups2) \
+libdrm2 \
+libgbm1 \
+$(pick_apt_package libgtk-3-0t64 libgtk-3-0) \
+libnspr4 \
+libnss3 \
+libpango-1.0-0 \
+libx11-6 \
+libx11-xcb1 \
+libxcb1 \
+libxcomposite1 \
+libxdamage1 \
+libxext6 \
+libxfixes3 \
+libxkbcommon0 \
+libxrandr2 \
+libxss1"
+}
+
 run_as_root() {
+  manual_cmd=$1
+  shift
+  log "Administrator access is required once to install missing system packages."
+  log "Manual command: $manual_cmd"
+  if [ "${ZZ_NO_SYSTEM_INSTALL:-0}" = "1" ]; then
+    fail "Automatic system package installation is disabled (ZZ_NO_SYSTEM_INSTALL=1). Run the command above manually, then re-run ./launch-electron.sh as your normal user."
+  fi
   if [ "$(id -u)" -eq 0 ]; then
-    "$@"
-  elif command_exists sudo; then
-    log "Administrator access is required once to install missing system packages."
-    sudo "$@"
-  elif command_exists pkexec; then
-    log "Administrator access is required once to install missing system packages."
-    pkexec "$@"
+    "$@" || fail "System package installation failed. Run the command above manually, then re-run ./launch-electron.sh as your normal user."
+  elif [ -t 0 ] && command_exists sudo; then
+    sudo "$@" || fail "Automatic sudo installation failed. Run the command above manually, then re-run ./launch-electron.sh as your normal user."
+  elif command_exists sudo && sudo -n true >/dev/null 2>&1; then
+    sudo -n "$@" || fail "Passwordless sudo installation failed. Run the command above manually, then re-run ./launch-electron.sh as your normal user."
+  elif command_exists pkexec && { [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; }; then
+    pkexec "$@" || fail "pkexec installation failed or was cancelled. Run the command above manually in a terminal, then re-run ./launch-electron.sh as your normal user."
   else
-    fail "Missing system packages require root access, but neither sudo nor pkexec is available."
+    fail "Cannot prompt for administrator privileges in this environment. Run the command above manually in a terminal, then re-run ./launch-electron.sh as your normal user."
   fi
 }
 
@@ -132,17 +205,20 @@ install_base_packages() {
   CURRENT_STAGE="installing base Linux packages"
   case "$PACKAGE_MANAGER" in
     apt)
-      run_as_root apt-get update
-      run_as_root apt-get install -y python3 python3-venv python3-pip ca-certificates curl xz-utils coreutils
+      manual_cmd="sudo apt-get update && sudo apt-get install -y python3 python3-venv python3-pip ca-certificates curl xz-utils coreutils"
+      run_as_root "$manual_cmd" sh -c 'set -eu; apt-get update; exec apt-get install -y python3 python3-venv python3-pip ca-certificates curl xz-utils coreutils'
       ;;
     dnf)
-      run_as_root dnf install -y python3 python3-pip ca-certificates curl xz coreutils
+      manual_cmd="sudo dnf install -y python3 python3-pip ca-certificates curl xz coreutils"
+      run_as_root "$manual_cmd" dnf install -y python3 python3-pip ca-certificates curl xz coreutils
       ;;
     pacman)
-      run_as_root pacman -Sy --needed --noconfirm python python-pip ca-certificates curl xz coreutils
+      manual_cmd="sudo pacman -Sy --needed --noconfirm python python-pip ca-certificates curl xz coreutils"
+      run_as_root "$manual_cmd" pacman -Sy --needed --noconfirm python python-pip ca-certificates curl xz coreutils
       ;;
     zypper)
-      run_as_root zypper --non-interactive install python3 python3-pip ca-certificates curl xz coreutils
+      manual_cmd="sudo zypper --non-interactive install python3 python3-pip ca-certificates curl xz coreutils"
+      run_as_root "$manual_cmd" zypper --non-interactive install python3 python3-pip ca-certificates curl xz coreutils
       ;;
     *)
       fail "No supported package manager was found. Supported Linux managers: apt, dnf, pacman, zypper."
@@ -155,17 +231,35 @@ install_electron_packages() {
   CURRENT_STAGE="installing Electron Linux libraries"
   case "$PACKAGE_MANAGER" in
     apt)
-      run_as_root apt-get update
-      run_as_root apt-get install -y libasound2 libatk-bridge2.0-0 libatk1.0-0 libcairo2 libcups2 libdrm2 libgbm1 libgtk-3-0 libnspr4 libnss3 libpango-1.0-0 libx11-6 libx11-xcb1 libxcb1 libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2 libxss1
+      apt_pkgs=$(electron_apt_packages)
+      manual_cmd="sudo apt-get update && sudo apt-get install -y $apt_pkgs"
+      apt_script='set -eu
+apt-get update
+pick() {
+  for p in "$@"; do
+    c=$(apt-cache policy "$p" 2>/dev/null | awk "/Candidate:/ {print \$2; exit}")
+    if [ -n "$c" ] && [ "$c" != "(none)" ]; then
+      printf "%s\n" "$p"
+      return 0
+    fi
+  done
+  printf "%s\n" "$1"
+}
+pkgs="$(pick libasound2t64 libasound2) $(pick libatk-bridge2.0-0t64 libatk-bridge2.0-0) $(pick libatk1.0-0t64 libatk1.0-0) libcairo2 $(pick libcups2t64 libcups2) libdrm2 libgbm1 $(pick libgtk-3-0t64 libgtk-3-0) libnspr4 libnss3 libpango-1.0-0 libx11-6 libx11-xcb1 libxcb1 libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2 libxss1"
+exec apt-get install -y $pkgs'
+      run_as_root "$manual_cmd" sh -c "$apt_script"
       ;;
     dnf)
-      run_as_root dnf install -y alsa-lib atk at-spi2-atk cairo cups-libs gtk3 libdrm libX11 libXcomposite libXdamage libXext libXfixes libXrandr libXScrnSaver libxkbcommon mesa-libgbm nspr nss pango
+      manual_cmd="sudo dnf install -y alsa-lib atk at-spi2-atk cairo cups-libs gtk3 libdrm libX11 libXcomposite libXdamage libXext libXfixes libXrandr libXScrnSaver libxkbcommon mesa-libgbm nspr nss pango"
+      run_as_root "$manual_cmd" dnf install -y alsa-lib atk at-spi2-atk cairo cups-libs gtk3 libdrm libX11 libXcomposite libXdamage libXext libXfixes libXrandr libXScrnSaver libxkbcommon mesa-libgbm nspr nss pango
       ;;
     pacman)
-      run_as_root pacman -Sy --needed --noconfirm alsa-lib at-spi2-core cairo cups gtk3 libdrm libx11 libxcomposite libxdamage libxext libxfixes libxkbcommon libxrandr libxss mesa nspr nss pango
+      manual_cmd="sudo pacman -Sy --needed --noconfirm alsa-lib at-spi2-core cairo cups gtk3 libdrm libx11 libxcomposite libxdamage libxext libxfixes libxkbcommon libxrandr libxss mesa nspr nss pango"
+      run_as_root "$manual_cmd" pacman -Sy --needed --noconfirm alsa-lib at-spi2-core cairo cups gtk3 libdrm libx11 libxcomposite libxdamage libxext libxfixes libxkbcommon libxrandr libxss mesa nspr nss pango
       ;;
     zypper)
-      run_as_root zypper --non-interactive install alsa gtk3 libdrm2 libgbm1 libX11-6 libXcomposite1 libXdamage1 libXext6 libXfixes3 libXrandr2 libXss1 libxkbcommon0 mozilla-nspr mozilla-nss pango
+      manual_cmd="sudo zypper --non-interactive install alsa gtk3 libdrm2 libgbm1 libX11-6 libXcomposite1 libXdamage1 libXext6 libXfixes3 libXrandr2 libXss1 libxkbcommon0 mozilla-nspr mozilla-nss pango"
+      run_as_root "$manual_cmd" zypper --non-interactive install alsa gtk3 libdrm2 libgbm1 libX11-6 libXcomposite1 libXdamage1 libXext6 libXfixes3 libXrandr2 libXss1 libxkbcommon0 mozilla-nspr mozilla-nss pango
       ;;
     *)
       fail "Electron is missing shared libraries and no supported package manager was found."
@@ -183,12 +277,21 @@ ensure_electron_extractor() {
   CURRENT_STAGE="installing ZIP extractor"
   case "$PACKAGE_MANAGER" in
     apt)
-      run_as_root apt-get update
-      run_as_root apt-get install -y unzip
+      manual_cmd="sudo apt-get update && sudo apt-get install -y unzip"
+      run_as_root "$manual_cmd" sh -c 'set -eu; apt-get update; exec apt-get install -y unzip'
       ;;
-    dnf) run_as_root dnf install -y unzip ;;
-    pacman) run_as_root pacman -Sy --needed --noconfirm unzip ;;
-    zypper) run_as_root zypper --non-interactive install unzip ;;
+    dnf)
+      manual_cmd="sudo dnf install -y unzip"
+      run_as_root "$manual_cmd" dnf install -y unzip
+      ;;
+    pacman)
+      manual_cmd="sudo pacman -Sy --needed --noconfirm unzip"
+      run_as_root "$manual_cmd" pacman -Sy --needed --noconfirm unzip
+      ;;
+    zypper)
+      manual_cmd="sudo zypper --non-interactive install unzip"
+      run_as_root "$manual_cmd" zypper --non-interactive install unzip
+      ;;
     *) fail "Electron extraction requires unzip, but no supported package manager was found." ;;
   esac
 }
@@ -297,6 +400,9 @@ ensure_python() {
     CURRENT_STAGE="creating Python virtual environment"
     if ! "$SYSTEM_PYTHON" -m venv "$venv_dir"; then
       [ "$OS_NAME" = Linux ] || fail "Python venv creation failed."
+      case "$venv_dir" in
+        "$RUNTIME_DIR"/python-*) rm -rf "$venv_dir" ;;
+      esac
       install_base_packages
       "$SYSTEM_PYTHON" -m venv "$venv_dir"
     fi
@@ -456,12 +562,12 @@ ensure_electron_libraries() {
   [ -x "$electron_bin" ] || fail "Electron binary is missing after npm installation."
   ldd_report="$RUNTIME_DIR/electron-ldd.txt"
   ldd "$electron_bin" > "$ldd_report" 2>&1 || true
-  missing=$(awk '/not found/ {print $1}' "$ldd_report")
+  missing=$(awk '/not found/ {print $1}' "$ldd_report" | tr '\n' ' ' | sed 's/ $//')
   if [ -n "$missing" ]; then
     log "Electron is missing shared libraries: $missing"
     install_electron_packages
     ldd "$electron_bin" > "$ldd_report" 2>&1 || true
-    missing=$(awk '/not found/ {print $1}' "$ldd_report")
+    missing=$(awk '/not found/ {print $1}' "$ldd_report" | tr '\n' ' ' | sed 's/ $//')
     [ -z "$missing" ] || fail "Electron still has missing shared libraries after installation: $missing"
   fi
   log "Electron shared-library check passed."

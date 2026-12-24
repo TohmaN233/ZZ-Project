@@ -58,8 +58,8 @@
     "asserts": "external asserts directory at the bundle root",
     "training": "source package only; optional CUDA/PyTorch training dependencies are not bundled",
     "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-Linux.tar.gz",
-    "bytes": 23739032,
-    "sha256": "A627C5E03EBFE3637727A4278C862D6A8D335CA514F80AA6BA037689ED1504E4"
+    "bytes": 23740261,
+    "sha256": "34F6041CA7AEFDFEA7CA16C2E3CEB66686A5CF9F93722D29F0CCB2DA08560EE6"
   },
   "externalAssetPack": {
     "archive": "asserts.7z",
@@ -130,8 +130,8 @@
       "public runtime models and public Windows rebuild checkpoint"
     ],
     "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-source.zip",
-    "bytes": 41175633,
-    "sha256": "EFF6DE5E5E26A80C83FDD81D57ED69E3C5A22CCF7FE4E1FBE6CF2C94B7D711B7"
+    "bytes": 41176750,
+    "sha256": "B92A4C4C7E5B1E6470C92AB391982541154630D24B0190D3B3FBBEE2B76F0825"
   },
   "multiplayerServer": {
     "filename": "ZZ-Multiplayer-v0.8.3.tar.gz",
