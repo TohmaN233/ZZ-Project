@@ -652,6 +652,46 @@ button:disabled {
   height: clamp(300px, 40vh, 410px);
 }
 
+/* Pimota uses a full-body sprite instead of the tall pilot portraits. */
+.pilot-codeman-panel[data-codeman-id="codeman_15_pimota_unknown"] {
+  height: 100%;
+  container: pimota / size;
+
+  .pilot-codeman-stage {
+    margin-bottom: 28px;
+  }
+
+  .pilot-codeman-art {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    object-position: center;
+    transform: none;
+  }
+
+  @container pimota (height < 80px) and (width >= 180px) {
+    .pilot-codeman-stage {
+      margin: 0 36px 0 55%;
+    }
+
+    .pilot-codeman-copy {
+      right: 45%;
+    }
+  }
+
+  @container pimota (width < 180px) and (height < 100px) {
+    .pilot-codeman-stage {
+      margin-inline: 66px 34px;
+    }
+  }
+
+  @container pimota (aspect-ratio < 5/4) and (height >= 100px) {
+    .pilot-codeman-stage {
+      margin-top: 32px;
+    }
+  }
+}
+
 .pilot-codeman-copy {
   position: absolute;
   left: 7px;

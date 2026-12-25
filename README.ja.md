@@ -9,14 +9,14 @@
 ## システム要件
 
 - Windows 10 または 11 ではインストーラーを使用できます。Linux ではポータブル版を使用できます。macOS のプレイヤーと開発者はソースから起動できます。
-- ソースからの起動には Python 3.10+ と Node.js 20+ が必要です。
+- Mac では Python 3.10 以上が必要です。起動スクリプトが Node.js と npm を自動で準備します。Windows のソース版には Python 3.10 以上と Node.js 20 以上が必要です。
 - 通常の対戦に専用 GPU は不要です。ローカル AI 学習には NVIDIA GPU、互換ドライバー、CUDA 対応版 PyTorch が必要です。
 
 ## インストール
 
-v0.8.3 ではゲームロビーで神視点と AI vs AI を開発者モードなしで選択できるようにし、小さいデスクトップウィンドウでの表示切れとレスポンシブ配置を修正しました。Windows 版のデッキはインストール先の `data/decks/` に保存し、従来のユーザー別フォルダーから既存ファイルを上書きせずに移行します。オンライン対戦では両プレイヤーとサーバーを同じバージョンにしてください。
+v0.8.4 Mac に対応しました。
 
-[Windows インストーラー](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-Windows-Setup.exe) · [Linux ポータブル版](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-Linux.tar.gz) · [ソースパッケージ](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-source.zip) · [対戦サーバー](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Multiplayer-v0.8.3.tar.gz) · [SHA256 チェックサム](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/SHA256SUMS.txt)
+[Windows インストーラー](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.4/ZZ-Project-v0.8.4-Windows-Setup.exe) · [Linux ポータブル版](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.4/ZZ-Project-v0.8.4-Linux.tar.gz) · [ソースパッケージ](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.4/ZZ-Project-v0.8.4-source.zip) · [対戦サーバー](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.4/ZZ-Multiplayer-v0.8.4.tar.gz) · [SHA256 チェックサム](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.4/SHA256SUMS.txt)
 
 Windows ではインストーラー、Linux ではポータブル版、macOS のプレイヤーと開発者はソースパッケージを使用してください。詳しい手順は[インストールガイド](INSTALL.md)を参照してください。
 
@@ -24,7 +24,7 @@ Windows ではインストーラー、Linux ではポータブル版、macOS の
 
 旧アセットでは カードやトークン画像が不足している場合があるため、最新版の再ダウンロードを推奨します。ゲームを終了し、既存の `asserts/` を別名でバックアップして再起動すると、自動ダウンロードを選択できます。デッキとリプレイの `data/` は残してください。
 
-ソースから起動する前に、プロジェクトのルートで依存関係をインストールしてください。
+Windows のソース版のみ、プロジェクトのルートで依存関係をインストールしてください。
 
 ```powershell
 python -m pip install -r requirements-runtime.txt

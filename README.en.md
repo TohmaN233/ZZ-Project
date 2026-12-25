@@ -9,14 +9,14 @@ An unofficial, non-commercial desktop recreation of ZENONZARD and an AI experime
 ## System Requirements
 
 - The Windows 10 or 11 installer runs on Windows; Linux players can use the portable package; macOS players and developers can launch from source.
-- Launching from source requires Python 3.10+ and Node.js 20+.
+- Mac requires Python 3.10+. The launcher sets up Node.js and npm automatically. Windows source builds require Python 3.10+ and Node.js 20+.
 - Regular matches do not require a dedicated GPU. Local AI training requires an NVIDIA GPU, compatible drivers, and a CUDA-enabled build of PyTorch.
 
 ## Installation
 
-v0.8.3 makes God View and AI vs AI directly available in the Game Lobby without Developer Mode, and fixes responsive layout clipping in smaller desktop windows. The Windows build stores decks in `data/decks/` inside the installation directory and migrates legacy per-user decks without overwriting existing files. Both online clients and the server must use matching versions.
+v0.8.4 adds Mac support.
 
-[Windows installer](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-Windows-Setup.exe) · [Linux portable bundle](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-Linux.tar.gz) · [Source package](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-source.zip) · [Self-hosted multiplayer server](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Multiplayer-v0.8.3.tar.gz) · [SHA256 checksums](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/SHA256SUMS.txt)
+[Windows installer](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.4/ZZ-Project-v0.8.4-Windows-Setup.exe) · [Linux portable bundle](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.4/ZZ-Project-v0.8.4-Linux.tar.gz) · [Source package](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.4/ZZ-Project-v0.8.4-source.zip) · [Self-hosted multiplayer server](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.4/ZZ-Multiplayer-v0.8.4.tar.gz) · [SHA256 checksums](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.4/SHA256SUMS.txt)
 
 Windows players should use the installer, Linux players the portable package, and macOS players and developers the source package. See the [installation guide](INSTALL.md) for complete steps.
 
@@ -24,7 +24,7 @@ On first launch, if the complete `asserts/` directory is missing, the client ask
 
 Existing players should download the latest asset pack if card or token images are missing. Close the game, rename the old `asserts/` folder as a backup, and restart to download the new pack; you can also extract it manually. Keep `data/`, which contains decks and replays.
 
-Before launching from source, install the dependencies from the project root:
+Only Windows source builds need this manual dependency installation in the project root.
 
 ```powershell
 python -m pip install -r requirements-runtime.txt

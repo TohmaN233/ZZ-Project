@@ -219,6 +219,14 @@ async function requireDiskSpace(directory, requiredBytes) {
 
 async function run7zip(args, signal, onOutput) {
   checkAbort(signal);
+  if (process.platform !== "win32" && path.isAbsolute(path7za)) {
+    try {
+      await fsp.access(path7za, fs.constants.X_OK);
+    } catch (error) {
+      if (error.code !== "EACCES") throw error;
+      await fsp.chmod(path7za, 0o755);
+    }
+  }
   return new Promise((resolve, reject) => {
     const child = spawn(path7za, args, { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
     let output = "";

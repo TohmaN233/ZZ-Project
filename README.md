@@ -9,14 +9,14 @@
 ## 系统要求
 
 - Windows 10 或 11 可运行安装包；Linux 玩家可使用便携包；macOS 与开发者使用源码启动。
-- 源码启动需要 Python 3.10+ 和 Node.js 20+。
+- Mac 需要 Python 3.10+，启动脚本会自动准备 Node.js 和 npm。Windows 源码版需安装 Python 3.10+ 和 Node.js 20+。
 - 普通对战无需独立 GPU；本地 AI 训练需要 NVIDIA GPU、兼容驱动和 CUDA 版 PyTorch。
 
 ## 安装
 
-v0.8.3 开放了游戏大厅中的上帝视角与 AI vs AI 模式（不再受开发者模式限制），并修复了桌面小窗口下的裁切与自适应布局。Windows 版将卡组保存在安装目录的 `data/decks/`，并从旧的每用户目录迁移卡组而不覆盖已有文件。联机双方客户端和服务器需使用相同版本。
+v0.8.4 支持 Mac。
 
-[Windows 安装包](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-Windows-Setup.exe) · [Linux 便携包](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-Linux.tar.gz) · [源码包](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-source.zip) · [自建联机服务器](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Multiplayer-v0.8.3.tar.gz) · [SHA256 校验清单](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/SHA256SUMS.txt)
+[Windows 安装包](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.4/ZZ-Project-v0.8.4-Windows-Setup.exe) · [Linux 便携包](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.4/ZZ-Project-v0.8.4-Linux.tar.gz) · [源码包](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.4/ZZ-Project-v0.8.4-source.zip) · [自建联机服务器](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.4/ZZ-Multiplayer-v0.8.4.tar.gz) · [SHA256 校验清单](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.4/SHA256SUMS.txt)
 
 Windows 玩家使用安装包，Linux 玩家使用便携包；macOS 玩家和开发者使用源码包。完整步骤见[安装说明](INSTALL.md)。
 
@@ -24,7 +24,7 @@ Windows 玩家使用安装包，Linux 玩家使用便携包；macOS 玩家和开
 
 旧玩家建议重新下载最新版资源包，以获取完整卡图和 Token 图。先关闭游戏，将旧 `asserts/` 文件夹改名备份，再启动游戏并按提示下载；也可手动解压新版资源包。请保留存有卡组和回放的 `data/`。
 
-源码启动前，在项目根目录安装依赖：
+仅 Windows 源码版需要在项目根目录手动安装依赖。
 
 ```powershell
 python -m pip install -r requirements-runtime.txt

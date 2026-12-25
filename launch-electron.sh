@@ -556,7 +556,7 @@ ensure_electron_binary() {
 }
 
 ensure_electron_libraries() {
-  [ "$OS_NAME" = Linux ] || return
+  [ "$OS_NAME" = Linux ] || return 0
   command_exists ldd || fail "ldd is required to validate Electron on Linux."
   electron_bin="$ELECTRON_OVERRIDE_DIST_PATH/electron"
   [ -x "$electron_bin" ] || fail "Electron binary is missing after npm installation."

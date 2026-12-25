@@ -8,7 +8,7 @@
   <title>ZENONZARD Offline Project</title>
   <link rel="icon" href="assets/zzicon.webp">
   <link rel="stylesheet" href="assets/site.css">
-  <script src="assets/site.js?v=0.8.3" defer></script>
+  <script src="assets/site.js?v=0.8.4" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main" data-i18n="skip">跳到正文</a>
@@ -56,7 +56,7 @@
       <div><strong data-i18n="statusOneTitle">当前卡池</strong><span data-i18n="statusOneBody">基础卡、PC01、PC01R、PC02、PC02R、PC03、EX01、EX02、EX02C/SAO、EX03 和 PC04</span></div>
       <div><strong data-i18n="statusTwoTitle">对战方式</strong><span data-i18n="statusTwoBody">单机 / 局域网 / 在线</span></div>
       <div><strong data-i18n="statusThreeTitle">AI 档位</strong><span data-i18n="statusThreeBody">Greedy + 两档 RL</span></div>
-      <div><strong data-i18n="statusFourTitle">版本状态</strong><span data-i18n="statusFourBody">v0.8.3 · 当前版本</span></div>
+      <div><strong data-i18n="statusFourTitle">版本状态</strong><span data-i18n="statusFourBody">v0.8.4 · 当前版本</span></div>
     </section>
 
     <section class="section" id="features">
@@ -193,30 +193,30 @@
     <section class="section install" id="install">
       <div class="section-heading">
         <p class="eyebrow" data-i18n="installEyebrow">INSTALLATION</p>
-        <h2 data-i18n="installTitle">下载 v0.8.3；首次启动可自动获取资源</h2>
-        <p data-i18n="installLead">v0.8.3 开放了游戏大厅中的上帝视角与 AI vs AI 模式（不再受开发者模式限制），并修复了桌面小窗口下的裁切与自适应布局。Windows 版将卡组保存在安装目录 data/decks/。联机双方和服务器需使用相同版本。</p>
+        <h2 data-i18n="installTitle">下载 v0.8.4；首次启动可自动获取资源</h2>
+        <p data-i18n="installLead">v0.8.4 支持 Mac。</p>
       </div>
       <div class="install-grid">
         <ol class="steps">
           <li><span>1</span><div><strong data-i18n="installStep1Title">选择平台发行包</strong><p data-i18n="installStep1Body">Windows 使用安装包，Linux 使用便携包；macOS 和开发者使用源码包。自建服务器使用独立联机服务器包。</p></div></li>
           <li><span>2</span><div><strong data-i18n="installStep2Title">首次启动获取资源</strong><p data-i18n="installStep2Body">若缺少 asserts/，客户端会询问是否下载并安装资源。旧玩家可关闭游戏，将旧 asserts/ 改名备份后重新启动；请保留存有卡组和回放的 data/。资源包约 1.54 GB，请预留至少 3.2 GB。</p></div></li>
-          <li><span>3</span><div><strong data-i18n="installStep3Title">源码版本安装依赖</strong><p data-i18n="installStep3Body">Windows 安装包不需要 Python 或 Node.js；源码启动才需要 Python 3.10+、Node.js 20+ 与 npm install。</p></div></li>
+          <li><span>3</span><div><strong data-i18n="installStep3Title">源码版本安装依赖</strong><p data-i18n="installStep3Body">Mac 需要 Python 3.10+，启动脚本会自动准备 Node.js 和 npm。Windows 源码版需安装 Python 3.10+ 和 Node.js 20+。</p></div></li>
           <li><span>4</span><div><strong data-i18n="installStep4Title">启动客户端</strong><p data-i18n="installStep4Body">Windows 安装包从开始菜单或桌面快捷方式启动；Linux bundle 解压后运行 ./launch-electron.sh；源码版本使用 .cmd、.sh 或 npm run electron:dev。</p></div></li>
         </ol>
         <aside class="requirements">
           <h3 data-i18n="requirementsTitle">运行要求</h3>
           <dl>
-            <div><dt data-i18n="reqOs">系统</dt><dd data-i18n="reqOsBody">Windows 10/11 安装包；Linux portable bundle；macOS 源码启动（实验支持）</dd></div>
-            <div><dt>Python</dt><dd data-i18n="reqPython">Windows 安装包无需；Linux bundle 首次启动自备 runtime；源码需要 3.10+</dd></div>
-            <div><dt>Node.js</dt><dd data-i18n="reqNode">Windows 安装包无需；Linux bundle 首次启动自备 runtime；源码需要 20+</dd></div>
+            <div><dt data-i18n="reqOs">系统</dt><dd data-i18n="reqOsBody">Windows 10/11 安装包、Linux 便携包、macOS 源码包</dd></div>
+            <div><dt>Python</dt><dd data-i18n="reqPython">Mac 和 Windows 源码版需要 3.10+</dd></div>
+            <div><dt>Node.js</dt><dd data-i18n="reqNode">仅 Windows 源码版需预装 20+</dd></div>
             <div><dt data-i18n="reqGpu">显卡</dt><dd data-i18n="reqGpuBody">游玩不要求；本地训练需要 NVIDIA GPU / CUDA</dd></div>
           </dl>
           <div class="download-actions">
-            <a class="button primary" data-repo-link href="https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-Windows-Setup.exe" data-i18n="downloadCode">下载 Windows v0.8.3</a>
-            <a class="button secondary" data-linux-link href="https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-Linux.tar.gz" data-i18n="downloadLinux">下载 Linux v0.8.3</a>
-            <a class="button secondary" data-source-link href="https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Project-v0.8.3-source.zip" data-i18n="downloadSource">下载源码</a>
-            <a class="button secondary" data-server-link href="https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/ZZ-Multiplayer-v0.8.3.tar.gz" data-i18n="downloadServer">下载联机服务器</a>
-            <a class="button secondary" data-checksums-link href="https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.3/SHA256SUMS.txt" data-i18n="downloadChecksums">SHA256 校验清单</a>
+            <a class="button primary" data-repo-link href="https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.4/ZZ-Project-v0.8.4-Windows-Setup.exe" data-i18n="downloadCode">下载 Windows v0.8.4</a>
+            <a class="button secondary" data-linux-link href="https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.4/ZZ-Project-v0.8.4-Linux.tar.gz" data-i18n="downloadLinux">下载 Linux v0.8.4</a>
+            <a class="button secondary" data-source-link href="https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.4/ZZ-Project-v0.8.4-source.zip" data-i18n="downloadSource">Mac / 源码包</a>
+            <a class="button secondary" data-server-link href="https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.4/ZZ-Multiplayer-v0.8.4.tar.gz" data-i18n="downloadServer">下载联机服务器</a>
+            <a class="button secondary" data-checksums-link href="https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.4/SHA256SUMS.txt" data-i18n="downloadChecksums">SHA256 校验清单</a>
             <a class="button secondary" data-asset-link href="https://drive.google.com/drive/folders/1R8NwBsR2QBvDHUwynZqLooZYI8TlX8TZ?usp=sharing" target="_blank" rel="noreferrer" data-i18n="downloadAssets">打开 asserts.7z 资源文件夹（含英文卡图）</a>
           </div>
           <p class="hash-note"><code>asserts.7z · 1,535,230,963 bytes</code><br><span data-i18n="hashNote">asserts.7z 为 1,535,230,963 bytes，展开后为 1,577,650,106 bytes，需预留至少 3.2 GB。客户端校验 SHA-256 和 7-Zip CRC。</span></p>
