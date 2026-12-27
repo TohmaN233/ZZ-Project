@@ -1,0 +1,176 @@
+{
+  "schema_version": 1,
+  "scenario_id": "blue_00_00_EX04_01_positive",
+  "card_id": "blue_00_00_EX04_01",
+  "scenario_kind": "positive",
+  "official_rule": "【自分のターン】このミニオンがフォースにアタックしている場合、このミニオンはブロックされない。",
+  "setup": [
+    {
+      "path": "/api/debug/setup",
+      "payload": {
+        "cardId": "blue_00_00_EX04_01",
+        "zone": "hand",
+        "seed": 4100101,
+        "playerForces": [
+          "force_sho",
+          "force_chi"
+        ],
+        "opponentForces": [
+          "force_sho",
+          "force_chi"
+        ],
+        "compactBoard": true,
+        "nonMinionManaOnly": false
+      },
+      "capture": {
+        "primary": {
+          "path": "state.players.human.hand",
+          "where": {
+            "cardId": "blue_00_00_EX04_01"
+          },
+          "field": "iid"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P1",
+        "forceIndex": 0,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P1",
+        "forceIndex": 1,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P2",
+        "forceIndex": 0,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P2",
+        "forceIndex": 1,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "blue_04_01_EX04_00",
+        "side": "P1",
+        "zone": "field",
+        "rested": false
+      },
+      "capture": {
+        "rider": {
+          "path": "debug.added.iid"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "blue_02_01_EX04_00",
+        "side": "P2",
+        "zone": "field",
+        "rested": false
+      },
+      "capture": {
+        "blocker": {
+          "path": "debug.added.iid"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/fixed-board",
+      "payload": {
+        "activeSide": "P1",
+        "controlBoth": true,
+        "preserveBoard": true,
+        "step": "mana"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "Place Ankh",
+      "prompt_kind": "main_action",
+      "select": {
+        "kind": "play_to_base",
+        "iid": "$primary"
+      }
+    },
+    {
+      "name": "Bless",
+      "prompt_kind": "main_action",
+      "select": {
+        "kind": "bless",
+        "iid": "$primary",
+        "target_iid": "$rider"
+      }
+    },
+    {
+      "name": "Attack",
+      "prompt_kind": "main_action",
+      "select": {
+        "kind": "attack",
+        "iid": "$rider"
+      }
+    },
+    {
+      "name": "Force",
+      "prompt_kind": "attack_target",
+      "select": {
+        "kind": "force",
+        "forceId": "force_sho"
+      }
+    },
+    {
+      "name": "Defender pass",
+      "prompt_kind": "flash_action",
+      "select": {
+        "kind": "flash_pass"
+      }
+    },
+    {
+      "name": "Attacker pass",
+      "prompt_kind": "flash_action",
+      "select": {
+        "kind": "flash_pass"
+      }
+    }
+  ],
+  "assertions": [
+    {
+      "name": "No blocker was offered after Flash",
+      "path": "state.prompt.kind",
+      "op": "eq",
+      "value": "main_action"
+    },
+    {
+      "name": "Potential blocker stayed active",
+      "path": "state.players.opponent.field",
+      "op": "count_where",
+      "value": 1,
+      "where": {
+        "iid": "$blocker",
+        "rested": false
+      }
+    }
+  ]
+}

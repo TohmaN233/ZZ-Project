@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Callable, Literal
 
-from zz.enums import AreaType, CardType, Color, Keyword
+from zz.enums import AreaType, CardType, Color, Keyword, TriggerTiming
 
 
 EffectFn = Callable[[Any, Any, Any], None]
@@ -34,6 +34,8 @@ class EffectTiming(Enum):
     ON_BATTLE_WIN = "on_battle_win"
     ON_ENTER_FIELD = "on_enter_field"
     ON_TRANSFORM = "on_transform"
+    ON_MORPH = "on_morph"
+    ON_FORCE_RESTED = "on_force_rested"
     ON_BLESS = "on_bless"
     ON_DECK_DISCARD = "on_deck_discard"
     ON_MOVE_TO_FIELD = "on_move_to_field"
@@ -77,11 +79,12 @@ class EffectSpec:
 
 
 EFFECT_TARGET_FILTER_PARAMS = frozenset({
-    "card_id", "card_ids", "exclude_card_id", "race", "races_any",
+    "card_id", "card_ids", "exclude_card_id", "race", "races_any", "races_all",
     "card_type", "card_types", "color", "colors_any", "exclude_color", "mana_color", "max_cost", "min_cost",
-    "max_bp", "min_bp", "max_dp", "min_dp", "bp_below_original", "lowest_cost",
+    "max_bp", "min_bp", "max_dp", "min_dp", "bp_below_original", "lowest_cost", "highest_cost",
     "requires_blessing", "requires_unblessed", "requires_boost", "only_rested", "only_active",
-    "exclude_tokens", "requires_token", "required_keyword", "explicitly_equivalent_to",
+    "exclude_tokens", "requires_token", "requires_colored", "required_keyword", "explicitly_equivalent_to",
+    "has_any_timing",
 })
 
 _TEMPLATE_TARGET_OPERATIONS = {
@@ -98,6 +101,7 @@ def effect_target_filter(eng: Any, effect: EffectSpec, *, source: Any = None):
         "exclude_battle_loser", "protection_operation",
         "max_cost_from_owner_highest_force_life", "max_cost_from_owner_life",
         "max_dp_from_owner_base_race", "max_bp_from_source", "max_cost_from_owner_base_race_color",
+        "max_cost_from_owner_base_count",
         "force_min_life", "force_max_life", "allowed_mana_colors",
     }
     unknown_filters = {
@@ -120,6 +124,10 @@ def effect_target_filter(eng: Any, effect: EffectSpec, *, source: Any = None):
         if source is None:
             raise ValueError("dynamic target limit requires an effect source")
         params["max_cost"] = source.owner.life
+    if effect.params.get("max_cost_from_owner_base_count"):
+        if source is None:
+            raise ValueError("dynamic target limit requires an effect source")
+        params["max_cost"] = len(source.owner.base)
     matcher = _target_filter(eng, **params) if params else lambda target: True
     exclude_source = bool(effect.params.get("exclude_source") or effect.params.get("exclude_self"))
     battle_loser = None
@@ -142,6 +150,7 @@ def effect_target_filter(eng: Any, effect: EffectSpec, *, source: Any = None):
     color_or_min_cost = effect.params.get("color_or_min_cost")
     moves_to_base = effect.template_id == "move_to_base_targets" or effect.params.get("moves_targets_to_base")
     lowest_cost_only = bool(effect.params.get("lowest_cost"))
+    highest_cost_only = bool(effect.params.get("highest_cost"))
     if (dynamic_dp or owner_base_race or source_bp or base_race_color) and source is None:
         raise ValueError("dynamic target limit requires an effect source")
     max_dp = None
@@ -197,7 +206,7 @@ def effect_target_filter(eng: Any, effect: EffectSpec, *, source: Any = None):
     def matches(target: Any) -> bool:
         if not base_matches(target):
             return False
-        if not lowest_cost_only:
+        if not lowest_cost_only and not highest_cost_only:
             return True
         card = getattr(target, "card", None)
         if card is None:
@@ -218,8 +227,16 @@ def effect_target_filter(eng: Any, effect: EffectSpec, *, source: Any = None):
         ]
         if not legal_pool:
             return False
-        min_cost = min(sum(candidate.card.cost.values()) for candidate in legal_pool)
-        return sum(card.cost.values()) == min_cost
+        target_cost = sum(card.cost.values())
+        if lowest_cost_only:
+            min_cost = min(sum(candidate.card.cost.values()) for candidate in legal_pool)
+            if target_cost != min_cost:
+                return False
+        if highest_cost_only:
+            max_pool_cost = max(sum(candidate.card.cost.values()) for candidate in legal_pool)
+            if target_cost != max_pool_cost:
+                return False
+        return True
 
     return matches
 
@@ -268,6 +285,8 @@ TIMING_LABELS = {
     EffectTiming.ON_MOVE_TO_FIELD: "移動時",
     EffectTiming.MOVE_TO_BASE: "後退時",
     EffectTiming.ON_TRANSFORM: "変形時",
+    EffectTiming.ON_MORPH: "変身時",
+    EffectTiming.ON_FORCE_RESTED: "フォースレスト時",
     EffectTiming.TURN_START: "自分のターン開始時",
     EffectTiming.TURN_END: "自分のターン終了時",
     EffectTiming.CONTINUOUS: "常時",
@@ -1420,6 +1439,7 @@ def _target_filter(
     min_dp: int | None = None,
     bp_below_original: bool = False,
     lowest_cost: bool = False,
+    highest_cost: bool = False,
     color: Color | str | None = None,
     mana_color: Color | str | None = None,
     colors_any: tuple[Color | str, ...] | list[Color | str] | None = None,
@@ -1430,6 +1450,7 @@ def _target_filter(
     exclude_card_id: str | None = None,
     race: str | None = None,
     races_any: tuple[str, ...] | list[str] | str | None = None,
+    races_all: tuple[str, ...] | list[str] | str | None = None,
     card_type: CardType | str | None = None,
     card_types: tuple[CardType | str, ...] | list[CardType | str] | None = None,
     requires_blessing: bool = False,
@@ -1439,7 +1460,9 @@ def _target_filter(
     only_active: bool = False,
     exclude_tokens: bool = False,
     requires_token: bool = False,
+    requires_colored: bool = False,
     required_keyword: Keyword | str | None = None,
+    has_any_timing: tuple[EffectTiming, ...] | list[EffectTiming] | None = None,
 ):
     wanted_color = _color_from_value(color)
     wanted_mana_color = _color_from_value(mana_color)
@@ -1449,6 +1472,8 @@ def _target_filter(
     wanted_colors = {_color_from_value(value) for value in (colors_any or ())}
     wanted_card_ids = set(card_ids or ())
     wanted_races = (races_any,) if isinstance(races_any, str) else tuple(races_any or ())
+    required_races_all = (races_all,) if isinstance(races_all, str) else tuple(races_all or ())
+    wanted_timings = tuple(has_any_timing or ())
 
     def matches(target: Any) -> bool:
         if only_rested and not bool(getattr(target, "rested", False)):
@@ -1460,11 +1485,11 @@ def _target_filter(
             return bool(only_rested or only_active) and not any((
                 max_cost is not None, min_cost is not None, max_bp is not None,
                 min_bp is not None, max_dp is not None, min_dp is not None,
-                bp_below_original, lowest_cost, wanted_color, wanted_mana_color, wanted_colors, excluded_color, card_id,
+                bp_below_original, lowest_cost, highest_cost, wanted_color, wanted_mana_color, wanted_colors, excluded_color, card_id,
                 explicitly_equivalent_to, wanted_card_ids, exclude_card_id,
-                race, wanted_races,
+                race, wanted_races, required_races_all,
                 wanted_type, wanted_types, requires_blessing, requires_unblessed, requires_boost,
-                exclude_tokens, requires_token, required_keyword,
+                exclude_tokens, requires_token, requires_colored, required_keyword, wanted_timings,
             ))
         if card_id is not None and card.id != card_id:
             return False
@@ -1494,6 +1519,21 @@ def _target_filter(
             return False
         if wanted_races and not any(wanted_race in card.race_jp for wanted_race in wanted_races):
             return False
+        if required_races_all:
+            card_races = set((card.race_jp or "").split("|"))
+            if not all(req in card_races for req in required_races_all):
+                return False
+        if requires_colored and _card_color(card) is Color.COLORLESS:
+            return False
+        if wanted_timings:
+            has_eff = any(getattr(eff, "timing", None) in wanted_timings for eff in getattr(card, "effects", ()))
+            has_legacy_summon = (
+                EffectTiming.ON_SUMMON in wanted_timings
+                and getattr(card, "type", None) is CardType.F_MINION
+                and any(getattr(trig, "when", None) is TriggerTiming.ON_PLAY for trig in getattr(card, "triggers", ()))
+            )
+            if not (has_eff or has_legacy_summon):
+                return False
         if requires_blessing or requires_boost:
             if target.area is not AreaType.FIELD or target not in target.owner.field:
                 return False
@@ -1618,6 +1658,7 @@ _TIMING_TEXT_PATTERNS = [
     ("配置時", re.compile(r"【配置時】")),
     ("後退時", re.compile(r"【後退時】")),
     ("破壊時", re.compile(r"【破壊時】")),
+    ("変身時", re.compile(r"【変身時】")),
     ("自分のターン終了時", re.compile(r"【自分のターン終了時】")),
     ("相手のターン", re.compile(r"【相手のターン】")),
     ("自分のターン", re.compile(r"【自分のターン】")),

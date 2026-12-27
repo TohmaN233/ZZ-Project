@@ -1,0 +1,196 @@
+{
+  "schema_version": 1,
+  "scenario_id": "white_00_00_EX04_00_positive",
+  "card_id": "white_00_00_EX04_00",
+  "scenario_kind": "positive",
+  "official_rule": "JP: 加護した白の仮面は相手のマジックで選択できない。",
+  "setup": [
+    {
+      "path": "/api/debug/setup",
+      "payload": {
+        "cardId": "white_00_00_EX04_00",
+        "zone": "base",
+        "seed": 50001,
+        "playerForces": [
+          "force_sho",
+          "force_chi"
+        ],
+        "opponentForces": [
+          "force_sho",
+          "force_chi"
+        ],
+        "compactBoard": true,
+        "nonMinionManaOnly": true
+      },
+      "capture": {
+        "primary": {
+          "path": "state.players.human.base",
+          "where": {
+            "cardId": "white_00_00_EX04_00"
+          },
+          "field": "iid"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P1",
+        "forceIndex": 0,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P1",
+        "forceIndex": 1,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P2",
+        "forceIndex": 0,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P2",
+        "forceIndex": 1,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "white_02_01_EX04_00",
+        "side": "P1",
+        "zone": "field",
+        "rested": false
+      },
+      "capture": {
+        "host": {
+          "path": "debug.added.iid"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "colorless_01_01_EX04_01",
+        "side": "P1",
+        "zone": "field",
+        "rested": false
+      },
+      "capture": {
+        "open": {
+          "path": "debug.added.iid"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "red_02_03_00_01",
+        "side": "P2",
+        "zone": "hand",
+        "rested": false
+      }
+    },
+    {
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "red_00_00_04_00",
+        "side": "P2",
+        "zone": "base",
+        "rested": false
+      }
+    },
+    {
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "mana_token",
+        "side": "P2",
+        "zone": "base",
+        "rested": false
+      }
+    },
+    {
+      "path": "/api/debug/fixed-board",
+      "payload": {
+        "activeSide": "P1",
+        "controlBoth": true,
+        "preserveBoard": true,
+        "step": "main"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "Bless Rising Hopper",
+      "prompt_kind": "main_action",
+      "select": {
+        "kind": "bless",
+        "iid": "$primary",
+        "target_iid": "$host"
+      }
+    },
+    {
+      "name": "Attack to open Flash",
+      "prompt_kind": "main_action",
+      "select": {
+        "kind": "attack",
+        "iid": "$open"
+      }
+    },
+    {
+      "name": "Target force",
+      "prompt_kind": "attack_target",
+      "select": {
+        "kind": "force",
+        "forceId": "force_sho"
+      }
+    },
+    {
+      "name": "Opponent Gravity",
+      "prompt_kind": "flash_action",
+      "select": {
+        "kind": "play_card",
+        "cardId": "red_02_03_00_01"
+      }
+    }
+  ],
+  "assertions": [
+    {
+      "name": "Gravity prompt is open",
+      "path": "state.prompt.kind",
+      "op": "eq",
+      "value": "effect_target"
+    },
+    {
+      "name": "Blessed white mask is absent",
+      "path": "state.prompt.options",
+      "op": "none_where",
+      "value": 0,
+      "where": {
+        "iid": "$host"
+      }
+    },
+    {
+      "name": "Unblessed minion is legal",
+      "path": "state.prompt.options",
+      "op": "any_where",
+      "where": {
+        "iid": "$open"
+      }
+    }
+  ]
+}

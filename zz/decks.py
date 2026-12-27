@@ -29,6 +29,7 @@ import zz.ex02c  # noqa: F401 - registers EX02C cards
 import zz.ex02  # noqa: F401 - registers the corresponding EX02 original faces
 import zz.pc02r  # noqa: F401 - registers PC:02R DIVINE cards
 import zz.ex03  # noqa: F401 - registers EX:03 cards
+import zz.ex04  # noqa: F401 - registers EX:04 KAMEN RIDER cards
 from zz.forces import ALL_FORCES
 from zz.enums import CardType
 from zz.model import CardInstance, Player

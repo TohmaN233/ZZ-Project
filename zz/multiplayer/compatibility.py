@@ -38,7 +38,7 @@ _PC03_CARD_MODULES = tuple(
 )
 _NEW_CARD_MODULES = tuple(
     f"zz/{pack}_cards/{path.name}"
-    for pack in ("ex03", "pc04")
+    for pack in ("ex03", "pc04", "ex04")
     for path in sorted((Path(__file__).resolve().parents[1] / f"{pack}_cards").glob("*.py"))
 )
 
@@ -62,6 +62,9 @@ AUTHORITATIVE_DEFINITION_PATHS = tuple(sorted((
     "zz/ex03.py",
     "zz/ex03_data.tsv",
     "zz/ex03_helpers.py",
+    "zz/ex04.py",
+    "zz/ex04_data.tsv",
+    "zz/ex04_helpers.py",
     "zz/pc01r.py",
     "zz/pc02.py",
     "zz/forces.py",

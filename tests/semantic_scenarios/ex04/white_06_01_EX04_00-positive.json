@@ -1,0 +1,186 @@
+{
+  "schema_version": 1,
+  "scenario_id": "white_06_01_EX04_00_positive",
+  "card_id": "white_06_01_EX04_00",
+  "scenario_kind": "positive",
+  "official_rule": "JP: 召喚時にアクティブにし、相手1体をアクティブにして必ずブロックさせる。",
+  "setup": [
+    {
+      "path": "/api/debug/setup",
+      "payload": {
+        "cardId": "white_06_01_EX04_00",
+        "zone": "hand",
+        "seed": 56001,
+        "playerForces": [
+          "force_sho",
+          "force_chi"
+        ],
+        "opponentForces": [
+          "force_sho",
+          "force_chi"
+        ],
+        "compactBoard": true,
+        "nonMinionManaOnly": true
+      },
+      "capture": {
+        "primary": {
+          "path": "state.players.human.hand",
+          "where": {
+            "cardId": "white_06_01_EX04_00"
+          },
+          "field": "iid"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P1",
+        "forceIndex": 0,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P1",
+        "forceIndex": 1,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P2",
+        "forceIndex": 0,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P2",
+        "forceIndex": 1,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "white_02_01_EX04_00",
+        "side": "P2",
+        "zone": "field",
+        "rested": true
+      },
+      "capture": {
+        "enemy": {
+          "path": "debug.added.iid"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "white_00_00_EX04_00",
+        "side": "P1",
+        "zone": "base",
+        "rested": false
+      }
+    },
+    {
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "white_00_00_EX04_00",
+        "side": "P1",
+        "zone": "base",
+        "rested": false
+      }
+    },
+    {
+      "path": "/api/debug/fixed-board",
+      "payload": {
+        "activeSide": "P1",
+        "controlBoth": true,
+        "preserveBoard": true,
+        "step": "main"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "Summon",
+      "prompt_kind": "main_action",
+      "select": {
+        "kind": "play_card",
+        "iid": "$primary"
+      }
+    },
+    {
+      "name": "Force the enemy to block",
+      "prompt_kind": "effect_target",
+      "select": {
+        "kind": "effect_target",
+        "cardIid": "$enemy"
+      }
+    },
+    {
+      "name": "Attack",
+      "prompt_kind": "main_action",
+      "select": {
+        "kind": "attack",
+        "iid": "$primary"
+      }
+    },
+    {
+      "name": "Target force",
+      "prompt_kind": "attack_target",
+      "select": {
+        "kind": "force",
+        "forceId": "force_sho"
+      }
+    },
+    {
+      "name": "Defender passes",
+      "prompt_kind": "flash_action",
+      "select": {
+        "kind": "flash_pass"
+      }
+    },
+    {
+      "name": "Attacker passes",
+      "prompt_kind": "flash_action",
+      "select": {
+        "kind": "flash_pass"
+      }
+    }
+  ],
+  "assertions": [
+    {
+      "name": "Selected minion must block",
+      "path": "state.prompt.mustBlock",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "name": "The refreshed enemy is the blocker",
+      "path": "state.prompt.options",
+      "op": "any_where",
+      "where": {
+        "cardIid": "$enemy"
+      }
+    },
+    {
+      "name": "Cannot decline",
+      "path": "state.prompt.options",
+      "op": "none_where",
+      "value": 0,
+      "where": {
+        "kind": "no_block"
+      }
+    }
+  ]
+}

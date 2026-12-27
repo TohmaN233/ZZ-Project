@@ -126,6 +126,9 @@ class Engine:
         self._magic_cast_frames: dict[int, MagicCastFrame] = {}
         self._terminal_game_over = False
         self._pending_rest_minions: list[CardInstance] = []
+        self._pending_rest_forces: list[ForceInstance] = []
+        self._morph_redirects: dict[int, CardInstance] = {}
+        self._active_attack_target_ctx: tuple[CardInstance, AttackTarget] | None = None
         self._pending_destroy_events: list[tuple[CardInstance, Context]] = []
         self._flushing_destroy_events = False
         self._resolving_state_based_actions = False
@@ -250,14 +253,24 @@ class Engine:
             self._flush_pending_rest_events()
 
     def _flush_pending_rest_events(self) -> None:
-        if self._terminal_game_over or not self._pending_rest_minions:
+        if self._terminal_game_over:
             return
-        rested = tuple(self._pending_rest_minions)
-        self._pending_rest_minions.clear()
-        self.triggers.emit(
-            EffectTiming.ON_REST,
-            Context(controller=self.state.active, target=rested),
-        )
+        if not self._pending_rest_minions and not self._pending_rest_forces:
+            return
+        if self._pending_rest_minions:
+            rested = tuple(self._pending_rest_minions)
+            self._pending_rest_minions.clear()
+            self.triggers.emit(
+                EffectTiming.ON_REST,
+                Context(controller=self.state.active, target=rested),
+            )
+        if self._pending_rest_forces:
+            rested_forces = tuple(self._pending_rest_forces)
+            self._pending_rest_forces.clear()
+            self.triggers.emit(
+                EffectTiming.ON_FORCE_RESTED,
+                Context(controller=self.state.active, target=rested_forces),
+            )
         if self.triggers._depth == 0:
             self.triggers.resolve_all()
 
@@ -1027,11 +1040,41 @@ class Engine:
         if self._effect_resolution_depth == 0:
             self._resolve_state_based_actions()
 
+    def _restore_ex04_granted_card(self, ci: CardInstance) -> None:
+        base = getattr(ci, "_ex04_granted_base_card", None)
+        if base is not None:
+            ci.card = base
+        for name in ("_ex04_granted_base_card", "_ex04_granted_entries"):
+            try:
+                delattr(ci, name)
+            except AttributeError:
+                pass
+
+    def _drop_ex04_turn_grant(self, ci: CardInstance) -> None:
+        entries = [
+            item for item in getattr(ci, "_ex04_granted_entries", ()) or ()
+            if item[0] != "turn"
+        ]
+        ci._ex04_granted_entries = entries
+        ci.flags.discard("turn:ex04_granted_card_overlay")
+        from zz.ex04_cards._shard2_local import rebuild_granted_overlay
+
+        rebuild_granted_overlay(ci)
+
+    def _restore_ex04_turn_grants(self) -> None:
+        for player in self.state.players:
+            for zone in (player.field, player.base, player.hand, player.trash, player.removed):
+                for ci in zone:
+                    for instance in (ci, *ci.blessings):
+                        if "turn:ex04_granted_card_overlay" in instance.flags:
+                            self._drop_ex04_turn_grant(instance)
+
     def _reset_card_modifiers(self, ci: CardInstance) -> None:
         if ci.area is AreaType.FIELD and not any(card is ci for card in ci.owner.field):
             # All normal field exits clear modifiers after removing the card.
             # An unstarted summon remains invalid if that instance re-enters.
             self.triggers.invalidate_unstarted_summon(ci)
+        self._restore_ex04_granted_card(ci)
         self._remove_granted_force_ability(ci)
         ci.bp_mod = 0
         ci.dp_mod = 0
@@ -1452,6 +1495,7 @@ class Engine:
             self.BATTLE_DOUBLE_MAGIC_FLAG: "double_magic_effects",
             self.TURN_COLORED_MINIONS_CANNOT_ATTACK_OR_BLOCK_FLAG: "colored_minions_cannot_attack_or_block",
             self.TURN_MAGIC_ONLY_YELLOW_FLAG: "magic_only_yellow",
+            "turn:player_movement_locked": "player_movement_locked",
         }
         for flag, kind in visible_flags.items():
             if flag in player.flags:
@@ -1643,9 +1687,12 @@ class Engine:
             }
         activation_lock = self._minion_activation_lock_flag(active)
         preserve_activation_lock = activation_lock in active.flags
+        preserve_movement_lock = "pending_next_turn:movement_locked" in active.flags
         active.flags.clear()
         if preserve_activation_lock:
             active.flags.add(activation_lock)
+        if preserve_movement_lock:
+            active.flags.add("turn:player_movement_locked")
         for entry in self._scheduled_player_triggers:
             if entry["owner"] is not active and not entry["active"]:
                 entry["active"] = True
@@ -1700,14 +1747,15 @@ class Engine:
                     self.draw(active, 1, deck_out_loses=True)
             if self.triggers.has_pending() or self.standby_resolution_pending():
                 return False
-            for ci in active.field + active.base + active.forces:
-                until_turn = self._standby_activation_lock_until_turn(ci)
-                if until_turn is not None and until_turn <= self.state.turn:
-                    ci.flags.discard(self._standby_activation_lock_flag(active))
-                    ci.flags = {
-                        flag for flag in ci.flags
-                        if not flag.startswith(self._standby_activation_deadline_prefix(active))
-                    }
+            for holder in self.state.players:
+                for ci in holder.field + holder.base + holder.forces:
+                    if self._standby_activation_lock_flag(active) not in ci.flags:
+                        continue
+                    prefix = self._standby_activation_deadline_prefix(active)
+                    deadlines = [int(f.removeprefix(prefix)) for f in ci.flags if f.startswith(prefix)]
+                    if deadlines and max(deadlines) <= self.state.turn:
+                        ci.flags.discard(self._standby_activation_lock_flag(active))
+                        ci.flags = {flag for flag in ci.flags if not flag.startswith(prefix)}
             self._pending_standby_player = None
             self._pending_standby_step = None
             self._set_step(Step.MANA)
@@ -1777,7 +1825,8 @@ class Engine:
         for player in self.state.players:
             player.flags = {
                 flag for flag in player.flags
-                if not flag.startswith("turn:ex03_")
+                if not flag.startswith(("turn:ex03_", "turn:ex04_"))
+                and not (player is active and flag == "turn:player_movement_locked")
             }
             for zone in (player.field, player.base, player.hand, player.trash, player.removed):
                 for ci in zone:
@@ -1794,6 +1843,8 @@ class Engine:
                                 keyword for keyword in instance.extra_keywords
                                 if keyword.name not in turn_keywords
                             ]
+                        if "turn:ex04_granted_card_overlay" in instance.flags:
+                            self._drop_ex04_turn_grant(instance)
                         instance.flags = {
                             flag for flag in instance.flags
                             if not flag.startswith("turn:")
@@ -2777,6 +2828,225 @@ class Engine:
 
         on_mana_moved_to_base(self, mana.owner, mana)
 
+    EX04_MORPHED_TURN_FLAG = "turn:ex04_morphed"
+    EX04_MORPH_COUNT_PREFIX = "turn:ex04_morph_count:"
+
+    def latest_morph_successor(self, ci: Optional[CardInstance]) -> Optional[CardInstance]:
+        if ci is None:
+            return None
+        seen: set[int] = set()
+        current = ci
+        while current.iid in self._morph_redirects and current.iid not in seen:
+            seen.add(current.iid)
+            current = self._morph_redirects[current.iid]
+        return current
+
+    def ex04_morph_count_this_turn(self, player: Player) -> int:
+        prefix = self.EX04_MORPH_COUNT_PREFIX
+        counts = [
+            int(flag.removeprefix(prefix))
+            for flag in player.flags
+            if flag.startswith(prefix) and flag.removeprefix(prefix).isdigit()
+        ]
+        if counts:
+            return max(counts)
+        return 1 if self.EX04_MORPHED_TURN_FLAG in player.flags else 0
+
+    def _record_ex04_morph_turn_usage(self, player: Player) -> int:
+        prior = self.ex04_morph_count_this_turn(player)
+        prefix = self.EX04_MORPH_COUNT_PREFIX
+        player.flags = {flag for flag in player.flags if not flag.startswith(prefix)}
+        player.flags.add(self.EX04_MORPHED_TURN_FLAG)
+        player.flags.add(f"{prefix}{prior + 1}")
+        return prior
+
+    def ex04_extra_morph_blessing(self, player: Player, host: CardInstance) -> Optional[CardInstance]:
+        if (
+            self.state.active is not player
+            or host.owner is not player
+            or host.area is not AreaType.FIELD
+            or host not in player.field
+        ):
+            return None
+        for mana in host.blessings:
+            if mana.area is not AreaType.BLESSING:
+                continue
+            for effect in getattr(mana.card, "effects", ()):
+                if (
+                    effect.timing is EffectTiming.CONTINUOUS
+                    and effect.params.get("ex04_allow_extra_morph_on_own_turn")
+                    and (effect.active_areas is None or mana.area in effect.active_areas)
+                    and (
+                        effect.condition is None
+                        or effect.condition(mana, self.state, Context(controller=player, source=mana))
+                    )
+                ):
+                    return mana
+        return None
+
+    def can_morph_minion(self, player: Player, source: CardInstance) -> bool:
+        if source.owner is not player or source.area is not AreaType.FIELD or source not in player.field:
+            return False
+        if self.EX04_MORPHED_TURN_FLAG not in player.flags:
+            return True
+        return self.ex04_extra_morph_blessing(player, source) is not None
+
+    def eligible_morph_deck_targets(
+            self,
+            player: Player,
+            *,
+            colors: Optional[Iterable[Color]] = None,
+            races: Iterable[str] = (),
+            filter_fn: Optional[Callable[[CardInstance], bool]] = None,
+    ) -> list[CardInstance]:
+        allowed_colors = frozenset(colors) if colors is not None else None
+        req_races = tuple(race for race in races if race)
+        max_cost = len(player.base)
+        out: list[CardInstance] = []
+        for ci in player.deck:
+            if ci.area is not AreaType.DECK or ci.owner is not player:
+                continue
+            if ci.card.type is not CardType.F_MINION or ci.card.is_token:
+                continue
+            if sum(ci.card.cost.values()) > max_cost:
+                continue
+            if allowed_colors is not None and self._card_color(ci.card) not in allowed_colors:
+                continue
+            if req_races:
+                card_races = set((ci.card.race_jp or "").split("|"))
+                if not all(race in card_races for race in req_races):
+                    continue
+            if filter_fn is not None and not filter_fn(ci):
+                continue
+            out.append(ci)
+        return out
+
+    def morph_from_deck(
+            self,
+            source: CardInstance,
+            chosen: Optional[CardInstance] = None,
+            *,
+            colors: Optional[Iterable[Color]] = None,
+            races: Iterable[str] = (),
+            optional: bool = False,
+            shuffle_when_no_target: bool = True,
+            filter_fn: Optional[Callable[[CardInstance], bool]] = None,
+    ) -> Optional[CardInstance]:
+        """EX:04 KAMEN RIDER Morph: swap a Field Minion with a qualifying deck Field Minion."""
+        if source.area is not AreaType.FIELD or source not in source.owner.field:
+            return None
+        owner = source.owner
+        if not self.can_morph_minion(owner, source):
+            return None
+        eligible = self.eligible_morph_deck_targets(
+            owner,
+            colors=colors,
+            races=races,
+            filter_fn=filter_fn,
+        )
+        if chosen is None:
+            if not eligible:
+                if not optional and shuffle_when_no_target:
+                    self.rng.shuffle(owner.deck)
+                return None
+            allowed_set = set(eligible)
+            selected = self.select_target(
+                owner,
+                "deck_field_minion",
+                0 if optional else 1,
+                1,
+                filter_fn=lambda candidate: candidate in allowed_set,
+                source=source,
+            )
+            if not selected:
+                if not optional and shuffle_when_no_target:
+                    self.rng.shuffle(owner.deck)
+                return None
+            chosen = selected[0]
+        if chosen not in eligible:
+            raise IllegalActionError(f"{getattr(chosen, 'card', chosen)} is not a legal EX04 Morph target")
+
+        prior_morph_count = self._record_ex04_morph_turn_usage(owner)
+        extra_blessing = self.ex04_extra_morph_blessing(owner, source) if prior_morph_count >= 1 else None
+        field_idx = owner.field.index(source)
+        was_rested = source.rested
+        had_summoning_sickness = source.summoning_sickness
+        was_present_at_turn_start = source.iid in self.state.present_at_turn_start
+        inherited_blessings = list(source.blessings)
+
+        owner.deck.remove(chosen)
+        self._reset_card_modifiers(chosen)
+        source.blessings.clear()
+        chosen.blessings = inherited_blessings
+        chosen.area = AreaType.FIELD
+        chosen.rested = was_rested
+        chosen.summoning_sickness = had_summoning_sickness
+        owner.field[field_idx] = chosen
+        self.state.present_at_turn_start.discard(source.iid)
+        if was_present_at_turn_start:
+            self.state.present_at_turn_start.add(chosen.iid)
+
+        if source.card.is_token:
+            self._remove_token_from_game(source)
+            self._record_zone_move(source, AreaType.FIELD, AreaType.REMOVED, cause="morph")
+        else:
+            self._reset_card_zone_state(source)
+            source.area = AreaType.DECK
+            owner.deck.append(source)
+            self._record_zone_move(source, AreaType.FIELD, AreaType.DECK, cause="morph")
+
+        self.rng.shuffle(owner.deck)
+        self._record_zone_move(chosen, AreaType.DECK, AreaType.FIELD, cause="morph")
+        self._morph_redirects[source.iid] = chosen
+
+        flash_ctx = getattr(self, "_flash_ctx", None)
+        if isinstance(flash_ctx, tuple) and len(flash_ctx) >= 3 and flash_ctx[1] is source:
+            self._flash_ctx = (flash_ctx[0], chosen, *flash_ctx[2:])
+        atk_ctx = getattr(self, "_active_attack_target_ctx", None)
+        if isinstance(atk_ctx, tuple) and atk_ctx[0] is source:
+            self._active_attack_target_ctx = (chosen, atk_ctx[1])
+
+        morph_ctx = Context(controller=owner, source=chosen, target=source)
+        setattr(morph_ctx, "ex04_prior_morph_count", prior_morph_count)
+        setattr(morph_ctx, "ex04_extra_morph_blessing", extra_blessing)
+        self.triggers.emit(EffectTiming.ON_MORPH, morph_ctx)
+        self._resolve_triggers_if_idle()
+        return chosen
+
+    def put_base_card_to_field(
+            self,
+            player: Player,
+            ci: CardInstance,
+            *,
+            rested: bool = False,
+            replace_field_iid: Optional[int] = None,
+    ) -> bool:
+        """Enter Field directly from Base via a card effect (distinct from Mana Move)."""
+        if ci not in player.base or ci.area is not AreaType.BASE:
+            return False
+        if ci.card.type is CardType.MANA_TOKEN or ci.card.is_token:
+            return False
+        if replace_field_iid is None:
+            replace_field_iid = self.select_field_replacement_iid(player)
+        replacement = self._field_replacement(player, replace_field_iid)
+        player.base.remove(ci)
+        if replacement is not None:
+            self._eject_field_card(player, replacement)
+        from zz.pc02 import on_base_mana_removed
+
+        on_base_mana_removed(self, player, ci, reason="enter_field")
+        ci.area = AreaType.FIELD
+        ci.rested = rested
+        ci.summoning_sickness = not keyword_rules.enters_without_summoning_sickness(ci)
+        player.field.append(ci)
+        self._record_zone_move(ci, AreaType.BASE, AreaType.FIELD)
+        self._emit_enter_field(player, ci)
+        self.triggers.resolve_all()
+        return True
+
+    def lock_next_opponent_turn_movement(self, opponent: Player) -> None:
+        opponent.flags.add("pending_next_turn:movement_locked")
+
     def banish_blessing_mana(
             self,
             host: CardInstance,
@@ -3346,6 +3616,36 @@ class Engine:
     def legal_blockers(self, attacker: CardInstance) -> list[CardInstance]:
         from zz.pc01r import can_block
         from zz.pc02 import can_block as pc02_can_block
+        from zz.enums import AttackTargetKind
+
+        flash_ctx = getattr(self, "_flash_ctx", None)
+        atk_ctx = getattr(self, "_active_attack_target_ctx", None)
+        attacking_force = False
+        if isinstance(flash_ctx, tuple) and len(flash_ctx) >= 3 and flash_ctx[1] is attacker:
+            attacking_force = getattr(flash_ctx[2], "kind", None) is AttackTargetKind.FORCE
+        elif isinstance(atk_ctx, tuple) and atk_ctx[0] is attacker:
+            attacking_force = getattr(atk_ctx[1], "kind", None) is AttackTargetKind.FORCE
+
+        if attacking_force and self.state.active is attacker.owner:
+            unblockable_sources = [attacker] + [
+                mana for mana in attacker.blessings if mana.area is AreaType.BLESSING
+            ]
+            for carrier in unblockable_sources:
+                for effect in getattr(carrier.card, "effects", ()):
+                    if (
+                        effect.timing is EffectTiming.CONTINUOUS
+                        and effect.params.get("unblockable_when_attacking_force")
+                        and (effect.active_areas is None or carrier.area in effect.active_areas)
+                        and (
+                            effect.condition is None
+                            or effect.condition(
+                                carrier,
+                                self.state,
+                                Context(controller=attacker.owner, source=carrier, target=attacker),
+                            )
+                        )
+                    ):
+                        return []
 
         out = []
         for b in self.state.opponent.field:
@@ -3391,6 +3691,8 @@ class Engine:
     def _movement_locked(self, ci: CardInstance) -> bool:
         from zz.pc01r import can_attack_or_move
 
+        if "turn:player_movement_locked" in ci.owner.flags:
+            return True
         return self._action_restricted(ci, "move") or (
             ("cannot_move" in ci.flags or ci.card.cannot_move)
             or
@@ -3678,6 +3980,7 @@ class Engine:
         if not any(candidate.kind is target.kind and candidate.ref is target.ref
                    for candidate in self.legal_attack_targets(attacker)):
             raise IllegalActionError("illegal attack target")
+        self._active_attack_target_ctx = (attacker, target)
         self.rest_target(attacker)
         self.triggers.emit(EffectTiming.ON_ATTACK,
                            Context(controller=self.state.active,
@@ -3690,7 +3993,8 @@ class Engine:
 
     def declare_block(self, attacker: CardInstance, target: AttackTarget,
                       blocker: CardInstance | None) -> CardInstance | None:
-        if attacker.area is not AreaType.FIELD:
+        attacker = self.latest_morph_successor(attacker)
+        if attacker is None or attacker.area is not AreaType.FIELD:
             return None
         blockers = self.legal_blockers(attacker)
         required = self.required_blockers(attacker, blockers)
@@ -3715,7 +4019,7 @@ class Engine:
             ),
         )
         self.triggers.resolve_all()
-        return blocker
+        return self.latest_morph_successor(blocker)
 
     def _clear_battle_effects(self) -> None:
         """Clear battle-scoped player/card flags and battle stat modifiers."""
@@ -3741,11 +4045,23 @@ class Engine:
                                     blocker: Optional[CardInstance] = None) -> dict[str, Any] | None:
         """Block and Battle Resolution steps after Flash has finished."""
         from zz.enums import AttackTargetKind
+        attacker = self.latest_morph_successor(attacker)
+        if blocker is not None:
+            blocker = self.latest_morph_successor(blocker)
         target = getattr(self, "_pc02_attack_target_override", target)
         if hasattr(self, "_pc02_attack_target_override"):
             delattr(self, "_pc02_attack_target_override")
-        if attacker.area is not AreaType.FIELD:
+        if attacker is None or attacker.area is not AreaType.FIELD:
+            self._active_attack_target_ctx = None
             return
+        try:
+            return self._execute_resolved_attack_after_flash(attacker, target, blocker)
+        finally:
+            self._active_attack_target_ctx = None
+
+    def _execute_resolved_attack_after_flash(self, attacker: CardInstance, target: AttackTarget,
+                                             blocker: Optional[CardInstance] = None) -> dict[str, Any] | None:
+        from zz.enums import AttackTargetKind
         if blocker is not None:
             if blocker.area is not AreaType.FIELD:
                 return
@@ -3864,7 +4180,11 @@ class Engine:
                blocker: Optional[CardInstance] = None) -> None:
         """Full attack sequence for CLI/policy-driven play."""
         self.declare_attack(attacker, target)
+        attacker = self.latest_morph_successor(attacker)
         self.run_flash(triggered_by=("attack", attacker, target))
+        attacker = self.latest_morph_successor(attacker)
+        if blocker is not None:
+            blocker = self.latest_morph_successor(blocker)
         self.resolve_attack_after_flash(attacker, target, blocker)
 
     def _spill_to_player_or_force(
@@ -4563,6 +4883,8 @@ class Engine:
             ]
         elif kind == "deck_card":
             eligible = list(player.deck)
+        elif kind == "deck_field_minion":
+            eligible = [ci for ci in player.deck if ci.card.type is CardType.F_MINION and not ci.card.is_token]
         elif kind.startswith("top") and kind.endswith("_card") and kind[3:-5].isdigit():
             eligible = list(player.deck[:int(kind[3:-5])])
         elif kind == "outside_card":
@@ -4648,9 +4970,21 @@ class Engine:
             else:
                 self._target_selection_context = previous_context
 
-    def _opponent_effect_target_protected(self, ci: CardInstance) -> bool:
+    def _opponent_effect_target_protected(
+            self,
+            ci: CardInstance,
+            *,
+            source: CardInstance | None = None,
+    ) -> bool:
         if f"opponent_effect_target_protection:{self.state.turn}:{ci.owner.side.name}" in ci.flags:
             return True
+        if source is not None and source.owner is not ci.owner:
+            return self.is_protected_from_card_effect(
+                ci,
+                source=source,
+                operation="select",
+                effect_controller=source.owner,
+            )
         return any(
             self.is_protected_from_card_effect(
                 ci,
@@ -4717,7 +5051,7 @@ class Engine:
             and target.card.id in {"colorless_04_02_00_01", "white_02_02_00_00", "white_08_02_01_01"}
         ):
             return False
-        if target.owner is not source.owner and self._opponent_effect_target_protected(target):
+        if target.owner is not source.owner and self._opponent_effect_target_protected(target, source=source):
             return False
         selector_kind = ""
         is_field_minion_effect = source.card.type is CardType.F_MINION and source_effect_area is AreaType.FIELD
@@ -4811,9 +5145,39 @@ class Engine:
             callback = protector.card.effect_protection
             if callback is not None and callback(protector, target, operation, self.state):
                 return True
+            if self._continuous_protector_blocks_select(protector, target, source, operation):
+                return True
         for protector in target.blessings:
             callback = protector.card.effect_protection
             if callback is not None and callback(protector, target, operation, self.state):
+                return True
+            if self._continuous_protector_blocks_select(protector, target, source, operation):
+                return True
+        return False
+
+    def _continuous_protector_blocks_select(
+            self,
+            protector: CardInstance,
+            target: CardInstance,
+            source: CardInstance | None,
+            operation: str,
+    ) -> bool:
+        if (
+            operation != "select"
+            or not isinstance(source, CardInstance)
+            or source.card.type is not CardType.MAGIC
+        ):
+            return False
+        for effect in getattr(protector.card, "effects", ()):
+            if (
+                effect.timing is EffectTiming.CONTINUOUS
+                and effect.params.get("protect_from_opponent_magic_select")
+                and (effect.active_areas is None or protector.area in effect.active_areas)
+                and (
+                    effect.condition is None
+                    or effect.condition(protector, self.state, Context(controller=target.owner, source=protector, target=target))
+                )
+            ):
                 return True
         return False
 
@@ -5014,6 +5378,11 @@ class Engine:
                 self._pending_rest_minions.append(target)
             if self._effect_resolution_depth == 0:
                 self._flush_pending_rest_events()
+        elif isinstance(target, ForceInstance):
+            if target not in self._pending_rest_forces:
+                self._pending_rest_forces.append(target)
+            if self._effect_resolution_depth == 0:
+                self._flush_pending_rest_events()
 
     def prevent_next_refresh(self, target) -> None:
         owner = getattr(target, "owner", None)
@@ -5107,19 +5476,27 @@ class Engine:
     def _standby_activation_deadline_prefix(self, player: Player) -> str:
         return f"cannot_activate_until_standby_end_turn:{player.side.name}:"
 
-    def _standby_activation_lock_until_turn(self, target: CardInstance) -> int | None:
-        if self._standby_activation_lock_flag(target.owner) not in target.flags:
-            return None
-        prefix = self._standby_activation_deadline_prefix(target.owner)
-        deadlines = [flag.removeprefix(prefix) for flag in target.flags if flag.startswith(prefix)]
-        if len(deadlines) != 1:
-            raise RuntimeError(f"Target {target!r} requires exactly one Standby activation deadline")
-        until_turn = int(deadlines[0])
-        if until_turn < 1:
-            raise ValueError(f"Target {target!r} has invalid Standby activation deadline {until_turn}")
-        return until_turn
+    def _standby_activation_lock_until_turn(self, target: CardInstance | ForceInstance) -> int | None:
+        matched: list[int] = []
+        for player in self.state.players:
+            if self._standby_activation_lock_flag(player) not in target.flags:
+                continue
+            prefix = self._standby_activation_deadline_prefix(player)
+            deadlines = [flag.removeprefix(prefix) for flag in target.flags if flag.startswith(prefix)]
+            if len(deadlines) != 1:
+                raise RuntimeError(f"Target {target!r} requires exactly one Standby activation deadline")
+            until_turn = int(deadlines[0])
+            if until_turn < 1:
+                raise ValueError(f"Target {target!r} has invalid Standby activation deadline {until_turn}")
+            matched.append(until_turn)
+        return max(matched) if matched else None
 
-    def prevent_activation_until_next_standby_end(self, target: CardInstance) -> None:
+    def prevent_activation_until_next_standby_end(
+            self,
+            target: CardInstance | ForceInstance,
+            *,
+            until_player: Player | None = None,
+    ) -> None:
         if isinstance(target, ForceInstance):
             if target not in target.owner.forces or target.destroyed:
                 raise IllegalActionError("Standby activation restriction requires a live Force")
@@ -5129,14 +5506,16 @@ class Engine:
             raise IllegalActionError("Standby activation restriction requires a Field Minion or Force")
         # state.turn counts complete P1/P2 rounds. An owner's current turn has
         # already started, so its next Standby always belongs to the next round.
-        owner_idx = self.state.players.index(target.owner)
-        until_turn = self.state.turn + int(owner_idx <= self.state.active_idx)
+        holder = until_player or target.owner
+        holder_idx = self.state.players.index(holder)
+        until_turn = self.state.turn + int(holder_idx <= self.state.active_idx)
         previous_until_turn = self._standby_activation_lock_until_turn(target)
-        if previous_until_turn is not None:
-            until_turn = max(until_turn, previous_until_turn)
-        prefix = self._standby_activation_deadline_prefix(target.owner)
+        prefix = self._standby_activation_deadline_prefix(holder)
+        existing_holder_deadlines = [int(flag.removeprefix(prefix)) for flag in target.flags if flag.startswith(prefix)]
+        if existing_holder_deadlines:
+            until_turn = max(until_turn, max(existing_holder_deadlines))
         target.flags = {flag for flag in target.flags if not flag.startswith(prefix)}
-        target.flags.add(self._standby_activation_lock_flag(target.owner))
+        target.flags.add(self._standby_activation_lock_flag(holder))
         target.flags.add(f"{prefix}{until_turn}")
         if until_turn != previous_until_turn:
             self.record_status_applied(target, "debuff")
@@ -5459,6 +5838,13 @@ class Engine:
         return max(0, raw_dp + bonus_dp)
 
     def _fire_turn_start_hooks(self) -> None:
+        active = self.state.active
+        next_lock_flag = "pending_next_turn:movement_locked"
+        turn_lock_flag = "turn:player_movement_locked"
+        if next_lock_flag in active.flags:
+            active.flags.discard(next_lock_flag)
+            active.flags.add(turn_lock_flag)
+        self._morph_redirects.clear()
         for kind, fn in self._passive_modifiers:
             if kind == "turn_start_hook":
                 fn()

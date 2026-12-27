@@ -1,3 +1,25 @@
+# v0.9.0 - EX04 KAMEN RIDER
+
+## 简体中文
+
+新增 EX04 假面骑士，共 68 张卡，其中 65 张可构筑、3 张为衍生物。变身时从己方牌库选择符合条件的随从，保留加护和战斗状态。修复了 PC02R 安珠在接受异色加护时的变身错误。联机双方和自建服务器请同步更新。
+
+## 日本語
+
+EX04 仮面ライダーの全68枚（デッキに入れられる65枚とトークン3枚）を追加しました。変身では自分のデッキから条件を満たすミニオンを選び、加護とバトルの状態を引き継ぎます。PC02R のアンジュが異なる色の加護を受けた際の不具合も修正しました。オンライン対戦では両プレイヤーとサーバーを更新してください。
+
+## English
+
+Added all 68 EX04 KAMEN RIDER cards, including 65 deck cards and 3 tokens. Transform into an eligible Minion from your deck while keeping attached Blessings and the current battle state. Fixed a PC02R Anju error when attaching an off-color Blessing. Both players and self-hosted servers should update together.
+
+## Downloads
+
+- [Windows installer](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/ZZ-Project-v0.9.0-Windows-Setup.exe)
+- [Linux portable bundle](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/ZZ-Project-v0.9.0-Linux.tar.gz)
+- [Source package](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/ZZ-Project-v0.9.0-source.zip)
+- [Self-hosted multiplayer server](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/ZZ-Multiplayer-v0.9.0.tar.gz)
+- [SHA256 checksums](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/SHA256SUMS.txt)
+
 # v0.8.4 - Mac Support
 
 ## 简体中文

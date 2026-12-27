@@ -1203,6 +1203,8 @@ class GameSession:
             "フィールドに出る": ("进入场地时", "When Entering the Field"),
             "加護時": ("加护时", "When Boosted"),
             "変形時": ("变形时", "When Transformed"),
+            "変身時": ("变身时", "When Morphed"),
+            "フォースレスト時": ("Force横置时", "When Force Rested"),
             "デッキから破棄された時": ("从卡组废弃时", "When Discarded from Deck"),
             "移動時": ("移动时", "When Moving"),
             "後退時": ("后退时", "When Retreating"),
@@ -2163,6 +2165,9 @@ class GameSession:
             return False
         if self._attack is not None:
             flow = self._attack
+            flow.attacker = self.engine.latest_morph_successor(flow.attacker) or flow.attacker
+            if flow.blocker is not None:
+                flow.blocker = self.engine.latest_morph_successor(flow.blocker)
             if flow.blocker is not None:
                 return False
             if flow.attacker.area is not AreaType.FIELD:
@@ -2439,18 +2444,19 @@ class GameSession:
         if not defer_attack_effect:
             self.engine.triggers.resolve_all()
         self._record_visual_changes(before)
+        resolved_attacker = self.engine.latest_morph_successor(attacker) or attacker
         self._attack = _AttackFlow(
-            attacker=attacker,
+            attacker=resolved_attacker,
             target=target,
             priority=self.engine.state.opponent,
             passes=0,
         )
-        self.engine._flash_ctx = ("attack", attacker, target)
-        self._log_event(f"{attacker.owner.name}: attack {self._target_label(target)}", {
+        self.engine._flash_ctx = ("attack", resolved_attacker, target)
+        self._log_event(f"{resolved_attacker.owner.name}: attack {self._target_label(target)}", {
             "type": "attack_target",
-            "actorName": attacker.owner.name,
-            "actorSide": attacker.owner.side.name,
-            "attacker": self._card_log_payload(attacker),
+            "actorName": resolved_attacker.owner.name,
+            "actorSide": resolved_attacker.owner.side.name,
+            "attacker": self._card_log_payload(resolved_attacker),
             "target": self._target_log_payload(target),
         })
         if defer_attack_effect:
@@ -2470,6 +2476,9 @@ class GameSession:
             if self._drain_or_prompt_blessing_returns():
                 return
             flow = self._attack
+            flow.attacker = self.engine.latest_morph_successor(flow.attacker) or flow.attacker
+            if flow.blocker is not None:
+                flow.blocker = self.engine.latest_morph_successor(flow.blocker)
             if flow.blocker is not None:
                 self._finish_blocker(flow.blocker)
                 return
@@ -2623,19 +2632,26 @@ class GameSession:
 
     def _resolve_blocker(self, blocker: CardInstance | None) -> None:
         flow = self._attack
+        flow.attacker = self.engine.latest_morph_successor(flow.attacker) or flow.attacker
         before = self._visual_state_snapshot()
-        flow.blocker = self.engine.declare_block(flow.attacker, flow.target, blocker)
+        resolved_blocker = self.engine.declare_block(flow.attacker, flow.target, blocker)
+        flow.attacker = self.engine.latest_morph_successor(flow.attacker) or flow.attacker
+        flow.blocker = self.engine.latest_morph_successor(resolved_blocker) if resolved_blocker is not None else None
         self._record_visual_changes(before)
         if self.prompt is None:
             self._finish_blocker(flow.blocker)
 
     def _finish_blocker(self, blocker: CardInstance | None) -> None:
         flow = self._attack
+        flow.attacker = self.engine.latest_morph_successor(flow.attacker) or flow.attacker
+        blocker = self.engine.latest_morph_successor(blocker) if blocker is not None else None
         before = self._visual_state_snapshot()
         if (blocker is not None and blocker.area is AreaType.FIELD
                 and flow.attacker.area is AreaType.FIELD):
             self._queue_block_animation_event(flow.attacker, blocker)
         battle = self.engine.resolve_attack_after_flash(flow.attacker, flow.target, blocker, block_declared=True)
+        flow.attacker = self.engine.latest_morph_successor(flow.attacker) or flow.attacker
+        blocker = self.engine.latest_morph_successor(blocker) if blocker is not None else None
         self._record_visual_changes(before)
         self.engine._flash_ctx = None
         self._attack = None
@@ -2935,6 +2951,11 @@ class GameSession:
         if (effect.template_id == "move_to_base_targets" and effect.params.get("all_targets")
                 and effect.target_kind == "enemy_minion"):
             targets = self.engine.select_target(player, effect.target_kind, source=source, all_targets=True)
+            if effect.params.get("lowest_cost") or effect.params.get("highest_cost"):
+                from zz.effects import effect_target_filter
+
+                predicate = effect_target_filter(self.engine, effect, source=source)
+                targets = [target for target in targets if predicate(target)]
             groups = self._base_replacement_groups_for_effect(player, {"effect": effect}, targets)
             if groups and self._is_user_controlled(groups[0][0]):
                 owner, count = groups[0]
@@ -5175,6 +5196,11 @@ class GameSession:
             return self._filter_card_targets_for_effect(player, list(player.hand), action, effect, source_ci)
         if kind == "deck_card":
             return self._filter_card_targets_for_effect(player, list(player.deck), action, effect, source_ci)
+        if kind == "deck_field_minion":
+            return self._filter_card_targets_for_effect(player, [
+                target for target in player.deck
+                if target.card.type is CardType.F_MINION and not target.card.is_token
+            ], action, effect, source_ci)
         if kind == "outside_card":
             return self.engine.outside_card_choices(effect)
         if kind == "hand_field_minion_cost_at_most_2":

@@ -1,6 +1,6 @@
 {
   "kind": "zz_public_release_manifest_v2",
-  "releaseVersion": "0.8.4",
+  "releaseVersion": "0.9.0",
   "sourceWorkspace": "clean_runtime_release_v2",
   "currentCardPacks": [
     "basic",
@@ -13,7 +13,8 @@
     "EX02C",
     "PC03",
     "EX03",
-    "PC04"
+    "PC04",
+    "EX04"
   ],
   "includedSurfaces": [
     "Python rules engine and card content",
@@ -33,10 +34,10 @@
     }
   ],
   "windowsInstaller": {
-    "filename": "ZZ-Project-v0.8.4-Windows-Setup.exe",
+    "filename": "ZZ-Project-v0.9.0-Windows-Setup.exe",
     "contains": [
       "Electron desktop client",
-      "frozen Python web server with EX03 and PC04 FORBIDDEN card content",
+      "frozen Python web server with EX03, PC04 FORBIDDEN and EX04 KAMEN RIDER card content",
       "first-launch asset downloader and bundled 7-Zip",
       "updated full-card-pool High-difficulty AI and public runtime models"
     ],
@@ -44,12 +45,12 @@
     "privateData": "data/codeman_ai, ai_challenges, training traces, and local training actors are excluded",
     "training": "source package only; optional CUDA/PyTorch training dependencies are not bundled",
     "asserts": "external sibling directory next to ZZ-Project.exe",
-    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.4/ZZ-Project-v0.8.4-Windows-Setup.exe",
-    "bytes": 161263848,
-    "sha256": "FFD0DA07E2D60504F5CB82B20FB1791A920B1EA0D248D9C0F0146700366D5063"
+    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/ZZ-Project-v0.9.0-Windows-Setup.exe",
+    "bytes": 161514405,
+    "sha256": "2BA862BA84573A34A3B846B992801F0EA998D7F85B34E2B096ADF39960D34679"
   },
   "linuxBundle": {
-    "filename": "ZZ-Project-v0.8.4-Linux.tar.gz",
+    "filename": "ZZ-Project-v0.9.0-Linux.tar.gz",
     "contains": [
       "portable Linux source/runtime bundle",
       "launch-electron.sh with private runtime bootstrap"
@@ -57,9 +58,9 @@
     "firstLaunch": "extract and run ./launch-electron.sh; Node.js, Electron and Python runtime are prepared in the user cache",
     "asserts": "external asserts directory at the bundle root",
     "training": "source package only; optional CUDA/PyTorch training dependencies are not bundled",
-    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.4/ZZ-Project-v0.8.4-Linux.tar.gz",
-    "bytes": 23740030,
-    "sha256": "4E21C10F25F2E7FBDE632202F856B3C54B244826F36CAA4021723A4C3FBADF4A"
+    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/ZZ-Project-v0.9.0-Linux.tar.gz",
+    "bytes": 23772394,
+    "sha256": "F99F0666013F6D3C0E23E15D8A921787D2740BDA96CB0127DABEEF5797691410"
   },
   "externalAssetPack": {
     "archive": "asserts.7z",
@@ -121,31 +122,31 @@
     "large media assets stored in the external asset pack",
     "local deck screenshot corpus and OCR working files"
   ],
-  "releaseStatus": "published",
+  "releaseStatus": "local-test",
   "sourcePackage": {
-    "filename": "ZZ-Project-v0.8.4-source.zip",
+    "filename": "ZZ-Project-v0.9.0-source.zip",
     "contains": [
       "current product source, build tools and deployment examples",
-      "focused tests and PC02R, EX02C and PC03 semantic scenarios",
+      "focused tests and PC02R, EX02C, PC03 and EX04 semantic scenarios",
       "public runtime models and public Windows rebuild checkpoint"
     ],
-    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.4/ZZ-Project-v0.8.4-source.zip",
-    "bytes": 41176293,
-    "sha256": "2C237BEF8706E6C72C9CCB1331E5A6F93EEA117BE1DCE431D5EE4BE4908D9C3B"
+    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/ZZ-Project-v0.9.0-source.zip",
+    "bytes": 41444288,
+    "sha256": "455F2FF3D75CF22B30E79783E51383DA4D611F87E42FA9B082EF838E4AD24FF7"
   },
   "multiplayerServer": {
-    "filename": "ZZ-Multiplayer-v0.8.4.tar.gz",
+    "filename": "ZZ-Multiplayer-v0.9.0.tar.gz",
     "contains": [
-      "authoritative multiplayer server with EX03 and PC04 FORBIDDEN card content",
+      "authoritative multiplayer server with EX03, PC04 FORBIDDEN and EX04 KAMEN RIDER card content",
       "public card data, translations, rules and deployment examples"
     ],
     "excluded": "desktop UI, media assets, AI model files and private training data",
-    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.4/ZZ-Multiplayer-v0.8.4.tar.gz",
-    "bytes": 934396,
-    "sha256": "C98898FA4D826333457B86B6F86B7D3210D8C89BB73E9DB9CA3EE9BC2AEC2D90"
+    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/ZZ-Multiplayer-v0.9.0.tar.gz",
+    "bytes": 972386,
+    "sha256": "667F3DFADDD2ED04A2816DEDE2A310080A1B067A0196B011FCEB8B2CB3AD504E"
   },
   "artifactIntegrity": "SHA256SUMS.txt distributed beside the release artifacts",
-  "releasePage": "https://github.com/TohmaN233/ZZ-Project/releases/tag/v0.8.4",
-  "checksumUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.4/SHA256SUMS.txt",
-  "releaseSummary": "Adds Mac support."
+  "releasePage": "https://github.com/TohmaN233/ZZ-Project/releases/tag/v0.9.0",
+  "checksumUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/SHA256SUMS.txt",
+  "releaseSummary": "Adds EX04 KAMEN RIDER and fixes PC02R Anju transformations."
 }

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ast
+import csv
 import hashlib
 import json
 import re
@@ -112,6 +113,12 @@ def pc03_module_names(root: Path) -> tuple[str, ...]:
 
 
 def new_pack_module_names(root: Path, pack: str) -> tuple[str, ...]:
+    if pack == "ex04":
+        with (root / "zz/ex04_data.tsv").open(encoding="utf-8-sig", newline="") as handle:
+            ids = tuple(row["image_id"] for row in csv.DictReader(handle, delimiter="\t"))
+        if len(ids) != 68 or len(set(ids)) != 68 or not all(i.isidentifier() and "_EX04_" in i for i in ids):
+            raise ValueError("Invalid EX04 release card inventory")
+        return ids
     declaration_name, expected_count = {"ex03": ("EX03_CARD_IDS", 61), "pc04": ("_MODULES", 193)}[pack]
     tree = ast.parse((root / f"zz/{pack}.py").read_text(encoding="utf-8"))
     declaration = next(
@@ -140,11 +147,12 @@ def release_files(root: Path, kind: str) -> list[Path]:
     paths.update(Path("zz/pc02r_cards") / f"{name}.py" for name in ("__init__", *pc02r_module_names(root)))
     paths.update(Path("zz/ex02c_cards") / f"{name}.py" for name in ("__init__", *ex02c_module_names(root)))
     paths.update(Path("zz/pc03_cards") / f"{name}.py" for name in ("__init__", *pc03_module_names(root)))
-    for pack in ("ex03", "pc04"):
+    for pack in ("ex03", "pc04", "ex04"):
         paths.update(Path(f"zz/{pack}_cards") / f"{name}.py"
                      for name in ("__init__", *new_pack_module_names(root, pack)))
         paths.update((Path(f"zz/{pack}.py"), Path(f"zz/{pack}_data.tsv")))
     paths.add(Path("zz/ex03_helpers.py"))
+    paths.update((Path("zz/ex04_helpers.py"), Path("zz/ex04_cards/_shard2_local.py")))
     paths.update(Path("zz/web/translations") / name for name in TRANSLATIONS)
     paths.update(Path("data") / name for name in PUBLIC_TSVS)
     paths.update(Path("docs/rules") / name for name in RULEBOOKS)
@@ -196,6 +204,12 @@ def release_files(root: Path, kind: str) -> list[Path]:
         paths.update(Path("tests/semantic_scenarios/ex02c") / f"{name}-{case}.json" for name in ex02c_module_names(root) for case in ("positive", "boundary"))
         paths.add(Path("tests/semantic_scenarios/ex02c/green_08_02_02c_01-trash-boundary.json"))
         paths.update(Path(f"tests/semantic_scenarios/pc04/{name}-positive.json") for name in PC04_SMOKE_SCENARIOS)
+        paths.update(Path(f"tests/semantic_scenarios/ex04/{name}-{case}.json")
+                     for name in new_pack_module_names(root, "ex04") for case in ("positive", "boundary"))
+        paths.update(Path(name) for name in (
+            "tests/test_ex04_hooks.py", "tests/test_ex04_surgical_repairs.py", "tools/verify_ex04_all.py",
+            "docs/EX04_RULES.md", "docs/ex04_verified_spec.json",
+        ))
         paths.add(DEEP_SOURCE_RELATIVE)
     files = sorted(paths, key=lambda path: path.as_posix())
     for relative in files:

@@ -1,0 +1,246 @@
+{
+  "schema_version": 1,
+  "scenario_id": "blue_00_00_EX04_02_boundary",
+  "card_id": "blue_00_00_EX04_02",
+  "scenario_kind": "boundary",
+  "official_rule": "JP: 加護：コスト2以上\n《ベース》【配置時】自分の種族「仮面」を持つミニオンがいる場合、自分の移動権を1増やす。\n《付与能力》【自分のターン】自分のミニオンがこのターンに既に変身していても、このミニオンは変身できる。自分のミニオンがこのターンに1回以上変身している場合、このミニオンが変身するたび、この［加護］を除外し、青マナ1つをベースに置く。",
+  "setup": [
+    {
+      "path": "/api/debug/setup",
+      "payload": {
+        "cardId": "blue_00_00_EX04_02",
+        "zone": "hand",
+        "seed": 40402002,
+        "playerForces": [
+          "force_sho",
+          "force_chi"
+        ],
+        "opponentForces": [
+          "force_sho",
+          "force_chi"
+        ],
+        "compactBoard": true,
+        "nonMinionManaOnly": true
+      },
+      "capture": {
+        "ride_vendor": {
+          "path": "state.players.human.hand",
+          "where": {
+            "cardId": "blue_00_00_EX04_02"
+          },
+          "field": "iid"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P1",
+        "forceIndex": 0,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P1",
+        "forceIndex": 1,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P2",
+        "forceIndex": 0,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P2",
+        "forceIndex": 1,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "blue_00_00_EX04_02",
+        "side": "P1",
+        "zone": "base",
+        "rested": false
+      }
+    },
+    {
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "blue_00_00_EX04_02",
+        "side": "P1",
+        "zone": "base",
+        "rested": false
+      }
+    },
+    {
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "blue_00_00_EX04_02",
+        "side": "P1",
+        "zone": "base",
+        "rested": false
+      }
+    },
+    {
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "mana_token",
+        "side": "P1",
+        "zone": "base",
+        "rested": false
+      }
+    },
+    {
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "blue_04_01_EX04_00",
+        "side": "P1",
+        "zone": "hand",
+        "rested": false
+      },
+      "capture": {
+        "rider_hand": {
+          "path": "debug.added.iid"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "blue_04_01_EX04_00",
+        "side": "P1",
+        "zone": "deck",
+        "rested": false
+      },
+      "capture": {
+        "morph1": {
+          "path": "debug.added.iid"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/fixed-board",
+      "payload": {
+        "activeSide": "P1",
+        "controlBoth": true,
+        "preserveBoard": true,
+        "step": "mana"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "Place Ride Vendor into Base with NO Mask Minion on Field (no movement gain)",
+      "prompt_kind": "main_action",
+      "select": {
+        "kind": "play_to_base",
+        "iid": "$ride_vendor"
+      }
+    },
+    {
+      "name": "Summon Sagozo Combo from Hand",
+      "prompt_kind": "main_action",
+      "select": {
+        "kind": "play_card",
+        "iid": "$rider_hand"
+      }
+    },
+    {
+      "name": "Bless Sagozo with Ride Vendor",
+      "prompt_kind": "main_action",
+      "select": {
+        "kind": "bless",
+        "iid": "$ride_vendor",
+        "target_iid": "$rider_hand"
+      }
+    },
+    {
+      "name": "Attack Force sho for the turn's FIRST Morph",
+      "prompt_kind": "main_action",
+      "select": {
+        "kind": "attack",
+        "iid": "$rider_hand"
+      }
+    },
+    {
+      "name": "Target P2 force_sho",
+      "prompt_kind": "attack_target",
+      "select": {
+        "kind": "force",
+        "forceId": "force_sho"
+      }
+    },
+    {
+      "name": "Defender passes Flash",
+      "prompt_kind": "flash_action",
+      "select": {
+        "kind": "flash_pass"
+      }
+    },
+    {
+      "name": "Attacker passes Flash",
+      "prompt_kind": "flash_action",
+      "select": {
+        "kind": "flash_pass"
+      }
+    },
+    {
+      "name": "Select morph1 on the 1st Morph",
+      "prompt_kind": "effect_target",
+      "select": {
+        "kind": "effect_target",
+        "cardIid": "$morph1"
+      }
+    }
+  ],
+  "assertions": [
+    {
+      "name": "Placing Ride Vendor without a Mask Minion on Field keeps movementRightCount at 0",
+      "path": "state.players.human.movementRightCount",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "name": "First Morph of turn inherits Ride Vendor Blessing without banishing it",
+      "path": "state.players.human.field",
+      "op": "count_where",
+      "value": 1,
+      "where": {
+        "iid": "$morph1",
+        "blessings": {
+          "contains": [
+            {
+              "iid": "$ride_vendor"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Ride Vendor is NOT banished on the 1st Morph",
+      "path": "state.players.human.removedCount",
+      "op": "eq",
+      "value": 0
+    },
+    {
+      "name": "No extra Blue Mana token was placed on the 1st Morph (base remains 4 cards)",
+      "path": "state.players.human.base",
+      "op": "length_eq",
+      "value": 4
+    }
+  ]
+}

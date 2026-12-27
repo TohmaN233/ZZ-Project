@@ -14,9 +14,9 @@
 
 ## インストール
 
-v0.8.4 Mac に対応しました。
+v0.9.0 では EX04 仮面ライダーの全68枚とバトル中の変身に対応しました。
 
-[Windows インストーラー](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.4/ZZ-Project-v0.8.4-Windows-Setup.exe) · [Linux ポータブル版](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.4/ZZ-Project-v0.8.4-Linux.tar.gz) · [ソースパッケージ](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.4/ZZ-Project-v0.8.4-source.zip) · [対戦サーバー](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.4/ZZ-Multiplayer-v0.8.4.tar.gz) · [SHA256 チェックサム](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.8.4/SHA256SUMS.txt)
+[Windows インストーラー](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/ZZ-Project-v0.9.0-Windows-Setup.exe) · [Linux ポータブル版](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/ZZ-Project-v0.9.0-Linux.tar.gz) · [ソースパッケージ](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/ZZ-Project-v0.9.0-source.zip) · [対戦サーバー](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/ZZ-Multiplayer-v0.9.0.tar.gz) · [SHA256 チェックサム](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/SHA256SUMS.txt)
 
 Windows ではインストーラー、Linux ではポータブル版、macOS のプレイヤーと開発者はソースパッケージを使用してください。詳しい手順は[インストールガイド](INSTALL.md)を参照してください。
 
@@ -55,7 +55,7 @@ Windows インストーラー版はスタートメニューまたはデスクト
 - **Codeman とローカル学習**：最近の対戦記憶をローカルに保存します。ソース版では GPU / CUDA 環境で実験的な学習を行えます。
 - **Replay と AI アドバイス**：最近の対戦を振り返り、対戦中に Codeman から現在の行動への提案を確認できます。
 - **オンライン対戦**：LAN と公開ルームに対応します。クライアントの接続先は既定で `wss://zz.tgy233.top/multiplayer` です。自分でサーバーを立てる場合は[オンライン対戦ガイド](docs/ONLINE.md)を参照してください。
-- **カードプールと画面**：基本カード、EX01、PC01、PC01R、PC02、PC02R、EX02、EX02C/SAO、PC03、EX03、PC04 を収録しています。画面は簡体字中国語、日本語、英語に対応します。
+- **カードプールと画面**：基本カード、EX01、PC01、PC01R、PC02、PC02R、EX02、EX02C/SAO、PC03、EX03、PC04、EX04 を収録しています。画面は簡体字中国語、日本語、英語に対応します。
 - **カード表示**：カード詳細で変身後の形態を確認できます。同名カードの再録分は合算され、デッキには最大 3 枚まで入れられます。
 
 Story Mode は未実装です。長期的には、Agent がプレイヤーと自動で対話するゲームを設計し、GAL 形式のフロントエンドを実装することを目指しています。SillyTavern コミュニティのキャラクター、World Info、長期的な交流に関する経験も取り入れ、プレイヤーが自分の Codeman と共有できる ZZ 体験を作る計画です。
@@ -64,7 +64,7 @@ Story Mode は未実装です。長期的には、Agent がプレイヤーと自
 
 本プロジェクトは実験モデルを強力な AI として宣伝しません。作者は統計学の学位を持っていますが、強化学習の授業を履修しておらず、研究分野も強化学習とは異なります。個人プロジェクトのため学習規模も限られており、現在の AI は ZENONZARD 正式運営時に使用された AI より明確に弱いものです。AI アドバイスも主に娯楽機能です。
 
-コンピューター AI の学習カードプールは PC01 のみです。PC01R、EX01、PC02、PC02R、EX02、EX02C/SAO、PC03、EX03、PC04 は学習に含まれていないため、AI がこれらのカードを正しく理解するとは限りません。
+コンピューター AI の学習カードプールは PC01 のみです。PC01R、EX01、PC02、PC02R、EX02、EX02C/SAO、PC03、EX03、PC04、EX04 は学習に含まれていないため、AI がこれらのカードを正しく理解するとは限りません。
 
 AI 関連コードは Codex の支援を受けています。また、[sbl1996/ygo-agent](https://github.com/sbl1996/ygo-agent) の公開手法と開発構成を参考にしています。詳しくは [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) を参照してください。
 

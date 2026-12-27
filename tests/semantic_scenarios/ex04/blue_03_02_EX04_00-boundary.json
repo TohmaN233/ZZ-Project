@@ -1,0 +1,108 @@
+{
+  "schema_version": 1,
+  "scenario_id": "blue_03_02_EX04_00_boundary",
+  "card_id": "blue_03_02_EX04_00",
+  "scenario_kind": "boundary",
+  "official_rule": "フィールド・ミニオンであるマナをアクティブで場に出し、仮面なら青マナをレストで置く。",
+  "setup": [
+    {
+      "path": "/api/debug/setup",
+      "payload": {
+        "cardId": "blue_03_02_EX04_00",
+        "zone": "hand",
+        "seed": 4130202,
+        "playerForces": [
+          "force_sho",
+          "force_chi"
+        ],
+        "opponentForces": [
+          "force_sho",
+          "force_chi"
+        ],
+        "compactBoard": true,
+        "nonMinionManaOnly": false
+      },
+      "capture": {
+        "primary": {
+          "path": "state.players.human.hand",
+          "where": {
+            "cardId": "blue_03_02_EX04_00"
+          },
+          "field": "iid"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P1",
+        "forceIndex": 0,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P1",
+        "forceIndex": 1,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P2",
+        "forceIndex": 0,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P2",
+        "forceIndex": 1,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/fixed-board",
+      "payload": {
+        "activeSide": "P1",
+        "controlBoth": true,
+        "preserveBoard": true,
+        "step": "main"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "Cast with no field-minion mana",
+      "prompt_kind": "main_action",
+      "select": {
+        "kind": "play_card",
+        "cardId": "blue_03_02_EX04_00"
+      }
+    }
+  ],
+  "assertions": [
+    {
+      "name": "Magic still resolves",
+      "path": "state.players.human.trashCount",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "name": "No generated blue mana",
+      "path": "state.players.human.base",
+      "op": "none_where",
+      "where": {
+        "isToken": true,
+        "manaColor": "BLUE"
+      }
+    }
+  ]
+}

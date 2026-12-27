@@ -1,0 +1,144 @@
+{
+  "schema_version": 1,
+  "scenario_id": "colorless_01_01_EX04_03_positive",
+  "card_id": "colorless_01_01_EX04_03",
+  "scenario_kind": "positive",
+  "official_rule": "JP: 後退時、トラッシュの白か無色の仮面を除外し、1枚以上なら1枚引く。",
+  "setup": [
+    {
+      "path": "/api/debug/setup",
+      "payload": {
+        "cardId": "colorless_01_01_EX04_03",
+        "zone": "field",
+        "seed": 10301,
+        "playerForces": [
+          "force_sho",
+          "force_chi"
+        ],
+        "opponentForces": [
+          "force_sho",
+          "force_chi"
+        ],
+        "compactBoard": true,
+        "nonMinionManaOnly": true
+      },
+      "capture": {
+        "primary": {
+          "path": "state.players.human.field",
+          "where": {
+            "cardId": "colorless_01_01_EX04_03"
+          },
+          "field": "iid"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P1",
+        "forceIndex": 0,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P1",
+        "forceIndex": 1,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P2",
+        "forceIndex": 0,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P2",
+        "forceIndex": 1,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "white_02_01_EX04_00",
+        "side": "P1",
+        "zone": "trash",
+        "rested": false
+      },
+      "capture": {
+        "trash_mask": {
+          "path": "debug.added.iid"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "mana_token",
+        "side": "P1",
+        "zone": "deck",
+        "rested": false
+      },
+      "capture": {
+        "draw": {
+          "path": "debug.added.iid"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/fixed-board",
+      "payload": {
+        "activeSide": "P1",
+        "controlBoth": true,
+        "preserveBoard": true,
+        "step": "main"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "Retreat",
+      "prompt_kind": "main_action",
+      "select": {
+        "kind": "move_card",
+        "iid": "$primary",
+        "direction": "field_to_base"
+      }
+    }
+  ],
+  "assertions": [
+    {
+      "name": "White mask was banished",
+      "path": "state.players.human.removedCount",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "name": "Drew one card",
+      "path": "state.players.human.handCount",
+      "op": "eq",
+      "value": 1
+    },
+    {
+      "name": "Entered rested",
+      "path": "state.players.human.base",
+      "op": "count_where",
+      "value": 1,
+      "where": {
+        "iid": "$primary",
+        "rested": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,131 @@
+{
+  "schema_version": 1,
+  "scenario_id": "colorless_01_01_EX04_01_boundary",
+  "card_id": "colorless_01_01_EX04_01",
+  "scenario_kind": "boundary",
+  "official_rule": "JP: 青でも無色でもないカードは下に戻す。上を選べない。",
+  "setup": [
+    {
+      "path": "/api/debug/setup",
+      "payload": {
+        "cardId": "colorless_01_01_EX04_01",
+        "zone": "field",
+        "seed": 10102,
+        "playerForces": [
+          "force_sho",
+          "force_chi"
+        ],
+        "opponentForces": [
+          "force_sho",
+          "force_chi"
+        ],
+        "compactBoard": true,
+        "nonMinionManaOnly": true
+      },
+      "capture": {
+        "primary": {
+          "path": "state.players.human.field",
+          "where": {
+            "cardId": "colorless_01_01_EX04_01"
+          },
+          "field": "iid"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P1",
+        "forceIndex": 0,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P1",
+        "forceIndex": 1,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P2",
+        "forceIndex": 0,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P2",
+        "forceIndex": 1,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "red_02_03_00_01",
+        "side": "P1",
+        "zone": "deck",
+        "rested": false
+      },
+      "capture": {
+        "top": {
+          "path": "debug.added.iid"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/fixed-board",
+      "payload": {
+        "activeSide": "P1",
+        "controlBoth": true,
+        "preserveBoard": true,
+        "step": "main"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "Retreat",
+      "prompt_kind": "main_action",
+      "select": {
+        "kind": "move_card",
+        "iid": "$primary",
+        "direction": "field_to_base"
+      }
+    }
+  ],
+  "assertions": [
+    {
+      "name": "Controller privately sees the red card",
+      "path": "state.prompt.revealedCards",
+      "op": "any_where",
+      "where": {
+        "cardId": "red_02_03_00_01"
+      }
+    },
+    {
+      "name": "Non-blue card cannot be put back on top",
+      "path": "state.prompt.options",
+      "op": "none_where",
+      "value": 0,
+      "where": {
+        "reorderPosition": "top"
+      }
+    },
+    {
+      "name": "Still not public",
+      "path": "state.publicReveals",
+      "op": "eq",
+      "value": []
+    }
+  ]
+}

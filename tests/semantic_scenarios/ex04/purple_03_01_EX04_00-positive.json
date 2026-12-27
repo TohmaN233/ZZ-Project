@@ -1,0 +1,175 @@
+{
+  "schema_version": 1,
+  "scenario_id": "purple_03_01_EX04_00_positive",
+  "card_id": "purple_03_01_EX04_00",
+  "scenario_kind": "positive",
+  "official_rule": "【破壊時】1枚引き、このターン終了時にトラッシュの同名1枚を手札へ戻す。",
+  "setup": [
+    {
+      "path": "/api/debug/setup",
+      "payload": {
+        "cardId": "red_04_01_EX04_00",
+        "zone": "field",
+        "seed": 30411017,
+        "playerForces": [
+          "force_sho",
+          "force_chi"
+        ],
+        "opponentForces": [
+          "force_sho",
+          "force_chi"
+        ],
+        "compactBoard": true,
+        "nonMinionManaOnly": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P1",
+        "forceIndex": 0,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P1",
+        "forceIndex": 1,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P2",
+        "forceIndex": 0,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/force-state",
+      "payload": {
+        "side": "P2",
+        "forceIndex": 1,
+        "destroyed": false,
+        "rested": true
+      }
+    },
+    {
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "purple_03_01_EX04_00",
+        "side": "P2",
+        "zone": "field",
+        "rested": false
+      },
+      "capture": {
+        "doll": {
+          "path": "debug.added.iid"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/add-card",
+      "payload": {
+        "cardId": "yellow_03_01_EX04_00",
+        "side": "P2",
+        "zone": "deck",
+        "rested": false
+      },
+      "capture": {
+        "drawn": {
+          "path": "debug.added.iid"
+        }
+      }
+    },
+    {
+      "path": "/api/debug/fixed-board",
+      "payload": {
+        "activeSide": "P1",
+        "controlBoth": true,
+        "preserveBoard": true,
+        "step": "main"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "Attack with red_04_01_EX04_00",
+      "prompt_kind": "main_action",
+      "select": {
+        "kind": "attack",
+        "cardId": "red_04_01_EX04_00"
+      }
+    },
+    {
+      "name": "Choose Force sho",
+      "prompt_kind": "attack_target",
+      "select": {
+        "kind": "force",
+        "forceId": "force_sho"
+      }
+    },
+    {
+      "name": "Defender passes Flash",
+      "prompt_kind": "flash_action",
+      "select": {
+        "kind": "flash_pass"
+      }
+    },
+    {
+      "name": "Attacker passes Flash",
+      "prompt_kind": "flash_action",
+      "select": {
+        "kind": "flash_pass"
+      }
+    },
+    {
+      "name": "Block",
+      "prompt_kind": "blocker",
+      "select": {
+        "kind": "blocker",
+        "cardIid": "$doll"
+      }
+    },
+    {
+      "name": "End turn",
+      "prompt_kind": "main_action",
+      "select": {
+        "kind": "end_turn"
+      }
+    }
+  ],
+  "assertions": [
+    {
+      "name": "Claydoll returned at turn end",
+      "path": "state.players.opponent.hand",
+      "op": "count_where",
+      "value": 1,
+      "where": {
+        "iid": "$doll"
+      }
+    },
+    {
+      "name": "Drew on destroy",
+      "path": "state.players.opponent.hand",
+      "op": "count_where",
+      "value": 1,
+      "where": {
+        "iid": "$drawn"
+      }
+    },
+    {
+      "name": "Claydoll left Trash",
+      "path": "state.players.opponent.trash",
+      "op": "none_where",
+      "where": {
+        "iid": "$doll"
+      }
+    }
+  ]
+}

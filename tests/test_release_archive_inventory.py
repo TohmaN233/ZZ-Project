@@ -36,6 +36,8 @@ def test_current_product_inventory_includes_untracked_pc02r_rules_and_public_sou
     assert "data/settings/settings.json" not in files
     assert "seiso.toml" not in files
     assert {"docs/DUEL_FX.md", "docs/EX02C_RULES.md", "docs/ZZ_EXPERIENCE.md"}.isdisjoint(files)
+    assert {"zz/ex04.py", "zz/ex04_data.tsv", "zz/ex04_helpers.py", "zz/ex04_cards/_shard2_local.py"} <= files
+    assert len([path for path in files if path.startswith("zz/ex04_cards/") and "_EX04_" in path]) == 68
     if kind != "multiplayer":
         assert {"electron/asset-bootstrap.js", "electron/asset-setup.html", "electron/asset-source.json",
                 "zz/web/static/duel-layout.js", "image.png", "package-lock.json"} <= files
@@ -44,6 +46,7 @@ def test_current_product_inventory_includes_untracked_pc02r_rules_and_public_sou
         assert "zz/ai_registry.py" not in files
     if kind == "source":
         assert "tools/run_semantic_scenario.py" in files
+        assert len([path for path in files if path.startswith("tests/semantic_scenarios/ex04/")]) == 136
         assert "tools/card_translation_exchange.py" in files
         assert "ai_training/codeman_training.py" in files
         assert release.DEEP_SOURCE_RELATIVE.as_posix() in files
@@ -73,7 +76,7 @@ def fixture_workspace(tmp_path: Path) -> Path:
     for relative in release.release_files(ROOT, "source"):
         target = root / relative
         target.parent.mkdir(parents=True, exist_ok=True)
-        if relative.as_posix() in {"zz/pc02r.py", "zz/ex02c.py", "zz/pc03.py", "zz/ex03.py", "zz/pc04.py"} or relative.as_posix().startswith("zz/web/static/fx/"):
+        if relative.as_posix() in {"zz/pc02r.py", "zz/ex02c.py", "zz/pc03.py", "zz/ex03.py", "zz/pc04.py", "zz/ex04_data.tsv"} or relative.as_posix().startswith("zz/web/static/fx/"):
             shutil.copyfile(ROOT / relative, target)
         else:
             target.write_text("fixture", encoding="utf-8")

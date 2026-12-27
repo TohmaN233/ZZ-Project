@@ -1,0 +1,86 @@
+from __future__ import annotations
+
+from typing import Any
+
+from zz.cards import CARD_REGISTRY
+from zz.effects import EffectSpec, EffectTiming
+from zz.enums import AreaType
+from zz.model import Context
+from zz.pc01 import _card_from_row
+
+
+CARD_ID = "purple_04_01_EX04_00"
+TOKEN_ID = "purple_01_03_EX04_00"
+OFFICIAL = "他の自分のミニオン1体を破壊できる。そうした場合、「マスカレイド・ドーパント」2体を出す。"
+
+
+def _self_summoned(source, _state, ctx) -> bool:
+    return ctx.source is source and source.area is AreaType.FIELD and source in source.owner.field
+
+
+def _left_field(minion) -> bool:
+    return minion.area is not AreaType.FIELD or minion not in minion.owner.field
+
+
+def _optional_destroy_then_tokens(source, state, _ctx) -> None:
+    engine = getattr(state, "engine", None)
+    if engine is None or source.area is not AreaType.FIELD or source not in source.owner.field:
+        return
+    chosen = engine.select_target(source.owner, "other_ally_minion", 0, 1, source=source)
+    if not chosen:
+        return
+    target = chosen[0]
+    engine.destroy_target(target, source)
+    if not _left_field(target):
+        return
+    if source.area is not AreaType.FIELD or source not in source.owner.field:
+        return
+    step = EffectSpec(
+        EffectTiming.ON_SUMMON,
+        _spawn_tokens,
+        template_id="create_tokens",
+        params={"amount": 2, "announcement_group": "ex04_taboo_tokens"},
+        official_effect=OFFICIAL,
+        official_timing="召喚時",
+    )
+    engine.triggers.enqueue_source_effects(
+        source,
+        EffectTiming.ON_SUMMON,
+        Context(controller=source.owner, source=source),
+        [step],
+        after_pending=True,
+    )
+
+
+def _spawn_tokens(source, state, _ctx) -> None:
+    engine = getattr(state, "engine", None)
+    token = CARD_REGISTRY.get(TOKEN_ID)
+    if engine is None or token is None:
+        return
+    engine.create_tokens(source.owner, [token, token], source=source)
+
+
+def build_card(row: dict[str, Any]):
+    if str(row.get("image_id") or "").strip() != CARD_ID:
+        raise ValueError(f"{CARD_ID} cannot build row {row.get('image_id')!r}")
+    card = _card_from_row(row, infer_effects=False)
+    card.effects.append(
+        EffectSpec(
+            EffectTiming.ON_SUMMON,
+            _optional_destroy_then_tokens,
+            condition=_self_summoned,
+            target_kind="other_ally_minion",
+            min_targets=0,
+            max_targets=1,
+            optional=True,
+            params={
+                "self_event_only": True,
+                "exclude_source": True,
+                "protection_operation": "destroy",
+                "announcement_group": "ex04_taboo_tokens",
+            },
+            official_effect=OFFICIAL,
+            official_timing="召喚時",
+        )
+    )
+    return card

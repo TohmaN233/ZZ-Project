@@ -6,7 +6,7 @@ from typing import Any
 from zz.cards import CARD_REGISTRY
 from zz.effects import EffectSpec, EffectTiming
 from zz.enums import AreaType, Color
-from zz.model import CardInstance, Context, mana_color_of
+from zz.model import CardInstance, Context, card_color, mana_color_of
 from zz.pc01 import _card_from_row
 
 
@@ -38,7 +38,7 @@ def _metamorphose_from_bless(source, state, ctx: Context) -> None:
         raise RuntimeError("Anju's Bless target is not attached to this instance")
 
     color = _mana_color(mana)
-    current_color = _card_color(source.card)
+    current_color = card_color(source.card)
     form_id = _ANJU_FORMS.get(color)
     if color is current_color or form_id is None:
         return
