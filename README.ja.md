@@ -14,9 +14,9 @@
 
 ## インストール
 
-V1.0.1 では効果の表示とマナの種族判定を修正し、プレイマットとボイスを調整しました。おすすめデッキは全12種です。
+V1.0.2 では高難度 AI のコンボ判断と対象選択を改善しました。プレイヤーのライフが 0 になると、変身を発動せずに対戦が終了します。
 
-[Windows インストーラー](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.1/ZZ-Project-v1.0.1-Windows-Setup.exe) · [Linux ポータブル版](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.1/ZZ-Project-v1.0.1-Linux.tar.gz) · [ソースパッケージ](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.1/ZZ-Project-v1.0.1-source.zip) · [対戦サーバー](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.1/ZZ-Multiplayer-v1.0.1.tar.gz) · [SHA256 チェックサム](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.1/SHA256SUMS.txt)
+[Windows インストーラー](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.2/ZZ-Project-v1.0.2-Windows-Setup.exe) · [Linux ポータブル版](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.2/ZZ-Project-v1.0.2-Linux.tar.gz) · [ソースパッケージ](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.2/ZZ-Project-v1.0.2-source.zip) · [対戦サーバー](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.2/ZZ-Multiplayer-v1.0.2.tar.gz) · [SHA256 チェックサム](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.2/SHA256SUMS.txt)
 
 Windows ではインストーラー、Linux ではポータブル版、macOS のプレイヤーと開発者はソースパッケージを使用してください。詳しい手順は[インストールガイド](INSTALL.md)を参照してください。
 

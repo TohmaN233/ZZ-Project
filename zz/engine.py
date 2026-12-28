@@ -3814,6 +3814,11 @@ class Engine:
             "side": player.side.name,
             "amount": amount,
         })
+        # Keep the final hit visible, but end the match before damage triggers
+        # can open a choice or change the board (for example, a Rider morph).
+        if player.life <= 0:
+            winner = self.state.players[1 - self.state.players.index(player)]
+            raise GameOver(winner=winner, reason=f"{player.name} player life <= 0")
         self._emit_damage(
             EffectTiming.ON_DAMAGE_PLAYER,
             source,
@@ -3821,9 +3826,6 @@ class Engine:
             amount=amount,
             damage_kind=damage_kind,
         )
-        if player.life <= 0:
-            winner = self.state.players[1 - self.state.players.index(player)]
-            raise GameOver(winner=winner, reason=f"{player.name} player life <= 0")
 
     def _damage_force(
             self,

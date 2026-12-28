@@ -255,6 +255,108 @@ def test_data_analysis_checks_cost_and_protection_in_main_and_defensive_flash(ta
         assert matching in engine.state.active.removed
 
 
+@pytest.mark.parametrize("specialist", [False, True])
+@pytest.mark.parametrize("spell_id, destination", [
+    ("purple_05_03_00_00", AreaType.TRASH),
+    ("yellow_04_03_00_00", AreaType.HAND),
+    ("blue_03_03_00_01", AreaType.BASE),
+    (DATA_ANALYSIS, AreaType.REMOVED),
+])
+def test_flash_stops_lethal_attacker_instead_of_removing_nova(spell_id, destination, specialist):
+    engine, policy = table()
+    engine.state.active_idx = 1
+    defender = engine.state.opponent
+    for _ in range(7):
+        add(engine, 0, spell_id.split("_")[0] + "_00_01_00_00", "base")
+    spell = add(engine, 0, spell_id, "hand")
+    if specialist:
+        add(engine, 0, "yellow_00_00_EX03_00", "deck")
+    attacker = add(engine, 1, ANDROS)
+    attacker.dp_mod = 7 - attacker.card.dp
+    decoy = add(engine, 1, NOVA)
+    target = next(t for t in engine.legal_attack_targets(attacker) if t.kind is AttackTargetKind.PLAYER)
+    assert engine.effective_dp(attacker) == 7 and not engine.legal_blockers(attacker)
+    engine.attack(attacker, target)
+    assert policy.mode == ("ex03" if specialist else "trace")
+    assert defender.life == 5 and spell in defender.trash
+    assert attacker.area is destination and engine.state.active.field == [decoy]
+
+
+def test_flash_uses_a_legal_answer_when_the_first_spell_cannot_target_the_attacker():
+    engine, _ = table()
+    engine.state.active_idx = 1
+    for _ in range(7):
+        add(engine, 0, WHITE_MANA, "base")
+    for _ in range(2):
+        add(engine, 0, "purple_00_01_00_00", "base")
+    analysis = add(engine, 0, DATA_ANALYSIS, "hand")
+    removal = add(engine, 0, "purple_05_03_00_00", "hand")
+    # This 4-cost attacker is below Data Analysis's 5-cost threshold.
+    attacker = add(engine, 1, "yellow_04_02_02c_00")
+    attacker.dp_mod = 7 - attacker.card.dp
+    decoy = add(engine, 1, NOVA)
+    target = next(t for t in engine.legal_attack_targets(attacker) if t.kind is AttackTargetKind.PLAYER)
+    assert len(engine.legal_flash_actions(analysis.owner)) == 3
+    engine.attack(attacker, target)
+    assert attacker in attacker.owner.trash and decoy in decoy.owner.field
+    assert removal in removal.owner.trash and analysis in analysis.owner.hand
+
+
+@pytest.mark.parametrize("ask_for_target", [False, True])
+def test_destruction_stops_transformed_yuuki_in_the_live_flash_window(tmp_path, ask_for_target):
+    from zz.web.debug_tools import setup_debug_fixed_board
+    from zz.web.session import GameSession
+
+    # Turn six of the reported duel. Both copies of Yuuki are legal targets.
+    session = GameSession(
+        seed=157643703, opponent_ai_difficulty="deep", ai_data_root=tmp_path,
+        player_force_ids=["force_sei", "force_so2"], opponent_force_ids=["force_so2", "force_sho"],
+    )
+    engine = session.engine
+    engine.state.turn = 6
+    player, defender = engine.state.players
+    for side in engine.state.players:
+        side.life = 6
+        side.mulligan_done = True
+        side.hand.clear()
+        side.base.clear()
+    attacker = add(engine, 0, "yellow_07_02_02c_1")
+    attacker.dp_mod = 6
+    add(engine, 0, "colorless_01_02_02c_03")
+    add(engine, 0, "yellow_05_02_02c_00", bp=800)
+    swordswoman = add(engine, 0, "yellow_07_02_02c_00")
+    spell = add(engine, 1, "purple_05_03_00_00", "hand")
+    for _ in range(5):
+        add(engine, 1, "purple_00_01_00_00", "base")
+    for unit in (*player.field, *defender.hand, *defender.base):
+        unit.iid = engine.state.allocate_iid()
+    setup_debug_fixed_board(session, active_side="P1", control_both=ask_for_target, preserve_board=True)
+
+    def choose(predicate):
+        key = next(k for k, value in session._options.items() if predicate(value))
+        assert not session.choose(session.prompt["id"], key).get("error")
+
+    assert engine.effective_dp(attacker) == 7 and not engine.legal_blockers(attacker)
+    choose(lambda move: move.kind == "attack" and move.payload["attacker_iid"] == attacker.iid)
+    choose(lambda target: target.kind is AttackTargetKind.PLAYER)
+    if ask_for_target:
+        # Select the spell manually, with no previous advice to prime a plan.
+        choose(lambda move: move.kind == "play_card" and move.payload["iid"] == spell.iid)
+        assert attacker in session._options.values() and swordswoman in session._options.values()
+        before = engine.rng.getstate()
+        advice = session.advice()
+        assert session._options[advice["optionId"]] is attacker
+        assert engine.rng.getstate() == before and spell in defender.hand
+        assert not session.choose(advice["promptId"], advice["optionId"]).get("error")
+    # If the attacker survived the spell, finish the window so the test
+    # observes the actual damage, not an intermediate prompt before the hit.
+    if session.prompt and session.prompt["kind"] == "flash_action":
+        choose(lambda move: move.kind == "flash_pass")
+    assert session._game_over is None and session.prompt["kind"] == "main_action"
+    assert defender.life == 6
+    assert attacker in player.trash and swordswoman in player.field and spell in defender.trash
+
+
 def test_empty_board_keeps_real_cast_damage():
     engine, policy = table()
     for _ in range(7):

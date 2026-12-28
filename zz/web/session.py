@@ -1863,7 +1863,19 @@ class GameSession:
             eligible = [target for target in targets.values() if target is not None]
             minimum = 0 if self.prompt.get("allowTargetRejection") else self.prompt.get("minimumTargetCount", 1)
             maximum = self.prompt.get("maximumTargetCount", 1)
-            selected = policy.choose_target(self.engine, target_kind, minimum, maximum, eligible)
+            pending = self._pending_effect or {}
+            if (kind == "effect_target" and pending.get("mode") in {
+                    "main", "flash", "attack_deferred", "trigger_deferred"
+            } and not pending.get("stage") and pending.get("effect") is not None
+                    and isinstance(pending.get("source"), CardInstance)):
+                # Deferred prompts must expose the same source as an unattended
+                # cast or trigger. The active player may be following a planned sequence.
+                source = pending["source"]
+                ctx = pending.get("context") or Context(controller=source.owner, source=source)
+                with self.engine.effect_target_context(source, pending["effect"], ctx):
+                    selected = policy.choose_target(self.engine, target_kind, minimum, maximum, eligible)
+            else:
+                selected = policy.choose_target(self.engine, target_kind, minimum, maximum, eligible)
             target = selected[0] if selected else None
             return next((key for key, value in targets.items() if value is target), None), []
         else:

@@ -14,9 +14,9 @@ An unofficial, non-commercial desktop recreation of ZENONZARD and an AI experime
 
 ## Installation
 
-V1.0.1 fixes effect prompts and mana race checks, adjusts playmats and character voices, and offers 12 featured decks.
+V1.0.2 improves High AI combo planning and target selection. Matches now end at zero player HP before any damage-triggered transformation.
 
-[Windows installer](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.1/ZZ-Project-v1.0.1-Windows-Setup.exe) · [Linux portable bundle](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.1/ZZ-Project-v1.0.1-Linux.tar.gz) · [Source package](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.1/ZZ-Project-v1.0.1-source.zip) · [Self-hosted multiplayer server](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.1/ZZ-Multiplayer-v1.0.1.tar.gz) · [SHA256 checksums](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.1/SHA256SUMS.txt)
+[Windows installer](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.2/ZZ-Project-v1.0.2-Windows-Setup.exe) · [Linux portable bundle](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.2/ZZ-Project-v1.0.2-Linux.tar.gz) · [Source package](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.2/ZZ-Project-v1.0.2-source.zip) · [Self-hosted multiplayer server](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.2/ZZ-Multiplayer-v1.0.2.tar.gz) · [SHA256 checksums](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.2/SHA256SUMS.txt)
 
 Windows players should use the installer, Linux players the portable package, and macOS players and developers the source package. See the [installation guide](INSTALL.md) for complete steps.
 

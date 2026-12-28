@@ -33,11 +33,13 @@ def _discount_added_card(engine, picked, state) -> None:
     cloned.effects = list(picked.card.effects)
     original = picked.card.cost_aura
 
-    def aura(source, target, aura_state, *, _original=original, _marker=marker, _picked=picked):
+    def aura(source, target, aura_state, *, _original=original, _marker=marker):
         base = _original(source, target, aura_state) if _original is not None else 0
         if not isinstance(base, int):
             base = 0
-        if target is _picked and _marker in target.flags:
+        # The hand aura belongs to this instance. A simulation shares its card
+        # definition but has its own instance, unlike a captured live object.
+        if source is target and _marker in target.flags:
             return base - 3
         return base
 

@@ -24,6 +24,7 @@ def _own_turn_start(source: CardInstance, state: Any, _ctx: Context) -> bool:
 
 def _make_ambush_free_this_turn(card: CardInstance, state: Any) -> None:
     granted_turn = state.turn
+    granted_side = card.owner.side
     marker = f"{AMBUSH_COST_MARKER}{granted_turn}"
     card.flags.add(marker)
     card.card = copy(card.card)
@@ -32,7 +33,7 @@ def _make_ambush_free_this_turn(card: CardInstance, state: Any) -> None:
     def _zero_cost_for_granting_turn(source: CardInstance, target: CardInstance, current_state: Any):
         if (
             source is target
-            and target.owner is card.owner
+            and target.owner.side is granted_side
             and target.area is AreaType.HAND
             and marker in target.flags
             and current_state.turn == granted_turn

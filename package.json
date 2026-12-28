@@ -1,6 +1,6 @@
 {
   "name": "zenonzard-clone",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "Local Zenonzard clone and debugging client.",
   "main": "electron/main.js",
@@ -51,6 +51,8 @@
       "data/ai_training/high/actor.npz",
       "data/ai_training/high/general.npz",
       "data/ai_training/high/value.npz",
+      "data/ai_training/high/continuation.npz",
+      "data/ai_training/high/gate.npz",
       "data/ai_training/high/priors.json.gz",
       "data/ai_training/high/attrs.json",
       "docs/rules/**/*",

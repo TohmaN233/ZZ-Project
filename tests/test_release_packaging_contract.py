@@ -104,7 +104,12 @@ class ReleasePackagingContractTests(unittest.TestCase):
         self.assertIn(Path("electron/multiplayer-replay.js"), linux_files)
         self.assertFalse(any(path.parts[:2] == ("data", "replays") for path in linux_files))
         self.assertIn(selector.NORMAL_MODEL_RELATIVE, linux_files)
-        for relative in (*selector.HIGH_FILES, Path("zz/high/__init__.py"), Path("zz/curve2/__init__.py")):
+        for model_path in selector.HIGH_FILES:
+            self.assertIn(model_path.as_posix(), package["build"]["files"])
+        for relative in (
+            *selector.HIGH_FILES, Path("zz/high/__init__.py"), Path("zz/curve2/__init__.py"),
+            Path("zz/high/combo.py"), Path("zz/high/combo_value.py"),
+        ):
             self.assertIn(relative, linux_files)
             self.assertNotIn(relative, multiplayer_files)
         self.assertFalse(any(path.parts[0] in {"local_ai_training", "ai_training"}

@@ -8377,7 +8377,7 @@ function renderSettingsPage(error = null) {
           </article>
         </div>
         <details class="game-credits">
-          <summary>${esc(t("creditsTitle"))} · ZZ V1.0.1</summary>
+          <summary>${esc(t("creditsTitle"))} · ZZ V1.0.2</summary>
           <p>${esc(t("creditsLead"))} · <strong>TohmaN233</strong></p>
           <p>${esc(t("creditsThanks"))}</p>
           <p>Three.js / GLTFLoader · Effekseer · Electron · 7-Zip · ygo-agent</p>

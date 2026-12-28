@@ -22,6 +22,7 @@ def test_public_high_files_and_difficulty_routes(tmp_path, monkeypatch):
     assert set(models) == {
         "public_deep_fallback", "high_ex03_actor", "high_general_actor",
         "high_position", "high_training_priors", "high_card_features",
+        "high_combo_continuation", "high_combo_credit",
         "public_normal_fallback",
     }
     assert ai_registry.PUBLIC_DEEP_MODEL_PATH == ai_registry.PROJECT_ROOT / models["public_deep_fallback"]["path"]
@@ -34,11 +35,13 @@ def test_public_high_files_and_difficulty_routes(tmp_path, monkeypatch):
     default = ai_registry.resolve_battle_policy("deep", seed=1)
     assert default.checkpoint_path == ai_registry.PUBLIC_DEEP_MODEL_PATH
     assert isinstance(default.policy, HighPolicy)
+    assert default.policy.combo.value is not None and default.policy.combo.gate is not None
     fallback = ai_registry.resolve_battle_policy(
         "codeman", seed=10, codeman_id="absent", data_root=tmp_path
     )
     assert fallback.fallback_used and isinstance(fallback.policy, HighPolicy)
     assert fallback.checkpoint_path == default.checkpoint_path
+    assert fallback.policy.combo.gate == default.policy.combo.gate
 
 
 def test_damaged_bundle_is_rejected_even_after_loading(tmp_path, monkeypatch):
@@ -46,6 +49,13 @@ def test_damaged_bundle_is_rejected_even_after_loading(tmp_path, monkeypatch):
     shutil.copytree(ai_registry.PUBLIC_DEEP_MODEL_PATH.parent, bundle)
     path = bundle / "policy.json"
     ai_registry.resolve_battle_policy("deep", seed=9, deep_model_path=path)
+    for name in ("continuation.npz", "gate.npz"):
+        head = bundle / name
+        saved = head.read_bytes()
+        head.write_bytes(b"broken")
+        with pytest.raises(ValueError, match="checksum mismatch: " + name):
+            ai_registry.resolve_battle_policy("deep", seed=9, deep_model_path=path)
+        head.write_bytes(saved)
     value = (bundle / "value.npz").read_bytes()
     (bundle / "value.npz").write_bytes(b"broken")
     with pytest.raises(ValueError, match="checksum mismatch: value.npz"):
@@ -108,6 +118,7 @@ def test_league_templates_keep_lookahead_and_independent_seeds(tmp_path):
     assert a.policy.rng.getstate() != b.policy.rng.getstate()
     assert not a.policy.auxiliary and not b.policy.auxiliary
     assert a.policy.weights is b.policy.weights
+    assert a.policy.combo.gate is not None and a.policy.combo.gate == b.policy.combo.gate
 
 
 def test_duel_completes_with_two_new_deep_policies(tmp_path):
@@ -182,6 +193,8 @@ def test_high_and_advisor_use_the_same_actor_for_the_same_starting_list(tmp_path
     assert isinstance(advisor.policy, EX03Actor)
     assert type(advisor.policy) is type(high.policy)
     assert advisor.policy is not high.policy and advisor.policy.weights is high.policy.weights
+    assert advisor.policy.combo.gate == high.policy.combo.gate
+    assert advisor.policy.combo.value is not None and high.policy.combo.value is not None
     assert advice["difficulty"] == "deep" and advice["playerSide"] == side
     assert advice.get("redrawIids", []) == [c.iid for c in high.choose_mulligan(session.engine, session.human)]
 

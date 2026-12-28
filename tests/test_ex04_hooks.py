@@ -13,7 +13,7 @@ from tools import normalize_japanese_card_text as norm
 from zz.ai import PassOnlyPolicy
 from zz.cards import CARD_REGISTRY
 from zz.effects import EffectSpec, EffectTiming, build_effect, effect_target_filter
-from zz.engine import BASE_CAP, FIELD_CAP, Engine, IllegalActionError
+from zz.engine import BASE_CAP, FIELD_CAP, Engine, GameOver, IllegalActionError
 from zz.enums import AreaType, AttackTargetKind, CardType, Color, Keyword, Phase, Side, Step, TriggerTiming
 from zz.ex04 import EX04C_CARD_IDS, EX04_CARD_IDS, EX04_REGISTERED_IDS, EX04_ROWS_BY_ID, discover_ex04_card_modules
 from zz.ex04_helpers import (
@@ -620,7 +620,28 @@ def _submit_choose(match: AuthoritativeMatch, player_id: str, action_id: str, pr
     assert result.accepted, result.rejection
 
 
-def test_morph_private_visibility_no_hidden_deck_leak_in_authoritative_match() -> None:
+def test_automatic_lethal_attack_cannot_swap_the_rider_before_game_over() -> None:
+    engine, owner, opponent, policy, _ = _make_engine()
+    _populate_base_mana(engine, owner, 5, color=Color.BLUE)
+    card = CARD_REGISTRY["blue_04_01_EX04c_00"]
+    rider = CardInstance(card, owner, iid=engine.state.allocate_iid(), area=AreaType.FIELD, summoning_sickness=False)
+    form = CardInstance(card, owner, iid=engine.state.allocate_iid(), area=AreaType.DECK)
+    owner.field.append(rider)
+    owner.deck.append(form)
+    engine.state.present_at_turn_start.add(rider.iid)
+    policy.queue_targets([form])
+    owner.life = 4
+    opponent.life = 1
+
+    with pytest.raises(GameOver) as result:
+        engine.attack(rider, AttackTarget(kind=AttackTargetKind.PLAYER, ref=opponent))
+    assert result.value.winner is owner
+    assert opponent.life == 0
+    assert rider in owner.field and form in owner.deck
+    assert engine.ex04_morph_count_this_turn(owner) == 0
+
+
+def _sagozo_attack(*, remaining_life: int | None = None) -> tuple[AuthoritativeMatch, CardInstance]:
     match = AuthoritativeMatch(InitialMatchSpec.standard(match_id="ex04-morph-privacy", seed=40499))
     session = match.session
     engine = session.engine
@@ -639,6 +660,9 @@ def test_morph_private_visibility_no_hidden_deck_leak_in_authoritative_match() -
     secret_other_deck = CardInstance(card=_make_card("secret_vanilla_deck_card", name_jp="秘密のデッキ札"), owner=p1, iid=engine.state.allocate_iid(), area=AreaType.DECK)
     p1.field.append(sagozo)
     p1.deck.extend([secret_candidate, secret_other_deck])
+    if remaining_life is not None:
+        engine.state.present_at_turn_start.add(sagozo.iid)
+        p2.life = engine.effective_dp(sagozo) + remaining_life
 
     engine.state.turn = 2
     engine.state.active_idx = 0
@@ -647,12 +671,13 @@ def test_morph_private_visibility_no_hidden_deck_leak_in_authoritative_match() -
     session._pending_mulligans.clear()
     session._prompt_main_action()
 
-    # Drive P1 attack -> Force sho -> P2/P1 Flash pass -> Morph prompt opens
+    # Drive the attack through both players' actual Flash choices.
     p1_view = match.get_view_for("player_1")
     atk_opt = next(o for o in p1_view["prompt"]["options"] if o.get("kind") == "attack")
     _submit_choose(match, "player_1", "a1", p1_view["prompt"], atk_opt["id"])
     p1_view = match.get_view_for("player_1")
-    tgt_opt = next(o for o in p1_view["prompt"]["options"] if o.get("forceId") == "force_sho")
+    target_kind = "force" if remaining_life is None else "player"
+    tgt_opt = next(o for o in p1_view["prompt"]["options"] if o.get("kind") == target_kind)
     _submit_choose(match, "player_1", "a2", p1_view["prompt"], tgt_opt["id"])
 
     p2_view = match.get_view_for("player_2")
@@ -662,6 +687,32 @@ def test_morph_private_visibility_no_hidden_deck_leak_in_authoritative_match() -
     p1_view = match.get_view_for("player_1")
     p1_pass = next(o for o in p1_view["prompt"]["options"] if o.get("kind") == "flash_pass")
     _submit_choose(match, "player_1", "a4", p1_view["prompt"], p1_pass["id"])
+    return match, secret_candidate
+
+
+@pytest.mark.parametrize("remaining_life", [0, 1])
+def test_player_lethal_ends_match_before_damage_morph(remaining_life: int) -> None:
+    match, candidate = _sagozo_attack(remaining_life=remaining_life)
+    session = match.session
+    p1, p2 = session.engine.state.players
+    assert p2.life == remaining_life
+    assert candidate in p1.deck
+    assert session.engine.ex04_morph_count_this_turn(p1) == 0
+    if remaining_life:
+        assert session.prompt["kind"] == "effect_target"
+        assert any(o.get("cardIid") == candidate.iid for o in session.prompt["options"])
+        return
+    assert session.prompt["kind"] == "game_over"
+    assert session._game_over["winner"] == p1.name
+    events = match.get_view_for("player_1")["animationEvents"]
+    damage = next(i for i, event in enumerate(events) if event["type"] == "damage")
+    assert [e["type"] for e in events[damage:]] == ["damage", "game_result"]
+
+
+def test_morph_private_visibility_no_hidden_deck_leak_in_authoritative_match() -> None:
+    match, secret_candidate = _sagozo_attack()
+    engine = match.session.engine
+    p1 = engine.state.players[0]
 
     # Morph prompt is now active ONLY for P1
     p1_view = match.get_view_for("player_1")

@@ -53,6 +53,7 @@ SERVER_WEB_MODULES = (
 NORMAL_MODEL_RELATIVE = Path("data/ai_training/quality_tactical_latest/best_league.json")
 HIGH_FILES = tuple(Path("data/ai_training/high") / name for name in (
     "policy.json", "actor.npz", "general.npz", "value.npz", "priors.json.gz", "attrs.json",
+    "continuation.npz", "gate.npz",
 ))
 FORBIDDEN_PARTS = {
     ".git", ".agents", ".codex", ".codegraph", ".pytest_cache", "__pycache__",
@@ -183,7 +184,7 @@ def release_files(root: Path, kind: str) -> list[Path]:
         paths.add(NORMAL_MODEL_RELATIVE)
         paths.update(HIGH_FILES)
         paths.update(Path("zz/high") / f"{name}.py" for name in (
-            "__init__", "trace", "features", "ex03",
+            "__init__", "trace", "features", "ex03", "combo", "combo_value",
         ))
         paths.update(Path("zz/curve2") / f"{name}.py" for name in (
             "__init__", "combat", "endgame", "observation", "policy", "position", "pursuit", "tactics",
@@ -199,6 +200,7 @@ def release_files(root: Path, kind: str) -> list[Path]:
         paths.add(Path("tests/test_ex02_cards.py"))
         paths.update(Path("tests") / name for name in (
             "test_ex03_hooks.py", "test_ex03_shared_hooks.py", "test_pc04_shared_integration.py",
+            "test_high_combos.py",
         ))
         paths.update(Path("tests") / name for name in ("test_pc03_evolution_core.py", "test_pc03_shared_phase_rules.py", "test_pc03_final_integration.py", "test_pc03_outside_selection.py", "test_pc03_authoritative_hash.py", "test_pc03_cards.py"))
         paths.update(Path("tests") / name for name in ("test_field_entry_capacity.py", "test_lahrs_placement.py", "test_pc03_live_regressions.py", "test_transform_visuals.py"))

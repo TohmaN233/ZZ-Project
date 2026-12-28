@@ -1,3 +1,26 @@
+# V1.0.2 — High AI and match resolution
+
+## 简体中文
+
+- 更新高难度 AI 的连招模型，改进致命攻击、灵动应对和效果目标选择。AI 建议同步使用新版 High。
+- 修正模拟对局中部分卡牌的手牌减费和效果归属判断。
+- 玩家 HP 降至 0 后立即结束对局，保留最后一击的伤害表现，跳过变身等后续效果。
+- 联机双方与自建服务器请使用相同版本。
+
+## 日本語
+
+- 高難度 AI とアドバイスに新しいコンボモデルを採用し、勝負を決める攻撃、フラッシュの対応、効果の対象選択を改善しました。
+- シミュレーション中の一部の手札コスト軽減と効果の適用先を修正しました。
+- プレイヤーのライフが 0 になると、最後のダメージを表示して対戦が終了します。変身などの後続効果は発動しません。
+- 対戦する両プレイヤーと自前のサーバーのバージョンを揃えてください。
+
+## English
+
+- High AI and advice use the updated combo model for lethal attacks, Flash responses and target selection.
+- Fixed how simulations apply certain hand discounts and identify the player affected by an ability.
+- The final hit now ends the match at zero player HP before any subsequent transformation or other damage trigger.
+- Both players and self-hosted servers should use the same version.
+
 # V1.0.1 — Battle prompts, voices and featured decks
 
 ## 简体中文

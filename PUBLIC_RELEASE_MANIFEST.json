@@ -1,6 +1,6 @@
 {
   "kind": "zz_public_release_manifest_v2",
-  "releaseVersion": "1.0.1",
+  "releaseVersion": "1.0.2",
   "sourceWorkspace": "clean_runtime_release_v2",
   "currentCardPacks": [
     "basic",
@@ -34,7 +34,7 @@
     }
   ],
   "windowsInstaller": {
-    "filename": "ZZ-Project-v1.0.1-Windows-Setup.exe",
+    "filename": "ZZ-Project-v1.0.2-Windows-Setup.exe",
     "contains": [
       "Electron desktop client",
       "frozen Python web server with EX03, PC04 FORBIDDEN and EX04 KAMEN RIDER card content",
@@ -46,12 +46,12 @@
     "privateData": "data/codeman_ai, ai_challenges, training traces, and local training actors are excluded",
     "training": "source package only; optional CUDA/PyTorch training dependencies are not bundled",
     "asserts": "external sibling directory next to ZZ-Project.exe",
-    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.1/ZZ-Project-v1.0.1-Windows-Setup.exe",
-    "bytes": 598429075,
-    "sha256": "74A9B796CC6BB1DB2F1A8462C34E3124F3CF652261C6D766A4E08116AF79A9DF"
+    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.2/ZZ-Project-v1.0.2-Windows-Setup.exe",
+    "bytes": 598477228,
+    "sha256": "1BFF1BB3C08CB2A21EA7D195685CCF286119812616D3A71AA0D43E5743E6D633"
   },
   "linuxBundle": {
-    "filename": "ZZ-Project-v1.0.1-Linux.tar.gz",
+    "filename": "ZZ-Project-v1.0.2-Linux.tar.gz",
     "contains": [
       "portable Linux source/runtime bundle",
       "launch-electron.sh with private runtime bootstrap",
@@ -60,9 +60,9 @@
     "firstLaunch": "extract and run ./launch-electron.sh; Node.js, Electron and Python runtime are prepared in the user cache",
     "asserts": "external asserts directory at the bundle root",
     "training": "source package only; optional CUDA/PyTorch training dependencies are not bundled",
-    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.1/ZZ-Project-v1.0.1-Linux.tar.gz",
-    "bytes": 249687745,
-    "sha256": "6680A8095D1C2249A297A67DFA39CF1D45EEC610C8FC656B6E67CC2F258B6622"
+    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.2/ZZ-Project-v1.0.2-Linux.tar.gz",
+    "bytes": 249680442,
+    "sha256": "F64BE02B6C35CAF45F7604FEF51F09E653BFB87839B2810765F5D441D89EEA9C"
   },
   "externalAssetPack": {
     "archive": "asserts.7z",
@@ -112,6 +112,18 @@
       "sha256": "E1FFEA27152117318EF87FBB97CE5E7D5A88770B5D18FE92BD520EFE8F73926A"
     },
     {
+      "role": "high_combo_continuation",
+      "path": "data/ai_training/high/continuation.npz",
+      "bytes": 4478,
+      "sha256": "95BA84F5D0C339C629400BAC7F5498EFC6412D7649B1C3562A65F283E2A2EA25"
+    },
+    {
+      "role": "high_combo_credit",
+      "path": "data/ai_training/high/gate.npz",
+      "bytes": 972,
+      "sha256": "99165E716C01D8CD4F9FFD89F63DD695E50D5A5270DD63394DB0790B6364DC49"
+    },
+    {
       "role": "public_normal_fallback",
       "path": "data/ai_training/quality_tactical_latest/best_league.json",
       "bytes": 2740,
@@ -132,30 +144,30 @@
   ],
   "releaseStatus": "published",
   "sourcePackage": {
-    "filename": "ZZ-Project-v1.0.1-source.zip",
+    "filename": "ZZ-Project-v1.0.2-source.zip",
     "contains": [
       "current product source, build tools and deployment examples",
       "focused tests and PC02R, EX02C, PC03 and EX04 semantic scenarios",
       "public runtime models",
       "86 playable 3D outfits with previews, 423 voice clips, 8 original decks and 12 featured decks"
     ],
-    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.1/ZZ-Project-v1.0.1-source.zip",
-    "bytes": 251836293,
-    "sha256": "8E2A66316CF6D6AD3813FF4875F299F677ED450B34331AC9F47E5ADED0E43580"
+    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.2/ZZ-Project-v1.0.2-source.zip",
+    "bytes": 251859609,
+    "sha256": "518CEC0001AC7863EBC8B4CC579B79DD8AFD623F3FD2AF3BC9B4E14BF0BB10DA"
   },
   "multiplayerServer": {
-    "filename": "ZZ-Multiplayer-v1.0.1.tar.gz",
+    "filename": "ZZ-Multiplayer-v1.0.2.tar.gz",
     "contains": [
       "authoritative multiplayer server with EX03, PC04 FORBIDDEN and EX04 KAMEN RIDER card content",
       "public card data, translations, rules and deployment examples"
     ],
     "excluded": "desktop UI, media assets, AI model files and private training data",
-    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.1/ZZ-Multiplayer-v1.0.1.tar.gz",
-    "bytes": 984493,
-    "sha256": "FE85AFCFA33FE95E505C4BE3364CAEEA4D3EC3C23E83C008E71D65CD3774FE1A"
+    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.2/ZZ-Multiplayer-v1.0.2.tar.gz",
+    "bytes": 985756,
+    "sha256": "14560150A14132207332A8BF5A7F46A0157FF12425024AAAFE99495DBFB47176"
   },
   "artifactIntegrity": "SHA256SUMS.txt distributed beside the release artifacts",
-  "releasePage": "https://github.com/TohmaN233/ZZ-Project/releases/tag/v1.0.1",
-  "checksumUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.1/SHA256SUMS.txt",
-  "releaseSummary": "V1.0.1 fixes effect prompts and mana race checks, adjusts playmats and character voices, and offers 12 featured decks."
+  "releasePage": "https://github.com/TohmaN233/ZZ-Project/releases/tag/v1.0.2",
+  "checksumUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.2/SHA256SUMS.txt",
+  "releaseSummary": "V1.0.2 improves High AI combo planning and target selection. Matches now end at zero player HP before any damage-triggered transformation."
 }

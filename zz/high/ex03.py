@@ -1,19 +1,17 @@
 """Selected EX03 tactics and residual action scores for the promoted High model."""
 
 from collections import Counter
-from copy import deepcopy
 
 import numpy as np
 
 from zz.curve2.combat import _face_damage, _force_guard, exchange
 from zz.curve2.pursuit import declared_target, has_force
-from zz.curve2.tactics import _board_improved, _other_cast_payoff, attack_targets
-from zz.engine import GameOver
+from zz.curve2.tactics import _other_cast_payoff, attack_targets
 from zz.enums import AttackTargetKind, CardType, Color, Step
 from zz.rl_ai import _card_cost
 
 from .features import BIND, DRAIN, POTION, action_features
-from .trace import TraceActor, WithContext
+from .trace import TraceActor, WithContext, zero_unpaid
 
 
 def dead_cast(actor, e, a, source):
@@ -33,52 +31,6 @@ def dead_cast(actor, e, a, source):
     else:
         return None
     return None if _other_cast_payoff(actor, e, a, True) else reason
-
-
-def zero_unpaid(actor, e, u):
-    """Run each declaration on a masked clone to check conditional on-attack effects."""
-    if e.effective_dp(u) > 0:
-        return False
-    if e.required_blockers(u, e.legal_blockers(u)):
-        return False
-    p = e.state.active
-    q = e.state.opponent
-    for target in attack_targets(e, u, e.legal_attack_targets(u)):
-        sim = e.clone_for_simulation()
-        sim._policies[actor.seat] = deepcopy(actor)
-        me, them = sim.state.active, sim.state.opponent
-        attacker = sim._find(me.field, u.iid)
-        dest = next(
-            t
-            for t in sim.legal_attack_targets(attacker)
-            if t.kind is target.kind
-            and (t.kind is AttackTargetKind.PLAYER or t.ref.force.id == target.ref.force.id)
-        )
-        try:
-            sim.declare_attack(attacker, dest)
-        except GameOver as fin:
-            if fin.winner is not None and fin.winner.side == p.side:
-                return False
-            continue
-        if (
-            len(me.hand) > len(p.hand)
-            or len(them.hand) < len(q.hand)
-            or len(them.deck) < len(q.deck)
-            or _board_improved(p, me)
-            or _board_improved(them, q)
-            or any(
-                (old.flags != new.flags or (not old.rested and new.rested))
-                for old in q.field
-                for new in them.field
-                if old.iid == new.iid
-            )
-        ):
-            return False
-        if attacker in me.field and (
-            sim.effective_dp(attacker) > 0 or sim.required_blockers(attacker, sim.legal_blockers(attacker))
-        ):
-            return False
-    return True
 
 
 def resource(e, p, unit):
@@ -173,6 +125,8 @@ def pressure(e, a, p):
 
 
 class EX03Actor(TraceActor):
+    verify_zero_by_default = True
+
     def __init__(self, weights, seed, options, trace, preferences, attributes):
         super().__init__(weights, seed, options, trace)
         self.attributes = attributes
@@ -263,26 +217,6 @@ class EX03Actor(TraceActor):
         if dst and pressure(e, attacker, e.state.opponent) > 0:
             return dst
         return old
-
-    def _choose(self, e, legal):
-        move = super()._choose(e, legal)
-        if self.auxiliary or e.state.step is not Step.MAIN:
-            return move
-        # The combat planner can replace the learned recommendation with an
-        # attack that queues a listener but fails its actual condition. Resolve
-        # each such declaration on the masked clone before committing to it.
-        if move.kind == "attack":
-            units = {u.iid: u for u in e.state.active.field}
-            unit = units[move.payload["attacker_iid"]]
-            if zero_unpaid(self, e, unit):
-                keep = [
-                    a
-                    for a in legal
-                    if a.kind != "attack" or not zero_unpaid(self, e, units[a.payload["attacker_iid"]])
-                ]
-                if keep:
-                    move = super()._choose(e, keep)
-        return move
 
     def _actions(self, e, legal):
         choices = super()._actions(e, legal)
