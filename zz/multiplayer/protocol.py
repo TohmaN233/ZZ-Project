@@ -11,6 +11,7 @@ from zz.multiplayer.compatibility import (
     PROTOCOL_VERSION,
     hello_compatibility_payload,
 )
+from zz.web.profiles import outfit_fields
 
 MAX_MESSAGE_BYTES = 262_144
 # A logical server message may span multiple bounded WebSocket messages.
@@ -250,12 +251,18 @@ def _validate_hello(payload: Mapping[str, Any]) -> None:
         _invalid("cardDatabaseChecksum must be a SHA-256 checksum")
 
 
+def _validate_environment(payload: Mapping[str, Any]) -> None:
+    if _non_negative_int(payload.get("environment", 4), "environment") not in range(1, 5):
+        _invalid("environment must be an integer from 1 to 4")
+
+
 def _validate_create_room(payload: Mapping[str, Any]) -> None:
     value = _strict_object(
         payload,
-        optional={"displayName"},
+        optional={"displayName", "environment"},
         label="CREATE_ROOM payload",
     )
+    _validate_environment(value)
     if "displayName" in value:
         _display_name(value["displayName"])
 
@@ -311,12 +318,14 @@ def _validate_select_deck(payload: Mapping[str, Any]) -> None:
         profile = _strict_object(
             value["profile"],
             required=set(),
-            optional={"codemanId", "playmatId"},
+            optional={"codemanId", "playmatId", "outfitId"},
             label="profile",
         )
         for field in ("codemanId", "playmatId"):
             if profile.get(field) is not None:
                 _identifier(profile[field], field)
+        if "outfitId" in profile and not outfit_fields(profile.get("codemanId"), profile["outfitId"]):
+            _invalid("unknown outfit for this Codeman")
 
 
 def _validate_confirm_reconnect(payload: Mapping[str, Any]) -> None:
@@ -520,9 +529,10 @@ def _validate_room_state(payload: Mapping[str, Any]) -> None:
             "players",
             "playerId",
         },
-        optional={"matchId", "reconnectToken", "openingRound", "lastOpeningResult"},
+        optional={"matchId", "reconnectToken", "openingRound", "lastOpeningResult", "environment"},
         label="ROOM_STATE payload",
     )
+    _validate_environment(value)
     _identifier(value["roomId"], "roomId")
     _room_code(value["roomCode"])
     status = _string(value["status"], "status", max_length=32)

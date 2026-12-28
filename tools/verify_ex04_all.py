@@ -177,9 +177,10 @@ def main() -> int:
         if "_EX04c_" in cid or cid not in ex04_data:
             errors.append(f"illegal module {cid} in zz/ex04_cards")
 
-    extra_ex04c = [cid for cid in CARD_REGISTRY if "_EX04c_" in cid]
-    if extra_ex04c:
-        errors.append(f"unexpected _EX04c_ entries in CARD_REGISTRY: {extra_ex04c}")
+    expected_variants = {cid.replace("_EX04_", "_EX04c_") for cid in cohort_ids}
+    actual_variants = {cid for cid in CARD_REGISTRY if "_EX04c_" in cid}
+    if actual_variants != expected_variants:
+        errors.append(f"EX04 counterpart mismatch: {sorted(actual_variants ^ expected_variants)}")
 
     if not args.allow_partial:
         missing = sorted(set(cohort_ids) - set(discovered))

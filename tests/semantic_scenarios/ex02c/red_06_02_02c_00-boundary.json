@@ -210,9 +210,9 @@
     },
     {
       "prompt_kind": "effect_target",
-      "name": "Target Heathcliff with the protected destroy effect",
+      "name": "Destruction offers only one non-token Minion because Heathcliff is protected",
       "select": {
-        "cardIid": "$heathcliff"
+        "isToken": false
       }
     },
     {
@@ -232,13 +232,22 @@
     },
     {
       "prompt_kind": "effect_target",
-      "name": "Heathcliff survived Destruction and remains a legal target",
+      "name": "Heathcliff is still a legal target for BP reduction",
       "select": {
         "cardIid": "$heathcliff"
       }
     }
   ],
   "assertions": [
+    {
+      "name": "Only Kirito is offered and destroyed by Destruction",
+      "path": "state.players.opponent.trash",
+      "op": "count_where",
+      "value": 1,
+      "where": {
+        "cardId": "colorless_03_02_02c_01"
+      }
+    },
     {
       "name": "BP reaching zero destroys Heathcliff despite its effect and battle protection",
       "path": "state.players.human.trash",
@@ -249,7 +258,7 @@
       }
     },
     {
-      "name": "The effect-protected Destruction and Vorpal Strike resolve from the opponent hand",
+      "name": "Destruction resolves from the opponent hand",
       "path": "state.players.opponent.trash",
       "op": "count_where",
       "value": 1,

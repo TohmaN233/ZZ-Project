@@ -3,7 +3,7 @@
   "scenario_id": "green_00_00_EX04_00_boundary",
   "card_id": "green_00_00_EX04_00",
   "scenario_kind": "boundary",
-  "official_rule": "破壊時にフィールドへ出て5枚破棄し、緑の仮面に変身する。対象がなければ変身しない。",
+  "official_rule": "加護を受けたミニオンの破壊時、そのミニオンをフィールドに出す。そうした場合、デッキの上から5枚破棄し、緑の仮面に変身する。",
   "setup": [
     {
       "path": "/api/debug/setup",
@@ -216,13 +216,31 @@
       "value": "main_action"
     },
     {
-      "name": "Driver itself entered the field",
+      "name": "The destroyed host re-enters active without a morph target",
       "path": "state.players.human.field",
       "op": "count_where",
       "value": 1,
       "where": {
-        "cardId": "green_00_00_EX04_00"
+        "iid": "$host",
+        "cardId": "green_02_01_EX04_00",
+        "rested": false
       }
+    },
+    {
+      "name": "The W Driver remains rested in Base",
+      "path": "state.players.human.base",
+      "op": "count_where",
+      "value": 1,
+      "where": {
+        "iid": "$primary",
+        "rested": true
+      }
+    },
+    {
+      "name": "Only the five milled cards remain in Trash",
+      "path": "state.players.human.trashCount",
+      "op": "eq",
+      "value": 5
     }
   ]
 }

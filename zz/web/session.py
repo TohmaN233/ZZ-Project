@@ -305,6 +305,8 @@ class GameSession:
                 self._opponent_force_ids or DECKCODE0_GREEN_FORCES,
             ),
         )
+        self._advice_policies: dict[int, Any] = {}
+        self._last_advice: dict[str, Any] | None = None
         self._starting_decks = [(dict(recipe), tuple(forces)) for _, recipe, forces in player_specs]
         self._configure_mode_controls()
         for player, recipe, force_ids in player_specs:
@@ -1749,13 +1751,6 @@ class GameSession:
                 "promptId": self.prompt.get("id"),
                 "message": "当前选择暂不支持 AI 建议。",
             }
-        if not self._player_has_codeman(player):
-            return {
-                "available": False,
-                "code": "no_codeman",
-                "promptId": self.prompt.get("id"),
-                "message": "选择 Codeman 后才会提供 AI 建议。",
-            }
         if not self._prompt_is_user_controlled():
             return {
                 "available": False,
@@ -1764,134 +1759,87 @@ class GameSession:
                 "message": "当前不是玩家操作时点。",
             }
 
-        policy = self._advice_policy_for_player(player)
-        prompt_kind = str(self.prompt.get("kind") or "")
-        scored: list[tuple[float, int, dict[str, Any]]] = []
-        for index, option in enumerate(self.prompt.get("options", [])):
-            option_id = str(option.get("id") or "")
-            if option_id not in self._options:
-                continue
-            score = self._advice_score_option(policy, player, prompt_kind, option_id, self._options[option_id])
-            scored.append((
-                score,
-                -index,
-                {
-                    "optionId": option_id,
-                    "label": str(option.get("label") or option_id),
-                    "score": round(score, 6),
-                },
-            ))
-        if not scored:
+        if self._last_advice and self._last_advice["promptId"] == self.prompt["id"]:
+            return self._last_advice
+        kind = self.prompt["kind"]
+        option_id, redraw = self._high_advice_choice(player, kind)
+        best = next((o for o in self.prompt["options"] if o["id"] == option_id), None)
+        if best is None:
             return {
                 "available": False,
-                "code": "no_options",
-                "promptId": self.prompt.get("id"),
-                "message": "当前没有可建议的选项。",
+                "code": "unsupported_prompt" if self._options else "no_options",
+                "promptId": self.prompt["id"],
+                "message": "当前选择暂不支持 AI 建议。",
             }
-
-        ranked = [item for _, _, item in sorted(scored, key=lambda item: (item[0], item[1]), reverse=True)]
-        best = ranked[0]
-        return {
+        self._last_advice = {
             "available": True,
-            "promptId": self.prompt.get("id"),
-            "kind": prompt_kind,
+            "promptId": self.prompt["id"],
+            "kind": kind,
             "playerSide": player.side.name,
-            "optionId": best["optionId"],
+            "optionId": option_id,
             "label": best["label"],
-            "score": best["score"],
             "message": f"建议：{best['label']}",
-            "reason": self._advice_reason(ranked),
-            "alternatives": ranked[:3],
+            "difficulty": "deep",
+            "automatic": kind == "optional_effect",
         }
-
-    def _player_has_codeman(self, player: Player) -> bool:
-        profile = getattr(player, "profile", None)
-        return bool(isinstance(profile, dict) and profile.get("codeman"))
+        if redraw:
+            self._last_advice["redrawIids"] = redraw
+        return self._last_advice
 
     def _advice_policy_for_player(self, player: Player) -> Any:
-        # Advice ranks individual options using a scalar Q model. Curve2 chooses
-        # among sets of alternatives, so keep the existing scorer for advice.
-        from zz.ai_registry import LEGACY_DEEP_MODEL_PATH
+        # Keep the advisor's private view, RNG and attack plan separate from both players.
+        seat = self.engine.state.players.index(player)
+        if seat not in self._advice_policies:
+            policy = self._policy_for_difficulty("deep", seed=self.seed + 1 + seat)
+            bind = getattr(policy, "bind_deck", None)
+            if bind is not None:
+                bind(seat, *self._starting_decks[seat])
+            self._advice_policies[seat] = policy
+        return self._advice_policies[seat]
 
-        codeman_id = self._player_codeman_id(player)
-        if codeman_id:
-            try:
-                player_index = self.engine.state.players.index(player)
-            except ValueError:
-                player_index = 0
-            return _resolve_battle_policy(
-                "codeman",
-                seed=self.seed + 7000 + player_index,
-                deep_model_path=LEGACY_DEEP_MODEL_PATH,
-                codeman_id=codeman_id,
-                data_root=self.codeman_memory_store.root,
-            ).policy
-        return _resolve_battle_policy(
-            "deep", seed=self.seed + 7100, deep_model_path=LEGACY_DEEP_MODEL_PATH,
-            runtime_prior_weights=self._runtime_weights_for_difficulty("deep"),
-        ).policy
-
-    def _advice_score_option(
-            self,
-            policy: Any,
-            player: Player,
-            prompt_kind: str,
-            option_id: str,
-            value: Any,
-    ) -> float:
-        model = getattr(policy, "model", None)
-        extractor = getattr(policy, "extractor", None)
-        if model is None or extractor is None:
-            return 0.0
-        try:
-            features = self._advice_features_for_option(extractor, player, prompt_kind, option_id, value)
-            return float(model.score(features))
-        except Exception:
-            return 0.0
-
-    def _advice_features_for_option(
-            self,
-            extractor: Any,
-            player: Player,
-            prompt_kind: str,
-            option_id: str,
-            value: Any,
-    ) -> dict[str, float]:
-        if prompt_kind in {"main_action", "flash_action"} and isinstance(value, Action):
-            return extractor.features_for_action(self.engine, player, value)
-        if prompt_kind == "attack_target" and self._attack is not None:
-            return extractor.features_for_attack_target(self.engine, player, self._attack.attacker, value)
-        if prompt_kind == "blocker":
-            if value is None:
-                features = extractor.state_features(self.engine, player)
-                features["block:none"] = 1.0
-                return features
-            if self._attack is not None:
-                return extractor.features_for_blocker(self.engine, player, self._attack.attacker, value)
-        if prompt_kind == "effect_target":
-            choice_kind = str(self.prompt.get("choiceKind") or "effect_target")
-            return extractor.features_for_generic_target(self.engine, player, choice_kind, value)
-        if prompt_kind == "force_base_choice" and isinstance(value, dict):
-            return extractor.features_for_generic_target(self.engine, player, "force_base_choice", value.get("card"))
-
-        features = extractor.state_features(self.engine, player)
-        features[f"decision:{prompt_kind or 'prompt'}"] = 1.0
-        features[f"choice:{option_id}"] = 1.0
-        if prompt_kind == "optional_effect" and isinstance(value, dict):
-            features["optional_effect:use"] = 1.0 if value.get("useEffect") else 0.0
-        if prompt_kind == "mulligan" and isinstance(value, dict):
-            features[f"mulligan:{value.get('choice') or option_id}"] = 1.0
-        return features
-
-    def _advice_reason(self, ranked: list[dict[str, Any]]) -> str:
-        if len(ranked) < 2:
-            return "这是 AI 当前评分最高的选择。"
-        gap = float(ranked[0]["score"]) - float(ranked[1]["score"])
-        if gap >= 0.5:
-            return "评分明显领先第二选择。"
-        if gap >= 0.1:
-            return "评分略高于其他选择。"
-        return "几个选择评分接近，优先采用当前最高分。"
+    def _high_advice_choice(self, player: Player, kind: str) -> tuple[str | None, list[int]]:
+        if kind == "optional_effect":
+            # Unattended play resolves these effects without a separate policy call.
+            # The token template uses its printed amount when no count is supplied.
+            if self.prompt.get("choiceKind") == "token_count":
+                return f"count_{self.prompt['maximumTokenCount']}", []
+            return "yes", []
+        policy = self._advice_policy_for_player(player)
+        values = list(self._options.values())
+        if kind == "mulligan":
+            redraw = [c.iid for c in policy.choose_mulligan(self.engine, player)]
+            return ("redraw_selected" if redraw else "keep"), redraw
+        if kind == "main_action":
+            choice = policy.choose(self.engine)
+        elif kind == "flash_action":
+            choice = self._choose_flash_action(policy, player, values)
+        elif kind == "attack_target" and self._attack is not None:
+            choice = policy.choose_attack_target(self.engine, self._attack.attacker, values)
+        elif kind == "blocker" and self._attack is not None:
+            blockers = [card for card in values if card is not None]
+            choice = policy.choose_blocker(self.engine, self._attack.attacker, blockers)
+            if choice is None and self.prompt.get("mustBlock"):
+                choice = self.engine.forced_blocker(self._attack.attacker, blockers)
+        elif kind in {"effect_target", "force_base_choice", "blessing_base_replacement"}:
+            target_kind = self.prompt.get("choiceKind") or (
+                "ally_base" if kind == "blessing_base_replacement" else kind
+            )
+            targets = {
+                key: value["card"] if kind == "force_base_choice" else value
+                for key, value in self._options.items()
+            }
+            eligible = [target for target in targets.values() if target is not None]
+            minimum = 0 if self.prompt.get("allowTargetRejection") else self.prompt.get("minimumTargetCount", 1)
+            maximum = self.prompt.get("maximumTargetCount", 1)
+            selected = policy.choose_target(self.engine, target_kind, minimum, maximum, eligible)
+            target = selected[0] if selected else None
+            return next((key for key, value in targets.items() if value is target), None), []
+        else:
+            return None, []
+        for key, value in self._options.items():
+            if value is choice or (isinstance(value, Action) and value == choice):
+                return key, []
+        return None, []
 
     def prompt_controller_side(self) -> str | None:
         player = self._prompt_controller()
@@ -2248,6 +2196,7 @@ class GameSession:
         for index, action in enumerate(self.engine.legal_actions()):
             options.append((f"a{index}", self._action_label(action), action, self._action_meta(action)))
         self._set_prompt("main_action", f"{self.engine.state.active.name}: choose action", options)
+        self.prompt["playerSide"] = self.engine.state.active.side.name
 
     def _perform_action(self, action: Action, actor: Player, *, continue_uncontrolled_attack: bool = True) -> None:
         if action.kind == "move_card" and self._is_user_controlled(actor):
@@ -2415,6 +2364,7 @@ class GameSession:
         for index, target in enumerate(self.engine.legal_attack_targets(attacker)):
             options.append((f"t{index}", self._target_label(target), target, self._target_meta(target)))
         self._set_prompt("attack_target", f"Choose target for {attacker.card.name_jp}", options)
+        self.prompt["playerSide"] = attacker.owner.side.name
 
     def _declare_attack(self, attacker: CardInstance, target: AttackTarget) -> None:
         before = self._visual_state_snapshot()
@@ -2492,16 +2442,7 @@ class GameSession:
                 if self._should_prompt_flash_action(flow.priority, legal):
                     self._prompt_flash_action(legal)
                     return
-                had_flash_priority = hasattr(self.engine, "_current_flash_priority")
-                previous_flash_priority = getattr(self.engine, "_current_flash_priority", None)
-                self.engine._current_flash_priority = flow.priority
-                try:
-                    action = self.engine.policy_for(flow.priority).choose_flash(self.engine, legal)
-                finally:
-                    if had_flash_priority:
-                        self.engine._current_flash_priority = previous_flash_priority
-                    elif hasattr(self.engine, "_current_flash_priority"):
-                        delattr(self.engine, "_current_flash_priority")
+                action = self._choose_flash_action(self.engine.policy_for(flow.priority), flow.priority, legal)
                 self._apply_flash_choice(flow.priority, action)
                 if single_step:
                     return
@@ -2517,6 +2458,18 @@ class GameSession:
             if blocker is None and must_block:
                 blocker = self.engine.forced_blocker(flow.attacker, blockers)
             self._resolve_blocker(blocker)
+
+    def _choose_flash_action(self, policy: Any, player: Player, legal: list[Action]) -> Action:
+        had_flash_priority = hasattr(self.engine, "_current_flash_priority")
+        previous_flash_priority = getattr(self.engine, "_current_flash_priority", None)
+        self.engine._current_flash_priority = player
+        try:
+            return policy.choose_flash(self.engine, legal)
+        finally:
+            if had_flash_priority:
+                self.engine._current_flash_priority = previous_flash_priority
+            elif hasattr(self.engine, "_current_flash_priority"):
+                delattr(self.engine, "_current_flash_priority")
 
     def _should_prompt_flash_action(self, player: Player, legal: list[Action]) -> bool:
         if not self._is_user_controlled(player):
@@ -2628,6 +2581,7 @@ class GameSession:
                 {"kind": "blocker", "cardIid": blocker.iid},
             ))
         self._set_prompt("blocker", "Choose blocker", options)
+        self.prompt["playerSide"] = self.engine.state.opponent.side.name
         self.prompt["mustBlock"] = bool(must_block)
 
     def _resolve_blocker(self, blocker: CardInstance | None) -> None:

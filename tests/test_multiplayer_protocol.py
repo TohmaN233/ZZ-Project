@@ -33,6 +33,12 @@ def _client(message_type: str, payload: dict | None = None) -> dict:
     }
 
 
+@pytest.mark.parametrize("level", [0, 5, True, 1.5, "2", None])
+def test_room_environment_rejects_invalid_levels(level) -> None:
+    with pytest.raises(ProtocolError):
+        validate_client_envelope(_client("CREATE_ROOM", {"environment": level}))
+
+
 def _server(message_type: str, payload: dict | None = None) -> dict:
     if message_type == "WELCOME" and payload is not None:
         payload = {**payload, "compatibility": compatibility_payload()}

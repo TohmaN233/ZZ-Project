@@ -62,10 +62,10 @@
     {
       "path": "/api/debug/add-card",
       "payload": {
-        "cardId": "blue_00_01_02_00",
+        "cardId": "blue_00_01_00_00",
         "side": "P1",
         "zone": "base",
-        "rested": false
+        "rested": true
       }
     },
     {
@@ -116,7 +116,8 @@
       "op": "count_where",
       "value": 1,
       "where": {
-        "cardId": "blue_00_01_02_00"
+        "cardId": "blue_00_01_00_00",
+        "rested": true
       }
     },
     {
@@ -125,8 +126,14 @@
       "op": "count_where",
       "value": 0,
       "where": {
-        "cardId": "blue_00_01_02_00"
+        "cardId": "blue_00_01_00_00"
       }
+    },
+    {
+      "name": "Force damage offers no Base move",
+      "path": "state.prompt.kind",
+      "op": "eq",
+      "value": "main_action"
     }
   ]
 }

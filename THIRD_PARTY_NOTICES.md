@@ -1,5 +1,12 @@
 # Third-Party Notices
 
+## Credits
+
+- ZZ-Project development and maintenance — TohmaN233
+- High-resolution playmats — theFeri
+- English text — Valkyrie
+- Original game — ZENONZARD. This noncommercial fan project is independent of BANDAI, STRAIGHT EDGE and SUNRISE.
+
 ## ygo-agent
 
 The reinforcement-learning and card-game AI work in this project was developed with Codex assistance and with reference to the public methods and engineering structure of [sbl1996/ygo-agent](https://github.com/sbl1996/ygo-agent).
@@ -21,3 +28,10 @@ Copyright (c) 2011 Effekseer Project. The complete MIT license is included in
 `zz/web/static/fx/effekseer-LICENSE.txt`. File hashes are pinned in the FX manifest.
 This runtime license does not license the particle artwork loaded by it.
 
+
+## Three.js
+
+The local duel renderer in `zz/web/static/duel3d/three-gltf.js` bundles the
+Three.js r180 WebGL modules and GLTFLoader with esbuild. The MIT notice is
+included in `zz/web/static/duel3d/three-LICENSE.txt`. The project media
+notice above also applies to the bundled character models, previews and voice clips.

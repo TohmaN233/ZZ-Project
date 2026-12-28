@@ -24,22 +24,15 @@ from zz.rl_ai import (
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DATA_ROOT = PROJECT_ROOT / "data"
 DEFAULT_NORMAL_MODEL_PATH = PROJECT_ROOT / "data" / "ai_training" / "quality_tactical_latest" / "best_league.json"
+PUBLIC_DEEP_MODEL_PATH = PROJECT_ROOT / "data" / "ai_training" / "high" / "policy.json"
 CURVE2_MODEL_PATH = PROJECT_ROOT / "data" / "ai_training" / "curve2" / "policy.json"
-
-
-def _legacy_deep_model_path() -> Path:
-    runtime_path = PROJECT_ROOT / "data" / "ai_training" / "deep_p2_specialist_v1_latest" / "best_greedy.runtime.npz"
-    if runtime_path.exists():
-        return runtime_path
-    return PROJECT_ROOT / "data" / "ai_training" / "deep_p2_specialist_v1_latest" / "best_greedy.pt"
 
 
 def _default_deep_model_path() -> Path:
     configured = os.environ.get("ZENONZARD_DEEP_MODEL_PATH")
-    return Path(configured).expanduser().resolve() if configured else CURVE2_MODEL_PATH
+    return Path(configured).expanduser().resolve() if configured else PUBLIC_DEEP_MODEL_PATH
 
 
-LEGACY_DEEP_MODEL_PATH = _legacy_deep_model_path()
 DEFAULT_DEEP_MODEL_PATH = _default_deep_model_path()
 
 
@@ -108,7 +101,7 @@ def resolve_battle_policy(
                 runtime_prior_weights=runtime_prior_weights,
             )
         except (FileNotFoundError, ValueError) as exc:
-            if resolved_kind == "deep" and checkpoint_path == CURVE2_MODEL_PATH:
+            if resolved_kind == "deep" and checkpoint_path in (PUBLIC_DEEP_MODEL_PATH, CURVE2_MODEL_PATH):
                 raise
             load_errors.append(str(exc))
             continue
@@ -214,6 +207,10 @@ def _load_checkpoint_policy(
                 payload = json.loads(path.read_text(encoding="utf-8"))
             except (OSError, json.JSONDecodeError):
                 payload = {}
+            if path == PUBLIC_DEEP_MODEL_PATH or (isinstance(payload, dict) and payload.get("format") == "zz-high-v1"):
+                from zz.high import load_policy
+
+                return load_policy(path, seed)
             if path == CURVE2_MODEL_PATH or (isinstance(payload, dict) and payload.get("format") == "zz-curve2-v1"):
                 from zz.curve2 import load_policy
 

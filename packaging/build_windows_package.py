@@ -5,7 +5,6 @@ import json
 import os
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 
@@ -97,10 +96,12 @@ def main() -> None:
         add_data("data/ai_training/quality_tactical_latest/best_league.json", "data/ai_training/quality_tactical_latest"),
         "--add-data",
         add_data("image.png", "."),
+        "--add-data",
+        add_data("data/featured_decks.json", "data"),
     ]
-    from release_files import CURVE2_FILES, PUBLIC_TSVS
+    from release_files import HIGH_FILES, PUBLIC_TSVS
 
-    for relative in CURVE2_FILES:
+    for relative in HIGH_FILES:
         pyinstaller_command.extend(["--add-data", add_data_path(ROOT / relative, relative.parent.as_posix())])
     for filename in PUBLIC_TSVS:
         source = ROOT / "data" / filename
@@ -127,22 +128,8 @@ def main() -> None:
         "ai_training",
     ):
         pyinstaller_command.extend(["--exclude-module", module_name])
-    with tempfile.TemporaryDirectory(prefix="zz-deep-runtime-") as runtime_dir:
-        if str(PACKAGING_ROOT) not in sys.path:
-            sys.path.insert(0, str(PACKAGING_ROOT))
-        from runtime_model_export import export_deep_runtime_model
-
-        runtime_model_path = Path(runtime_dir) / "best_greedy.runtime.npz"
-        export_deep_runtime_model(
-            ROOT / "data/ai_training/deep_p2_specialist_v1_latest/best_greedy.pt",
-            runtime_model_path,
-        )
-        pyinstaller_command.extend([
-            "--add-data",
-            add_data_path(runtime_model_path, "data/ai_training/deep_p2_specialist_v1_latest"),
-        ])
-        pyinstaller_command.append(str(PACKAGING_ROOT / "zz_server_entry.py"))
-        run(pyinstaller_command)
+    pyinstaller_command.append(str(PACKAGING_ROOT / "zz_server_entry.py"))
+    run(pyinstaller_command)
     server_executable = SERVER_DIST / "zz-server.exe"
     if not server_executable.is_file():
         raise FileNotFoundError(server_executable)

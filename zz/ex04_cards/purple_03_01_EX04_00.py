@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from zz.card_identity import explicitly_equivalent_card_ids
 from zz.effects import EffectSpec, EffectTiming
 from zz.enums import AreaType
 from zz.model import CardInstance
@@ -28,7 +29,7 @@ def _draw_and_mark(source, state, _ctx) -> None:
 def _pending_return(source, state, _ctx) -> bool:
     owner = source.owner
     return f"{FLAG_PREFIX}{state.turn}:{source.iid}" in owner.flags and any(
-        ci.area is AreaType.TRASH and ci.card.name_jp == source.card.name_jp
+        ci.area is AreaType.TRASH and explicitly_equivalent_card_ids(ci.card.id, source.card.id)
         for ci in owner.trash
     )
 
@@ -42,7 +43,7 @@ def _return_self(source, state, _ctx) -> None:
     owner.flags.discard(flag)
     copies = [
         ci for ci in list(owner.trash)
-        if ci.area is AreaType.TRASH and ci.card.name_jp == source.card.name_jp
+        if ci.area is AreaType.TRASH and explicitly_equivalent_card_ids(ci.card.id, source.card.id)
     ]
     if copies:
         engine.add_to_hand(owner, copies[0], from_area=AreaType.TRASH)

@@ -3230,6 +3230,52 @@ button:disabled {
   grid-template-rows: auto minmax(150px, 0.8fr) auto;
 }
 
+.deck-environments {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.pool-level {
+  min-width: 26px;
+  padding: 3px 6px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  color: var(--cyan);
+  text-align: center;
+}
+
+.environment-select select {
+  min-width: 0;
+  width: 100%;
+  text-overflow: ellipsis;
+}
+
+.out-of-pool,
+.online-excluded {
+  color: var(--gold);
+  font-size: 12px;
+}
+
+.online-excluded {
+  order: 1;
+  grid-column: 1 / -1;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.online-excluded summary {
+  cursor: pointer;
+}
+
+.room-environment {
+  color: var(--cyan);
+  font-size: 14px;
+}
+
 .deck-row {
   min-width: 0;
   display: grid;
@@ -6575,6 +6621,10 @@ button.end-turn-action {
   background: rgba(50, 213, 200, 0.12);
 }
 
+.lan-host-strip:has([data-room-environment]) {
+  grid-template-columns: minmax(150px, 1fr) minmax(185px, 1fr) auto auto minmax(125px, 0.6fr);
+}
+
 .lan-host-strip {
   display: grid;
   grid-template-columns: minmax(220px, 1fr) auto auto minmax(140px, 0.45fr);
@@ -6670,7 +6720,7 @@ button.end-turn-action {
 .online-room-entry,
 .online-room-actions {
   display: grid;
-  grid-template-columns: auto minmax(190px, 0.6fr) auto;
+  grid-template-columns: minmax(180px, 1fr) auto minmax(140px, 1fr) auto;
   align-items: end;
   gap: 10px;
   margin-top: 14px;
@@ -6889,6 +6939,27 @@ button.end-turn-action {
 
 .deck-manager-grid .saved-deck-actions {
   margin-top: 2px;
+}
+
+.featured-decks,
+.game-credits {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(238, 248, 245, 0.16);
+}
+
+.featured-decks summary,
+.game-credits summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--cyan);
+}
+
+.game-credits p {
+  margin: 8px 0 0;
+  line-height: 1.5;
+  font-size: 14px;
+  overflow-wrap: anywhere;
 }
 
 .settings-grid {
@@ -7334,6 +7405,7 @@ button.end-turn-action {
   .online-room-entry,
   .online-room-actions,
   .online-opening-choice,
+  .lan-host-strip:has([data-room-environment]),
   .lan-host-strip,
   .lan-discovery-row,
   .settings-grid {
@@ -7358,5 +7430,23 @@ button.end-turn-action {
 
   .deck-builder-grid {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+  }
+
+  .card-catalog-list {
+    max-height: 48vh;
+  }
+
+  .deck-list {
+    max-height: 48vh;
+  }
+
+  .deck-panel-head {
+    flex-wrap: wrap;
+  }
+
+  .deck-panel-head input {
+    min-width: 0;
+    max-width: 100%;
   }
 }

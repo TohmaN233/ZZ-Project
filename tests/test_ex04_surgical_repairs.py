@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import random
 
+import pytest
+
 from zz.effects import EffectSpec, EffectTiming
 from zz.engine import Engine
 from zz.enums import AreaType, CardType, Color, Side
@@ -235,3 +237,170 @@ def test_nazca_full_field_token_follows_a_successful_destroy() -> None:
     assert enemy in p2.field
     assert sum(ci.card.id == TOKEN_ID for ci in p1.field) == 1
     assert len(p1.field) == before
+
+
+@pytest.mark.parametrize("pack", ["EX04", "EX04c"])
+@pytest.mark.parametrize("own_count", [0, 1, 2])
+def test_thouser_draws_once_for_own_tokens_even_when_they_vanish(pack: str, own_count: int) -> None:
+    import zz.ex04  # noqa: F401
+    from zz.cards import CARD_REGISTRY
+    from zz.model import Context
+
+    engine, owner, opponent = _engine()
+    thouser = CardInstance(card=CARD_REGISTRY[f"yellow_06_01_{pack}_01"], owner=owner, area=AreaType.FIELD)
+    owner.field.append(thouser)
+    token = CARD_REGISTRY[f"yellow_02_03_{pack}_00"]
+    tokens = [engine.create_token(p, token) for p in [opponent] + [owner] * own_count]
+    cards = [CardInstance(card=CARD_REGISTRY["yellow_03_01_EX04_00"], owner=owner, area=AreaType.DECK)
+             for _ in range(2)]
+    owner.deck.extend(cards)
+    engine._resolve_source_effects(thouser, EffectTiming.ON_SUMMON, Context(controller=owner, source=thouser))
+    engine.triggers.resolve_all()
+
+    drawn = 1 if own_count else 0
+    assert owner.hand == cards[:drawn]
+    assert owner.deck == cards[drawn:]
+    assert not opponent.deck
+    assert all(ci.area is AreaType.REMOVED and ci not in ci.owner.removed for ci in tokens)
+
+
+def test_ex04c_prints_share_rules_and_deck_limit_but_keep_their_own_faces() -> None:
+    from zz.cards import CARD_REGISTRY
+    from zz.decks import is_user_deck_card_id, validate_user_deck_recipe
+    from zz.ex04 import EX04_CARD_IDS
+    from zz.web.assets import AssetIndex
+    from zz.web.catalog import catalog_dto
+
+    catalog = {row["id"]: row for row in catalog_dto(AssetIndex(None))["cards"]}
+    for original in EX04_CARD_IDS:
+        variant = original.replace("_EX04_", "_EX04c_")
+        a, b = CARD_REGISTRY[original], CARD_REGISTRY[variant]
+        assert a.name_jp != b.name_jp
+        assert [e.fn for e in a.effects] == [e.fn for e in b.effects]
+        if a.is_token:
+            assert b.is_token and not is_user_deck_card_id(variant) and variant not in catalog
+            continue
+        assert catalog[variant]["filterValues"]["series"] == ["EX:04 HEROIC_MASQUERADE"]
+        assert catalog[variant]["nameJp"] == b.name_jp
+        assert catalog[original]["copyIdentity"] == catalog[variant]["copyIdentity"]
+        assert catalog[original]["maxCopies"] == catalog[variant]["maxCopies"] == 3
+        validate_user_deck_recipe({original: 2, variant: 1, "red_00_01_00_00": 37})
+        with pytest.raises(ValueError, match="at most 3 copies combined"):
+            validate_user_deck_recipe({original: 2, variant: 2, "red_00_01_00_00": 36})
+
+
+def test_claydoll_recovers_the_other_print_from_trash() -> None:
+    import zz.ex04  # noqa: F401
+    from zz.cards import CARD_REGISTRY
+    from zz.model import Context
+
+    engine, owner, _ = _engine()
+    source = CardInstance(CARD_REGISTRY["purple_03_01_EX04c_00"], owner, area=AreaType.TRASH)
+    other = CardInstance(CARD_REGISTRY["purple_03_01_EX04_00"], owner, area=AreaType.TRASH)
+    owner.trash.extend([other, source])
+    ctx = Context(controller=owner, source=source)
+    destroy, end = source.card.effects
+    destroy.fn(source, engine.state, ctx)
+    assert end.condition(source, engine.state, ctx)
+    end.fn(source, engine.state, ctx)
+    assert other in owner.hand and owner.trash == [source]
+
+
+def test_ex04c_summon_creates_the_corresponding_guardian_tokens() -> None:
+    import zz.ex04  # noqa: F401
+    from zz.cards import CARD_REGISTRY
+    from zz.model import Context
+
+    engine, owner, _ = _engine()
+    source = CardInstance(CARD_REGISTRY["yellow_06_01_EX04c_00"], owner, area=AreaType.FIELD)
+    owner.field.append(source)
+    engine._resolve_source_effects(source, EffectTiming.ON_SUMMON, Context(controller=owner, source=source))
+    engine.triggers.resolve_all()
+    assert [ci.card.id for ci in owner.field if ci.card.is_token] == ["yellow_02_03_EX04c_00"] * 2
+
+
+@pytest.mark.parametrize("ark_attacks,bonus,lethal,extra_target", [
+    (True, 0, False, False),     # Yuuki wins and is a legal target.
+    (True, 100, False, False),   # Equal BP, no survivor.
+    (False, 100, False, True),   # Ark blocks, another legal target survives.
+    (True, 0, True, False),      # Death Blow removes the winner as well.
+    (True, 0, True, True),
+])
+def test_ark_only_offers_survivors_after_battling_transformed_yuuki(
+    ark_attacks, bonus, lethal, extra_target,
+) -> None:
+    from zz.cards import CARD_REGISTRY
+    from zz.enums import Keyword
+    from zz.web.debug_tools import setup_debug_fixed_board, setup_debug_lab
+    from zz.web.session import GameSession
+
+    session = GameSession(seed=9123, mode="debug-card-lab")
+    setup_debug_lab(session, "yellow_07_02_02c_00", zone="field", compact_board=True,
+                    player_forces=[], opponent_forces=[])
+    engine = session.engine
+    yellow, neutral = engine.state.players
+    yuuki = yellow.field[0]
+
+    def place(owner, card_id, area=AreaType.FIELD):
+        ci = CardInstance(CARD_REGISTRY[card_id], owner, iid=engine.state.allocate_iid(),
+                          area=area, summoning_sickness=False)
+        (owner.field if area is AreaType.FIELD else owner.base).append(ci)
+        return ci
+
+    def choose(**fields):
+        option = next(o for o in session.prompt["options"] if all(o.get(k) == v for k, v in fields.items()))
+        result = session.choose(session.prompt["id"], option["id"])
+        assert not result["error"]
+
+    mana = place(yellow, "yellow_00_01_02_00", AreaType.BASE)
+    ark = place(neutral, "colorless_08_01_EX04c_00")
+    survivor = place(yellow, "white_05_01_EX04c_00") if extra_target else None
+    yellow.movement_right_count = 1
+    setup_debug_fixed_board(session, preserve_board=True)
+    choose(kind="bless", target_iid=yuuki.iid, iid=mana.iid)
+    assert yuuki.card.id == "yellow_07_02_02c_1"
+    ark.permanent_bp_mod = bonus
+    if lethal:
+        ark.extra_keywords.append(Keyword.DEATH_BLOW)
+    yuuki.summoning_sickness = False
+    setup_debug_fixed_board(session, active_side="P2" if ark_attacks else "P1", preserve_board=True)
+    attacker, blocker = (ark, yuuki) if ark_attacks else (yuuki, ark)
+    choose(kind="attack", attacker_iid=attacker.iid)
+    choose(kind="player")
+    choose(kind="flash_pass")
+    choose(kind="flash_pass")
+    choose(kind="blocker", cardIid=blocker.iid)
+
+    assert ark in neutral.trash
+    if bonus or lethal:
+        assert yuuki in yellow.trash
+    else:
+        assert yuuki in yellow.field
+        survivor = yuuki
+    if survivor is None:
+        assert session.prompt["kind"] == "main_action"
+        return
+    assert session.prompt["kind"] == "effect_target"
+    assert [o["cardIid"] for o in session.prompt["options"]] == [survivor.iid]
+    choose(cardIid=survivor.iid)
+    assert survivor in yellow.removed
+    assert [ci.card.id for ci in neutral.field] == [survivor.card.id]
+
+
+def test_direct_minion_battle_removes_both_equal_bp_cards_before_ark_can_copy() -> None:
+    import zz.ex04  # noqa: F401
+    from zz.cards import CARD_REGISTRY
+    from zz.enums import AttackTargetKind
+    from zz.model import AttackTarget
+
+    engine, owner, opponent = _engine()
+    engine.set_policies(_FirstTarget(), _FirstTarget())
+    attacker = CardInstance(CARD_REGISTRY["blue_07_01_EX04c_00"], owner,
+                            iid=engine.state.allocate_iid(), area=AreaType.FIELD)
+    ark = CardInstance(CARD_REGISTRY["colorless_08_01_EX04c_00"], opponent,
+                       iid=engine.state.allocate_iid(), area=AreaType.FIELD)
+    owner.field.append(attacker)
+    opponent.field.append(ark)
+    engine.resolve_attack_after_flash(attacker, AttackTarget(AttackTargetKind.MINION, ark), block_declared=True)
+    assert attacker in owner.trash and ark in opponent.trash
+    assert not owner.removed and not opponent.field

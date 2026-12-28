@@ -39,6 +39,16 @@ def test_current_product_inventory_includes_untracked_pc02r_rules_and_public_sou
     assert {"zz/ex04.py", "zz/ex04_data.tsv", "zz/ex04_helpers.py", "zz/ex04_cards/_shard2_local.py"} <= files
     assert len([path for path in files if path.startswith("zz/ex04_cards/") and "_EX04_" in path]) == 68
     if kind != "multiplayer":
+        base = "zz/web/static/duel3d/"
+        assert {base + "voice-bank.js", base + "voices.js"} <= files
+        assert len([name for name in files if name.startswith(base + "voices/") and name.endswith(".mp3")]) == 354
+        models = {Path(name).stem for name in files if name.startswith(base) and name.endswith(".glb")}
+        assert len(models) == 86
+        assert "data/featured_decks.json" in files
+        assert {f"{base}look/{model}.webp" for model in models} <= files
+        assert {path for path in files if path.startswith("data/ai_training/")} == {
+            path.as_posix() for path in (*release.HIGH_FILES, release.NORMAL_MODEL_RELATIVE)
+        }
         assert {"electron/asset-bootstrap.js", "electron/asset-setup.html", "electron/asset-source.json",
                 "zz/web/static/duel-layout.js", "image.png", "package-lock.json"} <= files
     else:
@@ -49,7 +59,6 @@ def test_current_product_inventory_includes_untracked_pc02r_rules_and_public_sou
         assert len([path for path in files if path.startswith("tests/semantic_scenarios/ex04/")]) == 136
         assert "tools/card_translation_exchange.py" in files
         assert "ai_training/codeman_training.py" in files
-        assert release.DEEP_SOURCE_RELATIVE.as_posix() in files
         assert len([path for path in files if path.startswith("tests/semantic_scenarios/pc02r/")]) == 212
         assert len([path for path in files if path.startswith("tests/semantic_scenarios/ex02c/")]) == 141
         assert len([path for path in files if path.startswith("tests/semantic_scenarios/pc03/")]) == 342
@@ -67,8 +76,6 @@ def test_current_product_inventory_includes_untracked_pc02r_rules_and_public_sou
             "tests/test_multiplayer_battle_log.py", "tests/test_sphinx_effect_source.py",
             "tests/electron_reconnect_gateway_harness.js",
         } <= files
-    else:
-        assert release.DEEP_SOURCE_RELATIVE.as_posix() not in files
 
 
 def fixture_workspace(tmp_path: Path) -> Path:
@@ -76,7 +83,7 @@ def fixture_workspace(tmp_path: Path) -> Path:
     for relative in release.release_files(ROOT, "source"):
         target = root / relative
         target.parent.mkdir(parents=True, exist_ok=True)
-        if relative.as_posix() in {"zz/pc02r.py", "zz/ex02c.py", "zz/pc03.py", "zz/ex03.py", "zz/pc04.py", "zz/ex04_data.tsv"} or relative.as_posix().startswith("zz/web/static/fx/"):
+        if relative.as_posix() in {"zz/pc02r.py", "zz/ex02c.py", "zz/pc03.py", "zz/ex03.py", "zz/pc04.py", "zz/ex04_data.tsv", "zz/web/static/duel3d/voice-bank.js"} or relative.as_posix().startswith("zz/web/static/fx/"):
             shutil.copyfile(ROOT / relative, target)
         else:
             target.write_text("fixture", encoding="utf-8")
@@ -150,3 +157,36 @@ def test_embedded_manifest_excludes_self_referential_artifact_hashes_only(tmp_pa
     assert actual["runtimeRootFiles"] == manifest["runtimeRootFiles"]
     assert actual["runtimeModels"] == manifest["runtimeModels"]
     assert actual["artifactIntegrity"]["checksumFile"] == "SHA256SUMS.txt"
+
+
+@pytest.mark.parametrize("kind", ["linux", "source", "multiplayer"])
+def test_guest_outfits_ship_in_clients_only_without_blender_sources(kind):
+    files = {path.name for path in release.release_files(ROOT, kind)}
+    for model in ("Dans000", "Shin000", "Shin001", "Shin002", "Shin003"):
+        assert model + ".blend" not in files
+        for suffix in (".glb", ".webp"):
+            assert (model + suffix in files) == (kind != "multiplayer")
+
+
+@pytest.mark.parametrize("kind", ["linux", "source"])
+def test_bundled_lobby_models_include_their_wardrobe_images(kind):
+    from zz.web.profiles import WARDROBE
+    files = {path.as_posix() for path in release.release_files(ROOT, kind)}
+    for owner, models in WARDROBE.items():
+        for model in models:
+            assert f"zz/web/static/duel3d/{model}.glb" in files
+            assert f"zz/web/static/duel3d/look/{model}.webp" in files
+    for model in ("Kiri000", "Asun000"):
+        assert f"zz/web/static/duel3d/{model}.png" in files
+
+def test_featured_decks_are_distinct_legal_copies_of_late_pool_themes():
+    from zz.decks import card_min_environment, validate_forces, validate_user_deck_recipe
+
+    decks = json.loads((ROOT / "data/featured_decks.json").read_bytes())
+    assert len(decks) == len({deck["featuredCardId"] for deck in decks}) == 11
+    assert len({deck["id"] for deck in decks}) == len(decks)
+    for deck in decks:
+        assert deck["featuredCardId"] in deck["recipe"]
+        validate_user_deck_recipe(deck["recipe"])
+        validate_forces(deck["forces"])
+        assert max(map(card_min_environment, deck["recipe"])) == 3

@@ -34,7 +34,8 @@ def _copy_until_counts_match(source: CardInstance, state: Any, _ctx: Context) ->
 
 
 def _clause(timing: EffectTiming, label: str, *, self_only: bool) -> EffectSpec:
-    params: dict[str, Any] = {"source_enters_field": False}
+    # Matching the opponent can never exceed the field cap or require replacements.
+    params: dict[str, Any] = {}
     if self_only:
         params["self_event_only"] = True
     return EffectSpec(
@@ -42,6 +43,7 @@ def _clause(timing: EffectTiming, label: str, *, self_only: bool) -> EffectSpec:
         _copy_until_counts_match,
         condition=_self_on_field,
         active_areas=(AreaType.FIELD,),
+        template_id="create_field_minions",
         params=params,
         official_effect=OFFICIAL,
         official_timing=label,

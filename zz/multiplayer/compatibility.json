@@ -1,6 +1,6 @@
 {
-  "applicationVersion": "0.9.0",
+  "applicationVersion": "1.0.0",
   "protocolVersion": 2,
   "rulesVersion": "0.0.5",
-  "cardDatabaseChecksum": "sha256:267527d1d228d58479e3d1a05c674ff1b3031614166d81d3b5b686e0073b8b11"
+  "cardDatabaseChecksum": "sha256:0b469925bc3fc08d2b27b29afe7ce818e88049e6132982fce998fba61e67a0f7"
 }

@@ -73,10 +73,14 @@ const waitFor = async (predicate, label) => {
     if (first.state === "ERROR" || second.state === "ERROR") {
       throw new Error(`connect failed: ${JSON.stringify({ first: first.error, second: second.error })}`);
     }
-    first.createRoom({ displayName: "Alice" });
+    first.createRoom({ displayName: "Alice", environment: 1 });
     await waitFor(() => first.room && first.room.roomCode === "EL1234", "create room");
     second.joinRoom({ roomCode: "EL1234", displayName: "Bob" });
-    await waitFor(() => first.room && first.room.players.length === 2, "join room");
+    await waitFor(() => first.room?.players.length === 2 && second.room?.environment === 1, "join restricted room");
+    const tooNew = { ...decks.first.deck, red_03_01_EX04_00: 1 };
+    tooNew.yellow_00_01_00_00 -= 1;
+    second.selectDeck({ ...decks.first, deck: tooNew });
+    await waitFor(() => second.error?.code === "INVALID_DECK", "reject out-of-pool deck");
     first.selectDeck(decks.first);
     second.selectDeck(decks.second);
     first.setReady({ ready: true });
@@ -93,6 +97,7 @@ const waitFor = async (predicate, label) => {
       first.state === "MATCH_FINISHED" && second.state === "MATCH_FINISHED"
       && first.room?.status === "READY_CHECK" && second.room?.status === "READY_CHECK"
     ), "match finish and room reset");
+    if (first.room.environment !== 1 || second.room.environment !== 1) throw new Error("lost room environment");
     process.stdout.write(JSON.stringify({
       firstState: first.state,
       secondState: second.state,

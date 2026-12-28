@@ -320,6 +320,7 @@ class MultiplayerServer:
             room_code=room_code,
             host_connection_id=connection.connection_id,
             host_name=self._display_name(payload, "Host"),
+            environment=payload.get("environment", 4),
             clock=self._clock,
             reconnect_token_factory=self._reconnect_token_factory,
         )

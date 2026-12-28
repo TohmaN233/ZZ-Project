@@ -52,8 +52,6 @@ PUBLIC_DEEP_V2_UNDERSTANDING_RUNTIME_VERSION = "public_deep_v2_understanding_run
 PUBLIC_DEEP_V2_UNDERSTANDING_MAX_RUNTIME_WEIGHT = 0.5
 
 DEFAULT_BATTLE_MODEL_CANDIDATES = [
-    Path("data/ai_training/deep_p2_specialist_v1_latest/best_greedy.runtime.npz"),
-    Path("data/ai_training/deep_p2_specialist_v1_latest/best_greedy.pt"),
     Path("data/ai_training/deep_weak_chimera_distilled_wide_v1/latest.pt"),
     Path("data/ai_training/quality_tactical_latest/best_league.json"),
     Path("data/ai_training/quality_checkpoint_pool_latest/best_league.json"),

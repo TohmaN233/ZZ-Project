@@ -6,10 +6,9 @@ import zipfile
 from pathlib import Path
 
 from release_files import (
-    DEEP_RUNTIME_RELATIVE, DEEP_SOURCE_RELATIVE, archive_filter, copy_release_tree,
+    archive_filter, copy_release_tree,
     prepare_embedded_manifest, release_files, release_staging,
 )
-from runtime_model_export import export_deep_runtime_model
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,11 +20,10 @@ def build_source_archive(root: Path = ROOT) -> Path:
         bundle_root = staging / f"ZZ-Project-v{version}"
         copy_release_tree(root, bundle_root, files)
         prepare_embedded_manifest(bundle_root)
-        export_deep_runtime_model(root / DEEP_SOURCE_RELATIVE, bundle_root / DEEP_RUNTIME_RELATIVE)
         archive_path = output / f"ZZ-Project-v{version}-source.zip"
         temporary_archive = staging / archive_path.name
         with zipfile.ZipFile(temporary_archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
-            for relative in sorted([*files, DEEP_RUNTIME_RELATIVE], key=lambda path: path.as_posix()):
+            for relative in files:
                 source = bundle_root / relative
                 info = zipfile.ZipInfo.from_file(source, arcname=f"{bundle_root.name}/{relative.as_posix()}")
                 mode = 0o755 if relative.as_posix() == "launch-electron.sh" else 0o644

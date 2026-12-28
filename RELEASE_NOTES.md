@@ -1,24 +1,39 @@
-# v0.9.0 - EX04 KAMEN RIDER
+# V1.0 — High AI · 3D Codeman · EX04 KAMEN RIDER
 
 ## 简体中文
 
-新增 EX04 假面骑士，共 68 张卡，其中 65 张可构筑、3 张为衍生物。变身时从己方牌库选择符合条件的随从，保留加护和战斗状态。修复了 PC02R 安珠在接受异色加护时的变身错误。联机双方和自建服务器请同步更新。
+- 高难度 AI 使用新版模型，AI 建议会根据推荐行动播放对应语音。可在「基础设置」中单独调整角色音量。
+- 对战界面更新了卡牌和 Force 特效。客户端内置 86 套角色模型及预览和 354 条语音。设置页新增制作人员与致谢。
+- 保留 8 套早期卡组，新增 11 套不同主题的精选卡组，可直接对战或复制编辑。
+- 新增 EX04 假面骑士 68 张卡及战斗中变身。对应的 EX04 与 EX04C 卡牌合计最多放入三张。
+- 组卡时可查看合法环境，在线及局域网房主可按 PC02R、EVOLVE、假面骑士或全部卡牌限制构筑。
+- 联机双方和自建服务器请一同升级到 v1.0.0。
 
 ## 日本語
 
-EX04 仮面ライダーの全68枚（デッキに入れられる65枚とトークン3枚）を追加しました。変身では自分のデッキから条件を満たすミニオンを選び、加護とバトルの状態を引き継ぎます。PC02R のアンジュが異なる色の加護を受けた際の不具合も修正しました。オンライン対戦では両プレイヤーとサーバーを更新してください。
+- 高難度 AI を更新しました。AI の提案に応じてボイスが流れ、基本設定で音量を調節できます。
+- カードとフォースの演出を更新しました。衣装別の 3D モデルとプレビュー 86 セット、ボイス 354 本を同梱し、設定にクレジットを追加しました。
+- 従来の 8 デッキに加え、テーマの異なるおすすめデッキ 11 種が登場。対戦に使うほか、コピーして編集できます。
+- EX04 仮面ライダー全68枚とバトル中の変身を追加しました。対応する EX04 と EX04C のカードは合計3枚までです。
+- デッキ編成で使用可能な環境を確認できます。オンラインと LAN では、ルーム作成時に PC02R、EVOLVE、仮面ライダー、全カードから選べます。
+- 両プレイヤーと自前のサーバーを v1.0.0 に更新してください。
 
 ## English
 
-Added all 68 EX04 KAMEN RIDER cards, including 65 deck cards and 3 tokens. Transform into an eligible Minion from your deck while keeping attached Blessings and the current battle state. Fixed a PC02R Anju error when attaching an off-color Blessing. Both players and self-hosted servers should update together.
+- High difficulty uses the new AI model. Advice can now play a voice line for the suggested action. Adjust character volume in Basic Settings.
+- Updated card and Force effects. All clients include 86 outfit models with previews and 354 voice clips. Find Credits in Settings.
+- Kept the original 8 decks and added 11 distinct featured decks. Play them directly or edit a copy.
+- Added all 68 EX04 KAMEN RIDER cards and in-battle transformations. Paired EX04 and EX04C printings share a three-copy limit.
+- Check deck legality in the editor. Online and LAN hosts can choose from four cumulative pools ending at PC02R, EVOLVE, KAMEN RIDER or all cards.
+- Both players and self-hosted servers should update to v1.0.0.
 
 ## Downloads
 
-- [Windows installer](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/ZZ-Project-v0.9.0-Windows-Setup.exe)
-- [Linux portable bundle](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/ZZ-Project-v0.9.0-Linux.tar.gz)
-- [Source package](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/ZZ-Project-v0.9.0-source.zip)
-- [Self-hosted multiplayer server](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/ZZ-Multiplayer-v0.9.0.tar.gz)
-- [SHA256 checksums](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/SHA256SUMS.txt)
+- [Windows installer](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.0/ZZ-Project-v1.0.0-Windows-Setup.exe)
+- [Linux portable bundle](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.0/ZZ-Project-v1.0.0-Linux.tar.gz)
+- [Source package](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.0/ZZ-Project-v1.0.0-source.zip)
+- [Self-hosted multiplayer server](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.0/ZZ-Multiplayer-v1.0.0.tar.gz)
+- [SHA256 checksums](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.0/SHA256SUMS.txt)
 
 # v0.8.4 - Mac Support
 

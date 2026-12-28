@@ -5,6 +5,7 @@ from typing import Any
 from zz.cards import CARD_REGISTRY
 from zz.effects import EffectSpec, EffectTiming
 from zz.enums import AreaType
+from zz.ex04_helpers import ex04_print_id, ex04_token_effect
 from zz.model import Context
 from zz.pc01 import _card_from_row
 
@@ -40,7 +41,7 @@ def _optional_destroy_then_tokens(source, state, _ctx) -> None:
         _spawn_tokens,
         template_id="create_tokens",
         params={"amount": 2, "announcement_group": "ex04_taboo_tokens"},
-        official_effect=OFFICIAL,
+        official_effect=ex04_token_effect(source, TOKEN_ID, OFFICIAL),
         official_timing="召喚時",
     )
     engine.triggers.enqueue_source_effects(
@@ -54,7 +55,7 @@ def _optional_destroy_then_tokens(source, state, _ctx) -> None:
 
 def _spawn_tokens(source, state, _ctx) -> None:
     engine = getattr(state, "engine", None)
-    token = CARD_REGISTRY.get(TOKEN_ID)
+    token = CARD_REGISTRY.get(ex04_print_id(source, TOKEN_ID))
     if engine is None or token is None:
         return
     engine.create_tokens(source.owner, [token, token], source=source)

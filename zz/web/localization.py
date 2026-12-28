@@ -44,15 +44,15 @@ def force_translations() -> dict[str, dict[str, str]]:
 
 def card_translation(card_id: str) -> dict[str, str]:
     translation = card_translations().get(card_id, {})
-    english = _equivalent_english_abilities()
-    if card_id in english:
-        return {**translation, "ability_en": english[card_id]}
+    english = _equivalent_english_text().get(card_id)
+    if english:
+        return {**translation, **english}
     return translation
 
 
 @lru_cache(maxsize=1)
-def _equivalent_english_abilities() -> dict[str, str]:
-    """Display EX02 English rules on paired SAO faces without inventing a print."""
+def _equivalent_english_text() -> dict[str, dict[str, str]]:
+    """Use the English rules with names from the selected collaboration print."""
     with CARD_SOURCE_TSV.open(encoding="utf-8-sig", newline="") as handle:
         rows = {row["image_id"]: row for row in csv.DictReader(handle, delimiter="\t")}
     pairs = explicit_card_equivalence_pairs()
@@ -60,13 +60,38 @@ def _equivalent_english_abilities() -> dict[str, str]:
     if not all(names) or not all(names.values()):
         raise ValueError("Equivalent English effects require both printed card names")
     pattern = re.compile("|".join(re.escape(name) for name in sorted(names, key=len, reverse=True)))
-    abilities = {}
+    translations = {}
     for original, variant in pairs:
         text = _clean(rows[original]["ability_en"])
         if not text and _clean(rows[original]["ability_jp"]):
             raise ValueError(f"Missing EX02 English effect for SAO counterpart: {original} / {variant}")
-        abilities[variant] = pattern.sub(lambda match: names[match.group()], text)
-    return abilities
+        translations[variant] = {"ability_en": pattern.sub(lambda match: names[match.group()], text)}
+
+    # Unlike EX02, the English print is the variant. Its text and artwork
+    # were indexed under the original EX04 IDs by the bilingual data source.
+    riders = explicit_card_equivalence_pairs("ex04")
+    names = {_clean(rows[a]["name_en"]): _clean(rows[a]["name_jp"]) for a, _ in riders}
+    if not all(names) or not all(names.values()):
+        raise ValueError("Missing EX04 printed card name")
+    # Some printed references span lines, e.g. "Token\nSkeleton S".
+    pattern = re.compile("|".join(
+        r"\s+".join(map(re.escape, name.split())) for name in sorted(names, key=len, reverse=True)
+    ))
+    for rider, masquerade in riders:
+        row = rows[rider]
+        text = _clean(row["ability_en"])
+        # The English Orléan face quotes the copied minion; the TSV lost the opening quote.
+        text = text.replace('Copies of Orléan - A Thousand Blades"', 'Copies of "Orléan - A Thousand Blades"')
+        if not text and row["card_type"] == "token_minion":
+            text = "This card is a Token Minion."
+        if not text and _clean(row["ability_jp"]):
+            raise ValueError(f"Missing English effect for EX04 counterpart: {rider} / {masquerade}")
+        translations[rider] = {
+            "name_en": _clean(row["name_jp"]),
+            "ability_en": pattern.sub(lambda m: names[" ".join(m.group().split())], text),
+        }
+        translations[masquerade] = {"name_en": _clean(row["name_en"]), "ability_en": text}
+    return translations
 
 
 @lru_cache(maxsize=1)

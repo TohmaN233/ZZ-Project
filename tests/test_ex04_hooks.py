@@ -6,6 +6,8 @@ import random
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 import zz.decks  # noqa: F401
 from tools import normalize_japanese_card_text as norm
 from zz.ai import PassOnlyPolicy
@@ -13,7 +15,7 @@ from zz.cards import CARD_REGISTRY
 from zz.effects import EffectSpec, EffectTiming, build_effect, effect_target_filter
 from zz.engine import BASE_CAP, FIELD_CAP, Engine, IllegalActionError
 from zz.enums import AreaType, AttackTargetKind, CardType, Color, Keyword, Phase, Side, Step, TriggerTiming
-from zz.ex04 import EX04_CARD_IDS, EX04_REGISTERED_IDS, EX04_ROWS_BY_ID, discover_ex04_card_modules
+from zz.ex04 import EX04C_CARD_IDS, EX04_CARD_IDS, EX04_REGISTERED_IDS, EX04_ROWS_BY_ID, discover_ex04_card_modules
 from zz.ex04_helpers import (
     blessing_host,
     clone_effect_for_copied_morph,
@@ -145,7 +147,8 @@ def test_ex04_cohort_strict_68_and_auto_discovery_deterministic() -> None:
     assert set(EX04_CARD_IDS) == set(cohort_ids)
     assert set(EX04_ROWS_BY_ID) == set(cohort_ids)
     assert not any("_EX04c_" in cid for cid in EX04_CARD_IDS)
-    assert not any("_EX04c_" in cid for cid in CARD_REGISTRY)
+    variants = {cid.replace("_EX04_", "_EX04c_") for cid in cohort_ids}
+    assert set(EX04C_CARD_IDS) == variants == {cid for cid in CARD_REGISTRY if "_EX04c_" in cid}
 
     discovered = discover_ex04_card_modules()
     assert discovered == tuple(sorted(discovered))
@@ -467,6 +470,83 @@ def test_morph_continues_battle_on_attack_trigger_and_inherits_combatant_stats()
     assert p2_force.life == 1
 
 
+@pytest.mark.parametrize("pack", ["EX04", "EX04c"])
+@pytest.mark.parametrize("already_morphed", [True, False])
+def test_attack_blessing_shares_the_player_morph_limit(pack: str, already_morphed: bool) -> None:
+    engine, owner, opponent, policy, _ = _make_engine()
+    _populate_base_mana(engine, owner, 5)
+    owner.movement_right_count = 1
+
+    def instance(card: Card, area: AreaType) -> CardInstance:
+        return CardInstance(card, owner, iid=engine.state.allocate_iid(), area=area, summoning_sickness=False)
+
+    driver = instance(CARD_REGISTRY[f"blue_00_00_{pack}_00"], AreaType.BLESSING)
+    attacker = instance(_make_card("attacker"), AreaType.FIELD)
+    attacker.blessings.append(driver)
+    other = instance(_make_card("other"), AreaType.FIELD)
+    spare = instance(_make_card("spare"), AreaType.FIELD)
+    owner.field.extend([attacker, other, spare])
+    attack_form = instance(_make_card("attack-form"), AreaType.DECK)
+    regular_form = instance(_make_card("regular-form"), AreaType.DECK)
+    owner.deck.extend([attack_form, regular_form])
+
+    if already_morphed:
+        assert engine.morph_from_deck(other, regular_form) is regular_form
+        assert not engine.can_morph_minion(owner, spare)
+    ctx = Context(controller=owner, source=attacker, target=opponent)
+    target_kind = driver.card.effects[0].resolve_target_kind(driver, engine.state, ctx)
+    assert target_kind == (None if already_morphed else "deck_field_minion")
+    policy.queue_targets([attack_form])
+    engine.triggers.emit(EffectTiming.ON_ATTACK, ctx)
+    engine.triggers.resolve_all()
+    assert owner.movement_right_count == 0
+    if already_morphed:
+        assert attacker in owner.field and attack_form in owner.deck
+        assert attacker.blessings == [driver]
+    else:
+        assert attack_form in owner.field and attacker in owner.deck
+        assert attack_form.blessings == [driver]
+        assert engine.morph_from_deck(other, regular_form) is None
+    assert not engine.can_morph_minion(owner, spare)
+    assert engine.ex04_morph_count_this_turn(owner) == 1
+
+
+@pytest.mark.parametrize("color,blessing_id", [
+    (Color.GREEN, "green_00_00_EX04_00"),
+    (Color.WHITE, "white_00_00_EX04_01"),
+])
+def test_destroy_and_battle_win_blessings_respect_a_spent_morph(color, blessing_id) -> None:
+    engine, owner, opponent, policy, _ = _make_engine()
+    _populate_base_mana(engine, owner, 4, color=color)
+    first = CardInstance(_make_card("first"), owner, iid=engine.state.allocate_iid(), area=AreaType.FIELD)
+    form = CardInstance(_make_card("form"), owner, iid=engine.state.allocate_iid(), area=AreaType.DECK)
+    owner.field.append(first)
+    owner.deck.append(form)
+    assert engine.morph_from_deck(first, form) is form
+
+    blessing = CardInstance(CARD_REGISTRY[blessing_id], owner, iid=engine.state.allocate_iid(), area=AreaType.BLESSING)
+    host = CardInstance(_make_card("host", color=color), owner, iid=engine.state.allocate_iid(),
+                        area=AreaType.FIELD, blessings=[blessing])
+    target = CardInstance(_make_card("target", color=color), owner, iid=engine.state.allocate_iid(), area=AreaType.DECK)
+    owner.field.append(host)
+    policy.queue_targets([target])
+    if color is Color.GREEN:
+        for n in range(4):
+            owner.deck.append(CardInstance(_make_card(f"mill-{n}"), owner, iid=engine.state.allocate_iid(),
+                                           area=AreaType.DECK))
+        owner.deck.append(target)
+        engine._destroy(host, source=None)
+        engine.triggers.resolve_all()
+        assert len(owner.trash) == 5
+        assert blessing in owner.base and blessing.rested
+    else:
+        owner.deck.append(target)
+        loser = CardInstance(_make_card("loser"), opponent, iid=engine.state.allocate_iid(), area=AreaType.TRASH)
+        engine._emit_battle_win(host, loser)
+    assert host in owner.field and target in owner.deck
+    assert engine.ex04_morph_count_this_turn(owner) == 1
+
+
 def test_player_once_per_turn_and_bike_extra_morph_with_full_base_and_turn_reset() -> None:
     engine, p1, p2, pol1, pol2 = _make_engine()
     _populate_base_mana(engine, p1, BASE_CAP, color=Color.BLUE)
@@ -596,6 +676,8 @@ def test_morph_private_visibility_no_hidden_deck_leak_in_authoritative_match() -
     choose_morph = next(o for o in p1_view["prompt"]["options"] if o.get("cardIid") == secret_candidate.iid)
     _submit_choose(match, "player_1", "a5", p1_view["prompt"], choose_morph["id"])
 
+    assert engine.ex04_morph_count_this_turn(p1) == 1
+    assert not engine.can_morph_minion(p1, secret_candidate)
     p2_after = match.get_view_for("player_2")
     assert "secret_vanilla_deck_card" not in json.dumps(p2_after, ensure_ascii=False)
     assert any(c.get("iid") == secret_candidate.iid for c in p2_after["players"]["opponent"]["field"])

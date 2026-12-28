@@ -5,6 +5,7 @@ from typing import Any
 from zz.cards import CARD_REGISTRY
 from zz.effects import EffectSpec, EffectTiming
 from zz.enums import AreaType
+from zz.ex04_helpers import ex04_print_id
 from zz.pc01 import _card_from_row
 
 
@@ -26,7 +27,7 @@ def _spawn_pair(source, state, _ctx) -> None:
     engine = getattr(state, "engine", None)
     if engine is None or source.area is not AreaType.FIELD or source not in source.owner.field:
         return
-    token = CARD_REGISTRY.get(TOKEN_ID)
+    token = CARD_REGISTRY.get(ex04_print_id(source, TOKEN_ID))
     if token is None:
         return
     engine.create_tokens(source.owner, [token, token], source=source)

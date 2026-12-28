@@ -1,0 +1,382 @@
+/* The game keeps ownership of the selectable cards and all target anchors. */
+.zz-live {
+  background:
+    radial-gradient(ellipse at 45% -12%, #31608077, transparent 54%),
+    repeating-linear-gradient(114deg, #ffffff04 0 1px, transparent 1px 120px),
+    linear-gradient(142deg,#0b1a29,#101e2b 52%,#050d18);
+}
+.zz-live .topbar {
+  background:linear-gradient(180deg,#162637,#0c1621 93%,#203349);
+  border-bottom:1px solid #6288a2;
+  box-shadow:0 5px 20px #01081588;
+}
+.zz-live .topbar :is(button,select) {background:#0d1c29bb;border-color:#49647c;border-radius:4px;font-size:13px;}
+.zz-live .topbar button:is(:hover,.active) {background:#1f465a;color:#fff;border-color:#81e4ff}
+.zz-live .topbar [data-concede] {color:#ffac9b;border-color:#ac696a80}
+.zz-live .topbar-log-button {text-align:left;}
+.zz-live .duel-status-meta {display:flex;flex:none;flex-direction:column;white-space:nowrap;font-size:12px;gap:2px;}
+.zz-live .duel-status-meta span:last-child {color:#ffdc98;font-weight:800}
+.zz-live .duel-brand-logo {height:clamp(20px,2.2vw,34px);max-width:58%}
+.zz-live .duel-board {padding:clamp(7px,1vw,15px);gap:clamp(7px,.9vw,16px);}
+@media(min-width:981px){
+  .zz-live .duel-board {grid-template-columns:minmax(0,1fr) max(315px,29.7vw)}
+  .zz-live .topbar {grid-template-columns:minmax(174px,1fr) minmax(152px,1.1fr) minmax(0,auto);padding:5px 12px}
+  .zz-live .controls {gap:5px}
+  .zz-live .topbar .controls :is(select,button) {min-height:30px;padding:4px 8px;}
+  .zz-live .topbar-bgm-control select {width:clamp(90px,9vw,165px)}
+}
+.zz-live .arena {
+  transform-origin:50% 50%;
+  border:2px solid #8ba6b6;
+  border-radius:18px;
+  box-shadow:inset 0 0 0 3px #111b25,inset 0 0 0 5px #94b3c699,
+    inset 0 -10px 14px #0008,0 5px 0 #030d16,0 16px 35px #000a;
+  background:
+    radial-gradient(ellipse 21% 1.6% at 50% 48.45%,#fff 0%,#94eaff 22%,#24beff70 59%,transparent 92%),
+    repeating-linear-gradient(179deg,#fff0 0 2px,#c5e4ff09 2px 3px,#040c140e 3px 5px),
+    linear-gradient(116deg,transparent 15%,#dae6f429 29%,transparent 39% 62%,#020a144c 77%,transparent 81%),
+    repeating-linear-gradient(90deg, transparent 0 9.92%,#080f16 9.92% 10%),
+    linear-gradient(90deg,#142633,transparent 4% 96%,#152932),
+    linear-gradient(180deg,#617c8c,#455f71 14%,#0e2230 19% 47%,#769eae 48.6%,#162f41 50% 80%,#506776 86%,#243947);
+  gap:clamp(6px,1.1vh,12px);padding:clamp(10px,1.2vw,22px);
+  grid-template-rows:minmax(52px,.44fr) minmax(105px,1fr) minmax(105px,1.05fr) minmax(52px,.48fr);
+}
+.zz-live .zone-band {
+  --hue:117,225,255;
+  --trim:rgb(var(--hue));
+  border-radius:9px;
+  grid-template-columns:clamp(66px,5.5vw,96px) minmax(0,1fr);
+  border:1px solid rgba(var(--hue),.8);
+  box-shadow:inset 0 0 0 3px #071a2bca,inset 0 0 0 4px rgba(var(--hue),.36),inset 0 0 25px rgba(var(--hue),.2),0 0 6px #081420;
+  --mat:var(--human-playmat,none);
+  --veil:linear-gradient(112deg,#062844e8,#338cbe56 45%,#15283966 70%,#0a2d48c9);
+  background: url("./frame.svg") center / 100% 100% no-repeat,
+    radial-gradient(ellipse at 44% 44%,#dbf9ff11,transparent 60%,#04091b9c),
+    linear-gradient(167deg,#d1f0ff1f,transparent 32% 60%,#b7daff10 65%,transparent 70%),
+    var(--veil),var(--mat) center 48% / cover;
+}
+.zz-live .battlefield.opponent {
+  --hue:255,206,126;
+  --mat:var(--opponent-playmat,none);
+  --veil:linear-gradient(112deg,#40212bef,#b77b3b5c 41%,#64432b69 70%,#502831c9);
+}
+.zz-live .base-lane {
+  border-radius:7px;border-color:#718598;
+  background:
+    linear-gradient(90deg,#030a15a0,transparent 18% 82%,#030a15a0),
+    repeating-linear-gradient(90deg,transparent 0 9.86%,#aacfe622 9.86% 10%),
+    linear-gradient(180deg,#050d15 0%,#182d3d 14%,#192b39 75%,#0d1926 96%,#456270);
+  box-shadow:inset 0 0 0 3px #0a1824,inset 0 -4px 14px #0c131f,0 2px 2px #91aec6;
+}
+.zz-live .battlefield::before,.zz-live .battlefield::after {
+  content:"";position:absolute;pointer-events:none;left:4%;right:4%;height:2px;
+  background:linear-gradient(90deg,var(--trim),rgba(var(--hue),.65) 27%,transparent 45% 55%,rgba(var(--hue),.65) 73%,var(--trim));
+  box-shadow:0 0 14px rgba(var(--hue),.5);
+}
+.zz-live .battlefield::before {top:3%}
+.zz-live .battlefield::after {bottom:3%}
+.zz-live .zone-label {
+  margin:5px 0 5px 9px;
+  border:0;border-radius:6px 0 0 6px;
+  background:linear-gradient(90deg,#041422a6,transparent);
+  text-shadow:0 1px 6px #03080c;justify-items:center;
+  font-size:13px;color:#fff;
+}
+.zz-live .zone-meta {justify-content:center;flex-wrap:wrap;color:#ebf7ff;gap:4px;font-size:12px}
+.zz-live .battlefield .zone-meta>span {font:700 16px/1.4 ui-monospace,monospace;color:var(--trim)}
+.zz-live .zone-cards {padding:9px 12px;justify-content:safe center;scrollbar-width:thin}
+.zz-live .zone-empty {position:relative;justify-content:center;width:100%}
+/* Reserve mana from the leading edge so the first card stays put on each drop. */
+.zz-live .base-lane .zone-cards, .zz-live .base-lane .zone-empty {justify-content:flex-start}
+.zz-live .zone-empty span {display:none}
+.zz-live .zone-empty i {
+  border:1px solid rgba(var(--hue),.32);
+  background:
+    linear-gradient(135deg, rgba(var(--hue),.16),transparent 16% 84%,rgba(var(--hue),.16)),
+    linear-gradient(155deg,#00132718,#05132455);
+  box-shadow:0 0 0 2px #0214284f,inset 0 2px 18px #00152b4a;
+  display:grid;place-items:center;
+}
+.zz-live .zone-empty i::before {
+  content:"";height:21%;aspect-ratio:1;
+  transform:rotate(45deg);border:1px solid rgba(var(--hue),.32);
+  box-shadow:inset 0 0 0 4px #02132933, inset 0 0 0 5px rgba(var(--hue),.17);
+}
+.zz-live .zone-band.legal {border-color:#a9f6ff;box-shadow:inset 0 0 18px #4af1ff7a,0 0 10px #62e6ff8c}
+/* Laminated edges and contact shadows on the table, including spent cards. */
+.zz-live .zone-cards > .card:not(.legal) {
+  border-color:rgba(var(--hue),.74);
+  box-shadow:0 1px 0 #dad7af,0 3px 0 #151d26,0 5px 4px #030914bd,0 9px 14px #020618a3,0 0 0 1px #0009;
+}
+.zz-live .card[data-fx-face="up"]::before {
+  content:"";position:absolute;pointer-events:none;inset:0;z-index:3;
+  border-radius:inherit;box-shadow:inset 0 0 0 1px #fff3,inset 0 1px 1px #fff5;
+  background:linear-gradient(124deg,#fff2,transparent 14% 35%,#fff1 43%,transparent 49%);
+}
+.zz-live .card[data-fx-face="up"].rested:not(.legal) {filter:saturate(.84) brightness(.9)}
+.zz-live .hand-fan.bottom .card:not(.legal) {box-shadow:0 1px 0 #efd6ad,0 3px 0 #141d29,0 6px 12px #000b}
+.zz-live .card.fx-tilting .card-fx {
+  opacity:.88;mix-blend-mode:screen;
+  background:radial-gradient(ellipse 60% 52% at var(--fx-x) var(--fx-y),#fffff456,transparent 80%),
+    linear-gradient(118deg,transparent 33%,#6dcbff3b 43%,#ffd8934d 49%,#bac2ff1a 55%,transparent 66%);
+  background-size:100% 100%,245% 190%;background-position:0 0,var(--fx-x) var(--fx-y);
+}
+.zz-live .card.legal::after {opacity:.49}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  .zz-live .app:not(.fx-reduced,.bless-dragging) .hand-fan.bottom .card.hand-card {
+    transition:scale 215ms cubic-bezier(.22,.85,.26,1.25), translate 200ms ease-out,transform 115ms ease,box-shadow 170ms;
+  }
+  .zz-live .app:not(.fx-reduced,.bless-dragging) .hand-fan.bottom .hand-slot:is(:hover,:has(:focus-visible)) .card.hand-card {
+    scale:1.22;translate:0 -3px;
+    box-shadow:0 1px 0 #faffffd4,0 3px 0 #0c1a24,0 19px 21px #000b,0 0 17px #40e6ff8a;
+  }
+  .zz-live .app:not(.fx-reduced,.bless-dragging) .hand-fan.bottom .hand-slot:hover .card.hand-card:active {
+    scale:1.09;translate:0 2px;transition-duration:55ms;
+  }
+  .zz-live .app:not(.fx-reduced,.bless-dragging) .arena .zone-cards>.card {
+    transition:scale 170ms ease,translate 175ms ease,box-shadow 158ms ease;
+  }
+  .zz-live .app:not(.fx-reduced,.bless-dragging) .arena .zone-cards>.card.fx-tilting {
+    z-index:4;translate:0 -3px;scale:1.045;box-shadow:0 1px 0 white,0 4px 0 #0a1723,0 9px 16px #000c,0 0 12px var(--trim);
+  }
+}
+.zz-live .card.legal {box-shadow:0 0 0 2px #acffff,0 0 14px #2be3ff,0 8px 12px #020d1a;}
+.zz-live .cockpit {
+  position:relative;--hue:91,219,255;--trim:rgb(var(--hue));
+  --panel:#0b334c;
+  background:radial-gradient(ellipse at 70% 32%, rgba(var(--hue),.24),transparent 56%),
+    linear-gradient(117deg,#070d19,var(--panel) 63%,#0c192d);
+  border:1px solid rgba(var(--hue),.62);
+  box-shadow:inset 0 0 0 3px #0c1724,inset 0 0 0 4px rgba(var(--hue),.28),0 8px 20px #02091285;
+  border-radius:14px;
+}
+.zz-live .cockpit.top {--hue:194,159,255;--panel:#272043}
+.zz-live .cockpit[data-priority] {border-color:#fff1bc;box-shadow:inset 0 0 0 3px #0c1724,inset 0 0 0 4px #ffdd8eaa,0 0 16px #ffb53038;}
+.zz-live .cockpit-hud,.zz-live .cockpit.bottom .cockpit-hud {
+  --cockpit-identity-min:173px;
+  --rail:clamp(132px,10.9vw,192px);
+  padding:9px;gap:4px;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-areas:"identity" "hand";
+  grid-template-rows:minmax(0,1fr) auto;
+}
+.zz-live .cockpit.bottom .cockpit-hud {grid-template-areas:"identity" "hand" "command";grid-template-rows:minmax(0,1fr) auto auto}
+.zz-live .cockpit-identity {position:relative;overflow:visible}
+.zz-live .pilot-codeman-panel,.zz-live .cockpit-identity .avatar {
+  position:absolute;inset:0;display:block;height:100%;width:100%;border:0;background:none;box-shadow:none;padding:0;
+  overflow:visible;
+}
+.zz-live .pilot-codeman-panel[data-option] {box-shadow:inset 0 0 20px #ffe097;outline:2px solid #fcd789}
+.zz-live .pilot-codeman-stage {
+  position:absolute;inset:-2px -3px -52px calc(var(--rail) - 12px);
+  overflow:hidden;
+  mask-image:linear-gradient(black 78%,transparent);
+}
+.zz-live .pilot-codeman-stage::before {
+  content:"";position:absolute;width:94%;aspect-ratio:1;top:5%;left:3%;
+  background:repeating-conic-gradient(from 2deg,rgba(var(--hue),.55) 0 1deg,transparent 1deg 6deg);
+  border-radius:50%;mask-image:radial-gradient(closest-side,transparent 79%,black 79% 80%,transparent 80% 89%,black 90% 94%,transparent 94%);
+}
+.zz-live .pilot-codeman-stage::after {display:none}
+.pilot-model {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;filter:drop-shadow(0 5px 6px #04091683)}
+.pilot-codeman-stage:has(.pilot-model[data-ready]) .pilot-codeman-art,
+.avatar:has(.pilot-model[data-ready]) .avatar-ring {visibility:hidden;}
+.zz-live .pilot-codeman-art {height:185%;transform:none}
+.zz-live .pilot-status-badge {
+  position:absolute;left:6px;top:5px;max-width:var(--rail);width:var(--rail);
+  gap:4px;background:none;box-shadow:none;padding:0;border:0;border-radius:0;
+}
+.pilot-status-badge small {display:none}
+.zz-live .pilot-status-badge small {display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--trim);font-size:12px;font-weight:700}
+.zz-live .pilot-status-badge span {font-size:clamp(14px,1.2vw,20px);font-variant-numeric:tabular-nums;color:#fff}
+.zz-live .pilot-status-badge::after {
+  content:"";height:5px;border-radius:2px;
+  background:linear-gradient(90deg,#ff715a,#ffab74) left / var(--hp) 100% no-repeat,#020a13;
+  box-shadow:0 0 5px #ff635855;
+}
+.zz-live .pilot-codeman-copy {
+  left:auto;right:0;bottom:0;width:calc(100% - var(--rail) - 4px);
+  justify-items:center;background:linear-gradient(90deg,transparent,#071122db 30% 70%,transparent);pointer-events:none;
+}
+.zz-live .pilot-codeman-copy strong {color:#fff;text-shadow:0 2px 5px #030916;max-width:100%;font-size:clamp(11px,.95vw,15px);text-align:center}
+.zz-live .pilot-advice-button {top:4px;right:3px;border:1px solid var(--trim);color:var(--trim);border-radius:50%;width:34px;height:34px;}
+/* Stack the two pile counts alongside life so both Forces get the full rail below. */
+.zz-live .pilot-status-badge :is(small,span) {max-width:calc(var(--rail) - 47px);white-space:nowrap}
+.zz-live .cockpit .cockpit-deck-dock,.zz-live .cockpit .cockpit-trash-dock {
+  position:absolute;grid-area:identity;top:1px;bottom:auto;left:calc(var(--rail) - 38px);
+  align-self:start;justify-self:start;transform:none;width:42px;height:21px;
+}
+.zz-live .cockpit .cockpit-trash-dock {top:23px}
+.zz-live .cockpit-force-row {
+  position:absolute;grid-area:identity;left:5px;top:59px;bottom:3px;width:var(--rail);
+  --force-gap:clamp(11px,1.7vh,22px);
+}
+.zz-live .forces {height:100%;flex-direction:column;gap:var(--force-gap);overflow:visible}
+.zz-live .cockpit .force {
+  container-type:size;flex:1 1 0;width:100%;max-width:none;min-height:0;max-height:clamp(46px,6.6vh,78px);
+  padding:2px 7px 2px 3px;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;
+  border-radius:6px;border-color:rgba(var(--hue),.55);
+  background:linear-gradient(108deg,rgba(var(--hue),.26),#07101eed 70%);
+  box-shadow:inset 0 1px 0 #ffffff18,0 3px 8px #01091655;
+}
+.zz-live .cockpit .force.legal {border-color:#56f7e0;box-shadow:0 0 0 2px #48e9d590,0 0 14px #32d5c84a}
+.zz-live .force img,.zz-live .force .force-art-fallback {
+  height:100cqh;width:min(100cqh,34cqw);object-fit:cover;object-position:50% 43%;border-radius:4px;
+}
+.zz-live .force-name {font-size:clamp(12px,9.4cqw,16px);font-weight:700;line-height:1.2}
+@container (min-height: 31px) {
+  .zz-live .force-name {white-space:normal;overflow-wrap:anywhere;max-height:2.4em}
+}
+.zz-live .force-life {font-size:clamp(18px,15cqw,28px);color:#ffe1a4;font-variant-numeric:tabular-nums}
+.force-lock {display:none}
+.zz-live .cockpit .force[data-force-threat] {
+  --target:#ffcf62;z-index:2;opacity:1;filter:none;transform:none;
+  border-color:#fff4c7;outline:2px solid var(--target);outline-offset:1px;
+  box-shadow:inset 0 0 18px #ff9b2055,0 0 15px #ffb8336b;
+  background:linear-gradient(105deg,#965321,#532b14 61%,#241925);
+}
+.zz-live .cockpit .force[data-force-threat="hit"] {
+  --target:#ff8055;background:linear-gradient(105deg,#b32d21,#601e27 61%,#321827);
+}
+.zz-live .force-lock {
+  display:block;position:absolute;left:calc(100% + 5px);top:50%;transform:translateY(-50%);
+  padding:4px 7px 4px 12px;white-space:nowrap;pointer-events:none;
+  clip-path:polygon(0 50%,8px 0,100% 0,calc(100% - 4px) 100%,8px 100%);
+  color:#291912;background:var(--target);font-size:clamp(10px,.85vw,14px);font-weight:900;
+}
+@media (max-width:1350px), (max-height:780px) {
+  .zz-live .force:last-child .force-lock {top:15%}
+}
+/* Leave the right edge free for the rising damage value. */
+.zz-live .duel-board:has(.board-animation-layer[data-impact="force"]) [data-force-threat="hit"] .force-lock {
+  left:50%;top:100%;padding:1px 8px;transform:translate(-50%,-35%);clip-path:none;border-radius:3px;
+}
+.zz-live .cockpit:has([data-force-threat="hit"]) .pilot-codeman-stage:has([data-motion="Hit"])::before {opacity:.18}
+.zz-live .duel-board:has([data-force-threat]) .board-attack.target-force .board-attack-target-ring {display:none}
+.zz-live .board-attack.target-force .board-attack-diamonds {
+  height:7px;background:repeating-linear-gradient(90deg,#ffe08c 0 16px,transparent 16px 26px);
+  filter:drop-shadow(0 0 4px #ff9f28);
+}
+.zz-live .board-attack.target-force .board-attack-arrow {border-left-color:#ffe08c;filter:drop-shadow(0 0 5px #ffa728)}
+.settings-row.voice-control {grid-template-columns:minmax(0,1fr) minmax(60px,40%) auto}
+.voice-control input {width:100%;min-width:0;accent-color:var(--gold)}
+.voice-control output {min-width:4ch;text-align:right;font-variant-numeric:tabular-nums}
+.zz-live :is(.deck-pile,.trash-zone,.trash-stack) {width:100%;height:100%;min-height:0;margin:0;padding:0;display:block;border:none;background:none}
+.zz-live :is(.deck-pile-art,.trash-stack-art) {position:absolute;inset:7% auto auto 0;width:44%;height:86%;object-fit:contain;transform:none;filter:none}
+.zz-live .trash-stack-art {border:1px solid #a1a6bb7a;border-radius:4px}
+.zz-live .trash-title {display:none}
+.zz-live :is(.deck-pile-count,.trash-stack-count) {inset:50% 0 auto auto;transform:translateY(-50%);font-size:14px;box-shadow:none;border:none;background:none;color:#fff;}
+.zz-live .hand-count {color:var(--trim);font-size:11px;padding-left:5px;line-height:1}
+.zz-live .hand-cards {background:linear-gradient(0deg,#0610218c,transparent);padding:1px 12px 6px;}
+.zz-live .cockpit-command-row .prompt {border-color:rgba(var(--hue),.38);background:#051321bd}
+.zz-live .prompt-title {color:#ffdd97}
+.zz-live .prompt .primary {background:linear-gradient(160deg,#14718e,#104869);border-color:#86e8ff}
+@media(min-width:981px) and (max-height:790px){
+  .zz-live .cockpit.top .cockpit-hud {padding:6px}
+  .zz-live .pilot-codeman-copy strong {font-size:11px}
+}
+@media(max-width:980px){
+  .zz-live .cockpit-hud,.zz-live .cockpit.bottom .cockpit-hud {grid-template-rows:210px auto auto}
+  .zz-live .arena {grid-template-rows:118px 180px 180px 118px;gap:6px;padding:8px}
+  .zz-live .zone-band {grid-template-columns:58px minmax(0,1fr)}
+  .zz-live .zone-label {font-size:11px;padding:2px}
+  .zz-live .zone-cards {padding:4px;gap:4px}
+}
+.zz-live .trash-stack::before,.zz-live .trash-stack::after {display:none}
+.zz-live .trash-stack-fallback {font-size:0;background:repeating-linear-gradient(135deg,transparent 0 3px,#92a5cf38 3px 4px)}
+.zz-live .cockpit .deck-pile {transform:none}
+.zz-live .deck-pile-art {width:53%}
+.zz-live .cockpit .deck-pile-count {padding:0}
+.zz-live .arena::before,.zz-live .arena::after {display:none}
+.zz-live .battlefield .card:has(.card-field-stats) .card-overlay {bottom:23px;padding:10px 4px 3px;justify-content:center}
+.zz-live .battlefield .card-field-stats {background:#020813d9;bottom:0;left:0;right:0;padding:2px 3px;}
+.zz-live .battlefield .card-field-stats span {padding:1px 3px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.zz-live .battlefield.human .card-field-stats span:first-child {color:#88eeff;border-color:#88eeff80}
+.zz-live .cockpit .pilot-status-badge:has(.turn-order-badge) {grid-template-columns:minmax(0,1fr) auto 43px;align-items:center}
+.zz-live .pilot-status-badge .turn-order-badge {grid-column:2;grid-row:1;font-size:10px;padding:1px 3px}
+.zz-live .pilot-status-badge:has(.turn-order-badge) :is(span,small),.zz-live .pilot-status-badge:has(.turn-order-badge)::after {grid-column:1/-1}
+.zz-live .pilot-status-badge:has(.turn-order-badge) small {grid-column:1}
+.zz-live .cockpit .pilot-model {filter:drop-shadow(0 2px 1px #080c2977) drop-shadow(0 5px 10px rgba(var(--hue),.19))}
+.zz-live .pilot-codeman-stage:has([data-motion="Attack"])::before,
+.zz-live .pilot-codeman-stage:has([data-motion="Play"])::before {background:repeating-conic-gradient(#fff6bd 0 2deg,transparent 2deg 5deg)}
+.zz-live .pilot-codeman-stage:has([data-motion="Hit"])::before {background:var(--trim)}
+.zz-live .cockpit:has(.pilot-model[data-impact="life"]) .pilot-codeman-stage::before {background:#ff7856}
+.zz-live .cockpit:has(.pilot-model[data-impact="life"]) .pilot-codeman-copy {opacity:0}
+.zz-live .cockpit .pilot-model[data-impact="life"] {animation:pilot-contact 410ms ease-out both}
+@keyframes pilot-contact {
+  0% {filter:brightness(2) saturate(.6) drop-shadow(0 0 13px #ff704e)}
+  22% {filter:brightness(1.12) saturate(1.08) drop-shadow(0 0 10px #ff5b3cc7)}
+  100% {filter:drop-shadow(0 2px 2px #0007)}
+}
+.zz-live .zone-band .zone-label {z-index:2}
+.zz-live .base-lane .card-overlay:has(b) span {display:none}
+.zz-live .base-lane .card-overlay {justify-content:center;font-size:10px;padding-bottom:3px;}
+.zz-live .card:is(.hand-card,.opponent-hand-card) .card-overlay {font-size:10px;}
+@media(min-width:981px) and (min-height:700px){
+  .zz-live .arena {transform:perspective(1950px) rotateX(7deg) scale(.976,.986)}
+}
+@media(min-width:981px) and (max-height:720px){
+  .zz-live .pilot-status-badge {gap:2px;top:0}
+  .zz-live .topbar .controls {gap:3px}
+  .zz-live .topbar .controls :is(select,button) {padding:4px;font-size:12px}
+}
+@media(min-width:981px) and (max-height:640px){
+  .zz-live {overflow:auto}
+  .zz-live .duel-app {min-height:650px}
+}
+@media(max-width:1200px){
+  .zz-live .battlefield .card-field-stats {gap:2px}
+  .zz-live .battlefield .card-field-stats span {font-size:10px;padding:2px}
+  .zz-live .battlefield .card:has(.card-field-stats) .card-overlay {bottom:20px}
+}
+@media(max-width:980px){
+  .zz-live .base-lane .zone-cards {--mini-w:max(44px,5.8vw)!important}
+  .zz-live .battlefield .zone-cards {--field-w:clamp(92px,14vw,108px)!important}
+  .zz-live .zone-empty {min-width:max-content}
+  .zz-live .duel-board {grid-template-rows:auto 638px auto}
+  .zz-live .cockpit .pilot-codeman-copy strong {font-size:11px}
+}
+.zz-live .base-lane .zone-label {padding:0;margin:4px;font-size:11px}
+.zz-live .base-lane .zone-meta {display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;font-size:11px;gap:5px}
+.zz-live .base-lane .pips {gap:2px;justify-content:center}
+.zz-live .base-lane .pip {min-width:16px;padding:0 3px;height:16px;font-size:10px}
+@media(min-width:981px){
+  .zz-live .cockpit.bottom .cockpit-hud {--cockpit-identity-min:166px}
+}
+@media(min-width:981px) and (max-height:860px){
+  .zz-live .cockpit.top .cockpit-hud {--cockpit-identity-min:145px}
+  .zz-live .cockpit.bottom .cockpit-hud {--cockpit-identity-min:134px;padding:6px}
+  .zz-live .cockpit-force-row {top:54px}
+}
+@media(min-width:981px) and (max-height:720px){
+  .zz-live .cockpit.top .cockpit-hud {--cockpit-identity-min:116px}
+  .zz-live .cockpit.bottom .cockpit-hud {--cockpit-identity-min:113px}
+  .zz-live .cockpit-force-row {top:46px}
+  .zz-live .cockpit .cockpit-deck-dock {top:-1px;height:18px}
+  .zz-live .cockpit .cockpit-trash-dock {top:17px;height:18px}
+}
+
+/* The moving card sits in front of the board and below the damage numeral. */
+.impact-canvas {
+  position:absolute;inset:0;width:100%;height:100%;z-index:37;
+  pointer-events:none;user-select:none;
+}
+.impact-seat {
+  flex:0 0 var(--field-w);width:var(--field-w);height:var(--field-h);
+  visibility:hidden;pointer-events:none;
+}
+.impact-seat.small {flex-basis:var(--mini-w);width:var(--mini-w);height:var(--mini-h)}
+.zone-cards:has(> .impact-seat)>.zone-empty,
+.resolving-cards:has(> .impact-seat)>.resolving-slot,
+.board-animation-layer[data-impact] > :is(.board-attack,.board-zone-move,.board-clash,.board-hit-burst) {display:none}
+.board-animation-layer[data-impact] .board-life-float.damage {
+  --hot:#ff4925;
+  display:block;width:auto;height:auto;min-width:0;padding:0;border:none;box-shadow:none;background:none;
+  color:#fff5ce;paint-order:stroke fill;-webkit-text-stroke:.082em #4c100e;
+  font:italic 1000 clamp(42px,5.2vw,85px)/1 "Arial Black",system-ui,sans-serif;
+  letter-spacing:-.055em;animation:none;
+  text-shadow:0 .055em 0 var(--hot),0 .09em 0 #460e08,0 0 .2em var(--hot),0 0 .55em var(--hot);
+}
+.board-animation-layer[data-impact] .board-life-float.damage.force {
+  --hot:#29bdff;color:white;-webkit-text-stroke-color:#10253e;font-size:clamp(32px,3.8vw,64px);
+}

@@ -1,5 +1,14 @@
 # Online Game
 
+## 房间环境
+
+在线和局域网都可在开房时选择环境，默认环境四。组卡界面会显示当前牌组适用的环境。双方提交卡组时，服务端会按同一规则校验。
+
+1. 环境一收录到 PC02R DIVINE。
+2. 环境二收录到 PC03 EVOLVE，含 SAO 及对应异名卡。
+3. 环境三收录到 EX04 假面骑士，含 EX04C 对应异名卡。
+4. 环境四开放全部已实装卡牌。
+
 ## 局域网模式
 
 1. 双方使用同一版本的客户端与资源包。
@@ -14,7 +23,7 @@ LAN 不需要单独的服务器包。
 
 客户端默认连接项目维护者的个人服务器（加拿大）。这是个人维护的服务，不承诺持续在线。中国大陆通常需要代理。
 
-**0.9.0** 的默认入口为 `wss://zz.tgy233.top/multiplayer`。请双方更新客户端后再连接。
+**1.0.0** 的默认入口为 `wss://zz.tgy233.top/multiplayer`。请双方更新客户端后再连接。
 
 双方必须使用同一应用版本、同一协议版本和同一规则 checksum。版本不兼容时先更新客户端。
 
@@ -24,14 +33,14 @@ LAN 不需要单独的服务器包。
 
 ## 自建服务器
 
-下载 [ZZ-Multiplayer-v0.9.0.tar.gz](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/ZZ-Multiplayer-v0.9.0.tar.gz)，并使用
-[SHA256 校验清单](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/SHA256SUMS.txt) 校验文件。文件大小与校验值也记录在项目根目录的 `PUBLIC_RELEASE_MANIFEST.json`。
+下载 [ZZ-Multiplayer-v1.0.0.tar.gz](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.0/ZZ-Multiplayer-v1.0.0.tar.gz)，并使用
+[SHA256 校验清单](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.0/SHA256SUMS.txt) 校验文件。文件大小与校验值也记录在项目根目录的 `PUBLIC_RELEASE_MANIFEST.json`。
 
 需要 Linux、Python 3.10+，以及一个带 TLS 的 HTTPS 域名。游戏客户端按 `PUBLIC_ORIGIN` 校验来源，所以公网入口必须是 `https://你的域名`，不能带路径。
 
 ```bash
 mkdir zz-multiplayer
-tar -xzf ZZ-Multiplayer-v0.9.0.tar.gz --strip-components=1 -C zz-multiplayer
+tar -xzf ZZ-Multiplayer-v1.0.0.tar.gz --strip-components=1 -C zz-multiplayer
 cd zz-multiplayer
 python3 -m venv .venv
 .venv/bin/pip install --upgrade pip

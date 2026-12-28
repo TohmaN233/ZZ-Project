@@ -1,0 +1,117 @@
+/* Shared by the lobby, deck selection and online room. */
+.fit-open {display:flex;align-items:center;justify-content:space-between;gap:5px;width:100%;min-width:0;font-size:13px;
+  color:#a5f4ff;border-color:#4c9eab9c;background:linear-gradient(115deg,#16394c,#10222e);padding:8px 10px}
+.fit-open span:last-child {color:#e8d3a9;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:500}
+.online-connect-grid .fit-open {align-self:end;min-height:38px}
+.fit {--line:#91b9dc33;--gold:#f5d7a3;--fit-color:#64dfed;--glint:color-mix(in srgb,var(--fit-color) 55%,#fff);
+  color:#ecf6ff;border:1px solid #86abba75;border-radius:16px;padding:0;width:min(1030px,95vw);max-width:100vw;
+  max-height:94dvh;overflow:auto;overscroll-behavior:contain;background:#0b1220;box-shadow:0 30px 110px #000b;
+  font:15px/1.3 system-ui,sans-serif;color-scheme:dark}
+.fit::backdrop {background:#010914cd;backdrop-filter:blur(8px)}
+.fit * {box-sizing:border-box}
+.fit button {border:1px solid transparent;border-radius:7px;padding:0;background:transparent;color:#b0c8db;box-shadow:none;
+  font:inherit;cursor:pointer;min-width:0;transition:background .16s,border-color .16s}
+.fit button:hover,.fit button:focus-visible {border-color:#abf0ff;color:white;background-color:#c6f7ff14}
+.fit button:focus-visible,.fit-stage:focus-visible {outline:2px solid #afedff;outline-offset:-2px}
+.fit-head {display:flex;gap:16px;align-items:center;padding:10px 17px 10px 24px;border-bottom:1px solid var(--line);background:#101e30}
+.fit-head strong {font-size:18px;letter-spacing:.035em}
+.fit-head small {border-left:1px solid #94aebb70;padding-left:16px;color:#acbfd3}
+.fit .fit-x {margin-left:auto;font-size:24px;width:36px;height:36px}
+.fit-main {display:grid;grid-template-columns:49fr 51fr;min-height:540px;height:clamp(540px,74dvh,672px)}
+.fit-room {isolation:isolate;position:relative;overflow:hidden;display:grid;grid-template-rows:auto 1fr auto;min-width:0;
+  padding:18px 0 14px;background:radial-gradient(ellipse at 50% 43%,color-mix(in srgb,var(--fit-color) 32%,#172033),transparent 72%),linear-gradient(150deg,#17273a,#050e1c)}
+.fit-room::before,.fit-room::after {content:"";pointer-events:none;position:absolute;z-index:-1;inset:11% 6% auto;aspect-ratio:1;
+  border-radius:50%;border:1px solid #d1f7ff38;box-shadow:0 0 0 7px #13223240,0 0 0 8px #c5eeff20,0 0 90px #a3e6ff09}
+.fit-room::after {inset:auto 13% 9%;aspect-ratio:5.8;box-shadow:0 1px 1px var(--glint),0 4px 19px #a2ffff25,inset 0 -2px 10px #ddfcff2b;background:radial-gradient(ellipse,#04071382,transparent 70%)}
+.fit-tabs,.fit-orbit {position:relative;display:flex;z-index:2;justify-self:center;padding:3px;gap:4px;border-radius:10px;background:#050d1cc4;border:1px solid var(--line)}
+.fit-tabs button,.fit-orbit button {min-height:29px;padding:4px 15px;font-size:13px}
+.fit-tabs button[aria-pressed=true] {color:#04202b;background:var(--glint);font-weight:700}
+.fit-orbit {background:#080f1dcc}
+.fit-orbit button[data-turn]:not([data-turn="0"]) {font-size:23px;line-height:20px}
+.fit-stage {position:relative;overflow:hidden;cursor:grab;touch-action:none;min-height:0;user-select:none}
+.fit-stage:active {cursor:grabbing}
+.fit-stage img {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.fit-stage:has(canvas[data-ready]) img {display:none}
+.fit-stage .pilot-model {filter:drop-shadow(0 15px 18px #0007)}
+.fit-info:not(:empty) {position:absolute;bottom:10px;left:50%;transform:translateX(-50%);background:#08111de0;padding:6px 14px;border-radius:10px;z-index:4}
+.fit-rack {display:flex;flex-direction:column;min-height:0;min-width:0;padding:clamp(14px,2vw,28px);gap:clamp(12px,2vh,20px);
+  border-left:1px solid var(--line);background:linear-gradient(150deg,#101d2f,#09121e)}
+.fit-portraits,.fit-looks {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.fit-portraits:has(button:nth-child(11)) {grid-template-columns:repeat(6,minmax(0,1fr))}
+/* Twenty-one pilots fit in three rows, keeping the clothing controls in reach. */
+.fit-portraits:has(button:nth-child(19)) {grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.fit-portraits:has(button:nth-child(19)) button {height:clamp(44px,7.5dvh,65px)}
+.fit-looks:has(button:first-child:nth-last-child(-n+2)) {grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr);max-height:225px}
+.fit-portraits button,.fit-looks button {position:relative;overflow:hidden;border:1px solid #a3c6df36;
+  background:radial-gradient(ellipse at 50% 80%,#425976,#142435);display:grid}
+.fit-portraits button {height:clamp(52px,8.8dvh,78px)}
+.fit-portraits img,.fit-looks img {width:100%;height:100%;object-fit:cover;object-position:50% 9%;position:absolute;inset:0;pointer-events:none}
+.fit-portraits button[aria-pressed=true],.fit-looks button[aria-pressed=true] {border-color:var(--glint);box-shadow:0 0 13px color-mix(in srgb,var(--fit-color) 22%,transparent);background:linear-gradient(140deg,#273548,color-mix(in srgb,var(--fit-color) 42%,#142237))}
+.fit-portraits button[aria-pressed=true]::after,.fit-looks button[aria-pressed=true]::after {content:"";position:absolute;inset:0;border-radius:6px;box-shadow:inset 0 0 0 1px var(--glint)}
+.fit-id,.fit-bottom {display:flex;justify-content:space-between;align-items:center;gap:12px}
+.fit-id {min-height:56px}
+.fit-id h2 {margin:3px 0 0;font-size:clamp(17px,1.75vw,24px);font-weight:650;line-height:1.2;text-wrap:balance}
+.fit-id small {color:var(--glint);font-size:11px;letter-spacing:.19em;font-weight:650}
+.fit-id span {color:var(--gold);font-size:14px;white-space:nowrap}
+.fit-looks {grid-template-columns:repeat(3,minmax(0,1fr));flex:1;min-height:134px;grid-template-rows:repeat(2,minmax(0,1fr));gap:10px}
+.fit-looks button span {position:absolute;bottom:0;left:0;right:0;z-index:1;background:linear-gradient(transparent,#040c18ec 50%);color:#e4eef7;padding:18px 2px 6px;font-size:13px;line-height:1.12}
+.fit-looks button[aria-pressed=true] span {color:var(--gold);font-weight:650}
+.fit-bottom {border-top:1px solid var(--line);padding-top:14px;color:#a8bbce;font-size:13px}
+.fit .fit-save {background:linear-gradient(120deg,#fff2c9,#dfbc7f);border:1px solid #fff1bd;color:#301f12;font-size:15px;font-weight:700;min-width:38%;padding:11px 19px}
+.fit .fit-save:hover {filter:brightness(1.09)}
+@media(max-width:730px) {
+ .fit {width:96vw;max-height:96dvh}
+ .fit-head {padding:5px 9px 5px 13px;gap:9px}
+ .fit-head strong {font-size:15px}
+ .fit-head small {padding-left:9px}
+ .fit-main {display:flex;flex-direction:column;height:auto;min-height:0}
+ .fit-room {height:clamp(248px,40dvh,428px);padding:6px 0;flex:none}
+ .fit-room::before {inset:5% auto auto 50%;height:90%;transform:translateX(-50%)}
+ .fit-stage {grid-row:1/-1;grid-column:1}
+ .fit-tabs,.fit-orbit {grid-column:1;padding:1px;gap:0}
+ .fit-tabs {grid-row:1;justify-self:start;flex-direction:column;margin-left:6px}
+ .fit-orbit {grid-row:3;justify-self:end;margin-right:6px}
+ .fit-tabs button,.fit-orbit button {font-size:11px;min-height:27px;padding:3px 9px}
+ .fit-rack {padding:10px;gap:9px}
+ .fit-portraits {gap:4px}
+ .fit-portraits:has(button:nth-child(19)) {gap:4px}
+ .fit-portraits:has(button:nth-child(19)) button {height:clamp(34px,4.9dvh,49px)}
+ .fit-portraits button {height:clamp(38px,5.9dvh,60px)}
+ .fit-id {min-height:33px}
+ .fit-id small {font-size:9px}
+ .fit-id h2 {font-size:15px;margin-top:1px}
+ .fit-id span {font-size:12px}
+ .fit-looks {gap:5px;flex:none;min-height:0;height:clamp(128px,18dvh,220px)}
+ .fit-looks button span {font-size:11px;padding-bottom:3px}
+ .fit-bottom {padding-top:8px}
+ .fit .fit-save {padding:8px}
+}
+@media(prefers-reduced-motion:reduce){.fit button{transition:none}}
+
+.fit-actions {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:3px;gap:2px;border-radius:8px;background:#050d19;border:1px solid var(--line)}
+.fit-actions button {font-size:13px;padding:6px 1px;white-space:nowrap}
+.fit button:disabled {cursor:default;opacity:.5}
+.fit:has(canvas[data-motion="Idle"]) [data-pose="Idle"],
+.fit:has(canvas[data-motion="Think"]) [data-pose="Think"],
+.fit:has(canvas[data-motion="Play"]) [data-pose="Play"],
+.fit:has(canvas[data-motion="Attack"]) [data-pose="Attack"],
+.fit:has(canvas[data-motion="Hit"]) [data-pose="Hit"] {color:var(--glint);background:#b5dfff20}
+.codeman-picker:has(.fit-open) .codeman-stage img[src*="/duel3d/look/"] {height:100%;width:100%;max-width:100%;object-fit:cover;object-position:50% 20%;position:absolute;inset:0}
+.codeman-picker:has(.fit-open) .codeman-stage {align-self:stretch}
+@media(max-width:730px) {
+  .fit-actions button {font-size:12px;padding:4px 1px}
+  .fit-room {height:clamp(220px,33dvh,408px)}
+  .fit-looks {min-height:123px}
+}
+@media(max-width:730px) and (max-height:740px) {
+  .fit-room {height:clamp(158px,29dvh,213px)}
+  .fit-rack {padding:6px 9px;gap:5px}
+  .fit-looks {display:flex;gap:3px;min-height:0;height:clamp(62px,11dvh,82px)}
+  .fit-looks button {flex:1 1 0;max-width:98px}
+  .fit-looks button span {font-size:10px;padding:14px 1px 3px}
+  .fit-bottom {padding-top:5px}
+}
+@media(min-width:731px) and (max-height:790px) {
+  .fit-rack {gap:10px;padding-block:14px}
+  .fit-portraits button {height:56px}
+}

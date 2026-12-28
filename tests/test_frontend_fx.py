@@ -198,7 +198,11 @@ def _run_chrome(duel_fx_fixture, tmp_path, *, motion_flag: str) -> dict:
 <base href="ORIGIN/"><link rel="stylesheet" href="/static/styles.css">
 <link rel="stylesheet" href="/static/fx.css"></head>
 <body><main id="app" class="app duel-app"></main>
-<script>window.ZZ_DEFER_BOOT=true;</script>
+<script>window.ZZ_DEFER_BOOT=true;
+// Chrome --virtual-time-budget may advance the compositor past a whole
+// particle lifetime between polls. Use the same clock as the other FX probes.
+window.requestAnimationFrame=callback=>setTimeout(()=>callback(performance.now()),16);
+window.cancelAnimationFrame=clearTimeout;</script>
 <script src="/static/api-client.js"></script>
 <script src="/static/multiplayer-card-policy.js"></script>
 <script src="/static/duel-layout.js"></script>

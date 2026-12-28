@@ -26,6 +26,41 @@ APP_JS = ROOT / "zz" / "web" / "static" / "app.js"
 RULES_ROOT = ROOT / "docs" / "rules"
 
 
+def test_ex04_english_preserves_rider_art_and_names_with_english_rules() -> None:
+    assets = AssetIndex(ROOT / "asserts")
+    catalog = {row["id"]: row for row in catalog_dto(assets)["cards"]}
+    session = GameSession(seed=704, mode="god")
+    owner = session.engine.state.players[0]
+    for rider, masquerade in explicit_card_equivalence_pairs("ex04"):
+        source = CARD_REGISTRY[rider]
+        for card_id, name, url in (
+            (rider, source.name_jp, assets.asset_url(rider)),
+            (masquerade, source.name_en, f"/assets/english%3A{rider}"),
+        ):
+            ci = CardInstance(CARD_REGISTRY[card_id], owner,
+                              iid=session.engine.state.allocate_iid(), area=AreaType.FIELD)
+            detail = serialize_card(session.engine, ci, assets)
+            assert detail["assetId"] == card_id
+            assert detail["assetUrl"] == assets.asset_url(card_id)
+            assert detail["assetUrlEn"] == url
+            assert detail["nameEn"] == name
+            assert detail["abilityEn"]
+            if not source.is_token:
+                row = catalog[card_id]
+                assert row["deckBuildable"]
+                for key in ("assetUrlEn", "nameEn", "abilityEn"):
+                    assert row[key] == detail[key], (card_id, key)
+            assert "abilityEn" not in serialize_card(session.engine, ci, assets, face_down=True)
+        assert assets.resolve_asset_id(rider).is_file()
+        assert assets.resolve_asset_id(f"english:{rider}").is_file()
+
+    assert 'Copies of "仮面ライダーオーズ ガタキリバ コンボ"' in catalog["blue_05_01_EX04_00"]["abilityEn"]
+    assert 'Copies of "Orléan - A Thousand Blades"' in catalog["blue_05_01_EX04c_00"]["abilityEn"]
+    assert '"マスカレイド・ドーパント"' in catalog["purple_04_01_EX04_00"]["abilityEn"]
+    assert "Token Skeleton S" not in catalog["purple_05_01_EX04_00"]["abilityEn"]
+    assert "[When Destroyed]" in catalog["colorless_08_01_EX04_00"]["abilityEn"]
+
+
 def test_sao_reuses_equivalent_english_effects_in_catalog_details_and_prompts() -> None:
     catalog = {row["id"]: row for row in catalog_dto(AssetIndex(None))["cards"]}
     session = GameSession(seed=702, mode="god")

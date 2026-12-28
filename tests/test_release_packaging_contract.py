@@ -68,8 +68,9 @@ class ReleasePackagingContractTests(unittest.TestCase):
         self.assertIn('"zz.pc03_cards"', windows_builder)
         self.assertIn('add_data("zz/pc03_data.tsv", "zz")', windows_builder)
         self.assertNotIn('add_data("data", "data")', windows_builder)
-        self.assertIn("data/ai_training/deep_p2_specialist_v1_latest/best_greedy.pt", windows_builder)
-        self.assertIn("best_greedy.runtime.npz", windows_builder)
+        self.assertIn("for relative in HIGH_FILES", windows_builder)
+        self.assertIn("quality_tactical_latest/best_league.json", windows_builder)
+        self.assertNotIn("export_deep_runtime_model", windows_builder)
         self.assertNotIn('add_data("data/decks", "data/decks")', windows_builder)
         self.assertNotIn('add_data("local_ai_training/retained_mainline_20260630", "local_ai_training/retained_mainline_20260630")', windows_builder)
 
@@ -95,22 +96,21 @@ class ReleasePackagingContractTests(unittest.TestCase):
         self.assertIn(Path("zz/ex02c_cards/colorless_08_02_02c_00.py"), linux_files)
         self.assertIn(Path("zz/ex02c_data.tsv"), linux_files)
         self.assertIn(Path("data/ex02_ex02c_equivalences.tsv"), linux_files)
+        self.assertIn(Path("data/ex04_ex04c_equivalences.tsv"), linux_files)
         self.assertIn(Path("zz/ex02c.py"), multiplayer_files)
         self.assertIn(Path("zz/ex02.py"), multiplayer_files)
         self.assertIn(Path("zz/ex02c_cards/colorless_08_02_02c_00.py"), multiplayer_files)
         self.assertIn(Path("zz/ex02c_data.tsv"), multiplayer_files)
         self.assertIn(Path("electron/multiplayer-replay.js"), linux_files)
         self.assertFalse(any(path.parts[:2] == ("data", "replays") for path in linux_files))
-        self.assertNotIn(selector.DEEP_SOURCE_RELATIVE, linux_files)
-        self.assertEqual(selector.DEEP_RUNTIME_RELATIVE.name, "best_greedy.runtime.npz")
         self.assertIn(selector.NORMAL_MODEL_RELATIVE, linux_files)
-        for relative in (*selector.CURVE2_FILES, Path("zz/curve2/__init__.py")):
+        for relative in (*selector.HIGH_FILES, Path("zz/high/__init__.py"), Path("zz/curve2/__init__.py")):
             self.assertIn(relative, linux_files)
             self.assertNotIn(relative, multiplayer_files)
         self.assertFalse(any(path.parts[0] in {"local_ai_training", "ai_training"}
                              for path in linux_files))
         self.assertFalse(any("codeman_ai" in path.parts for path in linux_files))
-        self.assertIn("export_deep_runtime_model", linux_builder)
+        self.assertNotIn("export_deep_runtime_model", linux_builder)
 
         installer = (PROJECT_ROOT / "build" / "installer.nsh").read_text(encoding="utf-8")
         self.assertIn("!macro customCheckAppRunning", installer)
@@ -163,7 +163,11 @@ class ReleasePackagingContractTests(unittest.TestCase):
             "decks" in json.dumps(entry)
             for entry in package["build"].get("extraFiles", [])
         ))
-        self.assertFalse(any("decks" in pattern for pattern in package["build"]["files"]))
+        # Featured templates live in a single curated file outside player storage.
+        self.assertEqual(
+            [pattern for pattern in package["build"]["files"] if "decks" in pattern],
+            ["data/featured_decks.json"],
+        )
 
     def test_windows_deck_permissions_are_scoped_and_fail_closed(self) -> None:
         package = json.loads((PROJECT_ROOT / "package.json").read_text(encoding="utf-8"))

@@ -14,9 +14,9 @@ An unofficial, non-commercial desktop recreation of ZENONZARD and an AI experime
 
 ## Installation
 
-v0.9.0 adds all 68 EX04 KAMEN RIDER cards and mid-battle transformations.
+V1.0 updates the High AI and battle interface, adds 3D outfits, character voices and four multiplayer formats, and introduces all 68 EX04 KAMEN RIDER cards.
 
-[Windows installer](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/ZZ-Project-v0.9.0-Windows-Setup.exe) · [Linux portable bundle](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/ZZ-Project-v0.9.0-Linux.tar.gz) · [Source package](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/ZZ-Project-v0.9.0-source.zip) · [Self-hosted multiplayer server](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/ZZ-Multiplayer-v0.9.0.tar.gz) · [SHA256 checksums](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/SHA256SUMS.txt)
+[Windows installer](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.0/ZZ-Project-v1.0.0-Windows-Setup.exe) · [Linux portable bundle](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.0/ZZ-Project-v1.0.0-Linux.tar.gz) · [Source package](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.0/ZZ-Project-v1.0.0-source.zip) · [Self-hosted multiplayer server](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.0/ZZ-Multiplayer-v1.0.0.tar.gz) · [SHA256 checksums](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.0/SHA256SUMS.txt)
 
 Windows players should use the installer, Linux players the portable package, and macOS players and developers the source package. See the [installation guide](INSTALL.md) for complete steps.
 

@@ -6,6 +6,8 @@ from zz.deckcode0 import (
     DEMETE_GREEN_RECIPE,
     KANATANA_YELLOW_RECIPE,
 )
+from zz.card_identity import explicit_card_equivalence_pairs
+from zz.decks import card_min_environment
 from zz.multiplayer.actions import CHOOSE_PROMPT_OPTION
 from zz.multiplayer.client import ClientConnectionState, MultiplayerClientStore
 from zz.multiplayer.service import MultiplayerServer
@@ -140,6 +142,37 @@ def test_two_independent_clients_join_ready_act_surrender_and_close() -> None:
     assert second.room_state is None
 
 
+def test_cumulative_card_pools_include_paired_printings() -> None:
+    assert card_min_environment("red_00_01_02r_00") == 1
+    assert card_min_environment("red_00_00_03_00") == 2
+    for pack, level in (("ex02", 2), ("ex04", 3)):
+        for original, variant in explicit_card_equivalence_pairs(pack):
+            assert card_min_environment(original) == card_min_environment(variant) == level
+    assert card_min_environment("red_00_00_04_00") == 3
+    assert card_min_environment("red_00_00_05_00") == card_min_environment("red_0_00_06_00") == 4
+
+
+def test_room_environment_limits_both_players_before_ready() -> None:
+    _, host, guest = _clients()
+    host.create_room(environment=2)
+    guest.join_room("ABC123")
+    recipe = dict(KANATANA_YELLOW_RECIPE)
+    recipe["yellow_00_01_00_00"] -= 1
+    for client in (host, guest):
+        assert client.room_state["environment"] == 2
+        client.select_deck({**recipe, "red_03_01_EX04c_00": 1}, DECKCODE0_YELLOW_FORCES)
+        assert client.last_error["code"] == "INVALID_DECK"
+    assert not any(player["deckSelected"] for player in host.room_state["players"])
+    host.select_deck({**recipe, "red_00_00_03_00": 1}, DECKCODE0_YELLOW_FORCES)
+    guest.select_deck({**recipe, "red_00_01_EX02_00": 1}, DECKCODE0_YELLOW_FORCES)
+    assert all(player["deckSelected"] for player in guest.room_state["players"])
+    host.set_ready(True)
+    guest.set_ready(True)
+    host.select_opening_choice("rock")
+    guest.select_opening_choice("scissors")
+    assert host.status is guest.status is ClientConnectionState.IN_MATCH
+
+
 def test_invalid_room_third_player_and_private_loadouts() -> None:
     server, first, second = _clients()
     missing = MultiplayerClientStore(InMemoryTransport(server, "connection-missing"))
@@ -149,6 +182,7 @@ def test_invalid_room_third_player_and_private_loadouts() -> None:
     assert missing.status is ClientConnectionState.CONNECTED
 
     first.create_room()
+    assert first.room_state["environment"] == 4
     second.join_room("ABC123")
     third = MultiplayerClientStore(InMemoryTransport(server, "connection-c"))
     third.connect()

@@ -274,8 +274,10 @@ test("room commands are state-gated and use only the protocol command set", () =
   const { client, socket } = makeClient();
   connectClient(client, socket);
 
-  client.createRoom({ displayName: "Alice" });
+  assert.throws(() => client.createRoom({ environment: 5 }), /environment/);
+  client.createRoom({ displayName: "Alice", environment: 2 });
   assert.equal(JSON.parse(socket().sent.at(-1)).type, "CREATE_ROOM");
+  assert.deepEqual(JSON.parse(socket().sent.at(-1)).payload, { displayName: "Alice", environment: 2 });
   enterRoom(client, socket);
   assert.equal(client.state, MultiplayerClientState.IN_ROOM);
   assert.equal(client.playerId, "player-1");

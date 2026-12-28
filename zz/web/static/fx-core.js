@@ -508,7 +508,10 @@
     }).catch(report);
   }
 
-  function draw(now) {
+  function draw() {
+    // The frame timestamp can be ahead of this document's clock. Use the
+    // same time base as onEventStart and schedule for expiry and playback.
+    const now = performance.now();
     raf = 0;
     if (!board || !fullMotion() || !handles.length || gpuFailed) return;
     resize();
@@ -554,6 +557,7 @@
   function wake() { if (!raf) { lastFrame = 0; raf = requestAnimationFrame(draw); } }
   function clearCanvas() { if (gl && !gl.isContextLost()) gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); }
   function stop() {
+    root.ZZStage?.endEvent?.();
     cancellation++;
     cancelAnimationFrame(raf); raf = 0;
     for (const item of handles) item.handle?.stop();
@@ -627,6 +631,9 @@
     if (!palette[color]) throw new Error(`Unsupported public card FX color: ${color}`);
     const layer = board.querySelector(`.board-animation-layer[data-fx-event="${active.key}"]`);
     if (layer) { layer.dataset.fxColor = color.toLowerCase(); layer.style.setProperty("--fx-accent", palette[color]); }
+    // A single presenter owns the card, its contact flash and its sound.
+    // The existing flight remains available while the 3D layer is starting.
+    if (root.ZZStage?.present?.(active.event, source, target, layer, active.started, active.duration)) return;
     if (e.type === "attack") {
       // Declaration precedes Flash/blocking. Only resolved damage owns a hit.
       fly(board.querySelector(".board-attack:not(.persistent) .board-attack-projectile"), source, target, Math.min(650, remaining));
@@ -701,7 +708,7 @@
 
   function pointerMove(event) {
     if (!fullMotion() || !hover.matches || app.classList.contains("bless-dragging") || event.buttons) { resetTilt(); return; }
-    const el = event.target.closest('.hand-fan.bottom .card[data-fx-face="up"], .catalog-art');
+    const el = event.target.closest('.hand-fan.bottom .card[data-fx-face="up"], .zz-live .arena .zone-cards > .card[data-fx-face="up"], .catalog-art');
     if (!el || el.closest(".modal-backdrop")) { resetTilt(); return; }
     if (tilt !== el) { resetTilt(); tilt = el; }
     cancelAnimationFrame(pointerFrame);

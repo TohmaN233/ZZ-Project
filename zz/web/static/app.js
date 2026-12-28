@@ -40,6 +40,7 @@ let selectedPlaymatProfileKey = "playerProfile";
 let activeMatchPayload = {};
 let settingsNotice = null;
 let deckEditor = {
+  environment: 4,
   id: null,
   name: "New Deck",
   recipe: {},
@@ -118,6 +119,7 @@ const ONLINE_SERVER_URL = "wss://zz.tgy233.top/multiplayer";
 const LAN_SERVER_URL = "ws://127.0.0.1:32145";
 let multiplayerUnsubscribe = null;
 let multiplayerUi = {
+  hostEnvironment: 4,
   mode: "online",
   status: "OFFLINE",
   url: ONLINE_SERVER_URL,
@@ -231,6 +233,11 @@ const UI_TEXT = {
     onlineServerUrl: "服务器地址",
     onlinePlayerName: "玩家名",
     onlineCreateRoom: "创建房间",
+    environment: "环境",
+    allCards: "全部卡牌",
+    legalEnvironments: "合法环境",
+    deckPool: "卡池范围",
+    outsideEnvironment: "超出环境",
     onlineJoinRoom: "加入房间",
     onlineRoomCode: "房间码",
     onlineReady: "准备",
@@ -312,6 +319,9 @@ const UI_TEXT = {
     duelScale: "对局卡片缩放",
     duelScaleNote: "卡片自动适应窗口；缩放以自适应大小为基准，受区域高度限制。",
     bgmSetting: "BGM",
+    voiceVolume: "角色语音",
+    forceAim: "攻击目标",
+    forceHit: "命中",
     deckBuilder: "卡组制作",
     deckLoadWarning: "以下卡组文件加载失败，请修正对应文件：",
     deckCopyTotal: "合计 {count} / {max}",
@@ -343,6 +353,12 @@ const UI_TEXT = {
     rulebook: "规则书",
     rulebookLoadFailed: "规则书读取失败",
     savedDecks: "保存的卡组",
+    featuredDecks: "精选卡组",
+    editDeckCopy: "复制编辑",
+    creditsTitle: "制作人员与致谢",
+    creditsLead: "项目开发与维护",
+    creditsThanks: "感谢 theFeri 提供高清卡垫，Valkyrie 提供英文文本。",
+    creditsNotice: "本作是非官方、非商业的粉丝项目。ZENONZARD 及联动作品的角色、模型、语音和美术素材归各自权利方所有。",
     newDeck: "新建",
     clearDeck: "清空卡组",
     startBattle: "进入对战",
@@ -522,6 +538,11 @@ const UI_TEXT = {
     onlineServerUrl: "サーバー URL",
     onlinePlayerName: "プレイヤー名",
     onlineCreateRoom: "ルーム作成",
+    environment: "環境",
+    allCards: "全カード",
+    legalEnvironments: "使用可能環境",
+    deckPool: "カード範囲",
+    outsideEnvironment: "環境対象外",
     onlineJoinRoom: "ルーム参加",
     onlineRoomCode: "ルームコード",
     onlineReady: "準備完了",
@@ -615,6 +636,9 @@ const UI_TEXT = {
     duelScale: "対戦カードの拡大率",
     duelScaleNote: "カードはウィンドウに自動適応します。拡大率は領域の高さで制限されます。",
     bgmSetting: "BGM",
+    voiceVolume: "キャラボイス",
+    forceAim: "攻撃対象",
+    forceHit: "命中",
     deckBuilder: "デッキ作成",
     deckLoadWarning: "次のデッキファイルを読み込めません。該当ファイルを修正してください：",
     deckCopyTotal: "合計 {count} / {max}",
@@ -646,6 +670,12 @@ const UI_TEXT = {
     rulebook: "ルールブック",
     rulebookLoadFailed: "ルールブックを読み込めません",
     savedDecks: "保存したデッキ",
+    featuredDecks: "おすすめデッキ",
+    editDeckCopy: "コピーして編集",
+    creditsTitle: "クレジット",
+    creditsLead: "開発・保守",
+    creditsThanks: "高解像度のプレイマットを提供してくださった theFeri さんと、英語テキストを提供してくださった Valkyrie さんに感謝します。",
+    creditsNotice: "本作は非公式・非営利のファンプロジェクトです。ZENONZARD およびコラボ作品のキャラクター、モデル、音声、画像の権利は各権利者に帰属します。",
     newDeck: "新規",
     clearDeck: "デッキをクリア",
     startBattle: "対戦開始",
@@ -813,6 +843,11 @@ const UI_TEXT = {
     onlineServerUrl: "Server URL",
     onlinePlayerName: "Player Name",
     onlineCreateRoom: "Create Room",
+    environment: "Format",
+    allCards: "All cards",
+    legalEnvironments: "Legal formats",
+    deckPool: "Card pool",
+    outsideEnvironment: "Outside format",
     onlineJoinRoom: "Join Room",
     onlineRoomCode: "Room Code",
     onlineReady: "Ready",
@@ -894,6 +929,9 @@ const UI_TEXT = {
     duelScale: "Duel card scale",
     duelScaleNote: "Cards fit the window automatically. Scale is relative to that size and limited by the area's height.",
     bgmSetting: "BGM",
+    voiceVolume: "Character voices",
+    forceAim: "TARGET",
+    forceHit: "HIT",
     deckBuilder: "Deck Builder",
     deckLoadWarning: "These deck files could not be loaded. Correct the listed files:",
     deckCopyTotal: "Total {count} / {max}",
@@ -925,6 +963,12 @@ const UI_TEXT = {
     rulebook: "Rulebook",
     rulebookLoadFailed: "Could not load the rulebook",
     savedDecks: "Saved Decks",
+    featuredDecks: "Featured decks",
+    editDeckCopy: "Edit a copy",
+    creditsTitle: "Credits",
+    creditsLead: "Development and maintenance",
+    creditsThanks: "Thanks to theFeri for high-resolution playmats and Valkyrie for English text.",
+    creditsNotice: "This is an unofficial, noncommercial fan project. The characters, models, voices and artwork from ZENONZARD and its collaborations belong to their respective rights holders.",
     newDeck: "New",
     clearDeck: "Clear deck",
     startBattle: "Start Duel",
@@ -1337,6 +1381,7 @@ const LOG_EVENT_LABELS = {
 
 function createEmptyDeckEditor() {
   return {
+    environment: 4,
     id: null,
     name: "New Deck",
     recipe: {},
@@ -1834,6 +1879,7 @@ async function loadCatalog() {
   const payload = await ZZApi.request("/api/catalog");
   if (payload.ok) {
     catalog = payload;
+    globalThis.ZZWardrobe?.configure(payload);
     if (multiplayerUi.view) hydrateMultiplayerViewAssets(multiplayerUi.view);
   }
   render();
@@ -1918,6 +1964,7 @@ function deckRecipeWithinCopyLimits(recipe = {}) {
 function canAddDeckCard(cardId) {
   const card = cardById(cardId);
   if (card && card.deckBuildable === false) return false;
+  if (card?.minEnvironment > deckEditor.environment) return false;
   const count = deckCardCopyCount(cardId);
   if (deckTotal() >= 40) return false;
   if (count >= deckCardMaxCopies(cardId)) return false;
@@ -1934,6 +1981,7 @@ function forceById(forceId) {
 
 function normalizeProfile(profile = {}) {
   return {
+    ...(profile?.outfitId ? {outfitId: profile.outfitId} : {}),
     codemanId: profile && profile.codemanId ? String(profile.codemanId) : null,
     playmatId: profile && profile.playmatId ? String(profile.playmatId) : null,
   };
@@ -2073,7 +2121,7 @@ function hydrateMultiplayerViewAssets(view) {
   Object.values(view.players || {}).forEach((player) => {
     (player.forces || []).forEach(fillForceUrls);
     const profile = player.profile || {};
-    const codeman = characterById(profile.codemanId);
+    const codeman = characterById(profileCharacterId(profile));
     const playmat = playmatById(profile.playmatId);
     profile.codeman = codeman || null;
     profile.playmatUrl = playmat ? playmat.assetUrl : null;
@@ -2333,8 +2381,16 @@ function characterById(characterId) {
   return characters().find((character) => character.id === characterId) || null;
 }
 
+// A guest's appearance is shared with other players. It must not select
+// a trained AI or write to the default pilot's training history.
+function profileCharacterId(profile) {
+  return profile.codemanId || (profile.outfitId &&
+    characters().find(character=>character.appearanceModel===profile.outfitId)?.id) || null;
+}
+
 function selectedPlayerCodeman() {
   const profile = normalizeProfile(settings.playerProfile);
+  if (!profile.codemanId && profileCharacterId(profile)) return null;
   return characterById(profile.codemanId) || characters()[0] || null;
 }
 
@@ -2368,11 +2424,14 @@ function devModeEnabled() {
 
 function updateCodemanProfile(profileKey, codemanId) {
   if (!["playerProfile", "opponentProfile"].includes(profileKey)) return;
+  const appearanceModel = characterById(codemanId)?.appearanceModel;
   settings = {
     ...settings,
     [profileKey]: {
-      ...normalizeProfile(settings[profileKey]),
-      codemanId: codemanId || null,
+      playmatId: settings[profileKey]?.playmatId || null,
+      ...(appearanceModel
+        ? {codemanId: null, outfitId: appearanceModel}
+        : {codemanId: codemanId || null}),
     },
   };
   render();
@@ -3085,12 +3144,16 @@ function closeCodemanReplayView() {
   showHome();
 }
 
+function featuredDeckName(deck) {
+  return localizedName(cardById(deck.featuredCardId), deck.name);
+}
+
 function launchDeckEntries() {
   return [
     ...((catalog.defaultDecks || []).map((deck) => ({
       key: `template:${deck.id}`,
-      source: "Template",
-      deck,
+      source: t("featuredDecks"),
+      deck: { ...deck, name: featuredDeckName(deck) },
     }))),
     ...(savedDecks || []).map((deck) => ({
       key: `saved:${deck.id}`,
@@ -3204,6 +3267,7 @@ function setDeckFilter(groupId, value) {
 }
 
 function resetDeckFilters() {
+  deckEditor.environment = 4;
   deckEditor.filters = {};
   render();
 }
@@ -3214,6 +3278,7 @@ function loadDeckIntoEditor(deck) {
     name: deck.name || "New Deck",
     recipe: { ...(deck.recipe || {}) },
     selectedForceIds: [...(deck.forces || [])],
+    environment: deckEditor.environment,
     search: deckEditor.search || "",
     filters: { ...(deckEditor.filters || {}) },
   };
@@ -3462,7 +3527,7 @@ async function connectOnlineServer() {
 
 function createOnlineRoom() {
   const displayName = persistOnlineDisplayName();
-  return runMultiplayerCommand("createRoom", { displayName });
+  return runMultiplayerCommand("createRoom", { displayName, environment: multiplayerUi.hostEnvironment });
 }
 
 function joinOnlineRoom() {
@@ -3474,7 +3539,7 @@ function joinOnlineRoom() {
 
 function submitOnlineDeck() {
   const entry = selectedPlayerDeckEntry();
-  if (!entry || !entry.deck) return null;
+  if (!entry?.deck || outsideRoomPool(entry.deck).length) return null;
   return runMultiplayerCommand("selectDeck", {
     deck: { ...(entry.deck.recipe || {}) },
     forces: [...(entry.deck.forces || [])],
@@ -4029,7 +4094,12 @@ async function requestAiAdvice() {
   render();
   try {
     const payload = await ZZApi.request("/api/advice", {});
+    if (activePrompt() !== prompt || appView !== "duel" || replayReadonlyMode) return;
     aiAdvice = payload.advice || null;
+    if (payload.ok && globalThis.ZZVoice) {
+      const cue = ZZVoice.suggestion(prompt, aiAdvice, iid => findCardByIid(iid)?.type);
+      if (cue) ZZVoice.speak(voicePilotId(prompt.playerSide), cue);
+    }
     if (!payload.ok) {
       aiAdviceError = (payload.error && (payload.error.message || payload.error.code)) || "AI advice unavailable.";
     }
@@ -5052,8 +5122,11 @@ function refreshBoardAttackVectors(layer, anchorPoints) {
   const attacks = layer.querySelectorAll(".board-attack[data-from-anchor][data-to-anchor]");
   attacks.forEach((attack) => {
     const from = anchorPoints.get(attack.getAttribute("data-from-anchor"));
-    const to = anchorPoints.get(attack.getAttribute("data-to-anchor"));
-    if (!from || !to) return;
+    const target = anchorPoints.get(attack.getAttribute("data-to-anchor"));
+    if (!from || !target) return;
+    // The arrowhead meets the edge of the Force, leaving its name and HP clear.
+    const to = attack.classList.contains("target-force") && target.edge != null
+      ? {x: target.edge, y: target.y} : target;
     const dx = to.x - from.x;
     const dy = to.y - from.y;
     attack.style.setProperty("--from-x", `${Math.round(from.x)}px`);
@@ -5079,7 +5152,9 @@ function refreshBoardAnimationAnchors() {
       if (!rect.width && !rect.height) return;
       const x = rect.left - layerRect.left + rect.width / 2;
       const y = rect.top - layerRect.top + rect.height / 2;
-      anchorPoints.set(key, { x, y });
+      const edge = element.hasAttribute("data-force-threat") && document.body.classList.contains("zz-live")
+        ? rect.left - layerRect.left - 5 : null;
+      anchorPoints.set(key, { x, y, edge });
       layer.style.setProperty(`--anchor-${varName}-x`, `${Math.round(x)}px`);
       layer.style.setProperty(`--anchor-${varName}-y`, `${Math.round(y)}px`);
       layer.style.setProperty(`--anchor-${varName}-w`, `${Math.round(rect.width)}px`);
@@ -5128,6 +5203,19 @@ function setAppHtml(html) {
     app.innerHTML = content;
     duelLayoutObserver = DuelLayout.observe(app, settings.duelScale, queueBoardAnimationAnchorRefresh);
   }
+  if (globalThis.ZZStage) {
+    try {
+      const thinking = liveDuel && !activeAnimationEvent
+        ? globalThis.ZZStage.thinkingSide(state, activePrompt(), aiAdviceLoading, aiAdvice)
+        : null;
+      globalThis.ZZStage.sync(app, liveDuel, activeAnimationEvent, thinking, settings.reducedMotion,
+        state?.pendingAttack, pendingVisualState?.state?.logEvents || state?.logEvents);
+    } catch (error) {
+      console.warn("[Duel] Character display unavailable", error);
+      globalThis.ZZStage.reset();
+    }
+  }
+  syncBattleVoice(liveDuel);
   hydrateHomeThemeVideo();
   syncHomeThemeIdle();
   // Status cues and their optional native particles both start in this render.
@@ -5884,6 +5972,19 @@ function renderCard(card, size = "") {
   `;
 }
 
+// A Force ID can occur on both sides. Lock the marker to its owner as well.
+function forceThreat(force) {
+  const e = activeAnimationEvent;
+  if (e?.type === "block") return "";
+  if (e?.type === "damage") {
+    return e.targetKind === "force" && e.amount > 0 && e.side === force.ownerSide &&
+      e.forceId === force.id ? "hit" : "";
+  }
+  const attack = e?.type === "attack" ? e : state?.pendingAttack;
+  return attack?.targetKind === "force" && attack.targetSide === force.ownerSide &&
+    attack.targetForceId === force.id ? "aim" : "";
+}
+
 function renderForce(force) {
   const option = optionForForce(force);
   const legal = option ? " legal" : "";
@@ -5891,6 +5992,9 @@ function renderForce(force) {
   const rested = force.rested ? " rested" : "";
   const key = forceKey(force);
   const title = forceTitle(force);
+  const shortName = title.match(/["“「『]([^"”」』]+)["”」』]/)?.[1] || title.split(" - ")[0];
+  const threat = forceThreat(force);
+  const marker = threat ? t(threat === "hit" ? "forceHit" : "forceAim") : "";
   const actionLabel = option && option.kind === "effect_target" ? t("selectAsEffectTarget") : t("attack");
   const forceAssetUrl = localizedForceAssetUrl(force);
   const art = forceAssetUrl
@@ -5899,9 +6003,11 @@ function renderForce(force) {
   const forceAnchor = boardForceAnchorAttr(force);
   return `
     <div class="force${legal}${destroyed}${rested}" role="button" tabindex="0"
+         ${threat ? `data-force-threat="${threat}" aria-label="${esc(marker)} · ${esc(title)}"` : ""}
          data-force-key="${esc(key)}" data-board-anchor="${esc(boardAnchorKey(force.ownerSide, "force"))}" ${forceAnchor} title="${esc(title)}">
       ${art}
-      <div class="force-name">${esc(title)}</div>
+      <div class="force-name">${esc(shortName)}</div>
+      ${threat ? `<span class="force-lock" aria-hidden="true">${esc(marker)}</span>` : ""}
       <div class="force-life">${force.destroyed ? "X" : esc(force.life)}</div>
       ${option ? `
         <div class="force-hover-actions">
@@ -6105,8 +6211,17 @@ function renderCodemanHalfbody(codeman, className, fallback = "P") {
   return `<span>${esc(fallback)}</span>`;
 }
 
+function duelPilot(player, top) {
+  // The 3D cast is visual only. Keep the profile used for AI and multiplayer intact.
+  const profile = player.profile?.codeman;
+  if (!globalThis.ZZStage || replayReadonlyMode || appView !== "duel") return profile;
+  const wardrobe=globalThis.ZZWardrobe;
+  if (wardrobe) return wardrobe.photo(wardrobe.resolve(player.profile,top)) || profile;
+  return profile || characterById(top ? "codeman_16_rowill_devira_lewill_devira" : "codeman_09_charlotte_seems");
+}
+
 function renderPilotIdentity(player, top = false) {
-  const codeman = player.profile && player.profile.codeman;
+  const codeman = duelPilot(player, top);
   if (!codeman) return renderAvatar(player, top);
   const option = optionForPlayer(player);
   const click = ` role="button" tabindex="0" data-player-side="${esc(player.side)}" data-board-anchor="${esc(boardAnchorKey(player.side, "player"))}"${option ? ` data-option="${esc(option.id)}"` : ""}`;
@@ -6118,6 +6233,7 @@ function renderPilotIdentity(player, top = false) {
   return `
     <div class="pilot-codeman-panel ${top ? "top" : "bottom"}"${click}
          data-codeman-id="${esc(codeman.id || "")}"
+         ${globalThis.ZZWardrobe ? `data-pilot-model="${esc(codeman.model || "")}"` : ""}
          style="--pilot-accent:${esc(codeman.color || "#32d5c8")}">
       ${adviceButton}
       <div class="pilot-codeman-stage" data-player-detail="${esc(player.side)}">
@@ -6126,7 +6242,8 @@ function renderPilotIdentity(player, top = false) {
       <div class="pilot-codeman-copy">
         <strong>${esc(characterTitle(codeman))}</strong>
       </div>
-      <div class="pilot-status-badge pilot-life-badge">
+      <div class="pilot-status-badge pilot-life-badge" style="--hp:${Math.max(0, Math.min(100, player.life / lifeMax(player) * 100))}%">
+        <small>${esc(player.name)}</small>
         ${onlineTurnOrderBadge(player)}
         <span>${esc(t("life"))} ${esc(player.life)}/${esc(lifeMax(player))}</span>
       </div>
@@ -6180,6 +6297,8 @@ function adviceUnavailableText(aiAdvice) {
 
 function localizedAdviceReason(advice) {
   if (!advice || !advice.available) return adviceUnavailableText(advice);
+  if (advice.automatic) return localizedAdviceOptionLabel(advice);
+  if (advice.difficulty === "deep") return "High · " + localizedAdviceOptionLabel(advice);
   const ranked = advice.alternatives || [];
   if (ranked.length < 2) return t("aiAdviceBest");
   const gap = Number(ranked[0].score || 0) - Number(ranked[1].score || 0);
@@ -6191,6 +6310,10 @@ function localizedAdviceReason(advice) {
 function localizedAdviceOptionLabel(advice, prompt = activePrompt()) {
   const option = prompt && (prompt.options || []).find((item) => item.id === advice.optionId);
   if (!option) return advice.label || "";
+  if (advice.redrawIids?.length && prompt.kind === "mulligan") {
+    const cards = advice.redrawIids.map(findCardByIid).filter(Boolean).map(card => cardTitle(card));
+    if (cards.length) return promptOptionLabel(option) + " " + cards.join(" / ");
+  }
   const cardIid = option.iid ?? option.cardIid ?? option.attacker_iid;
   const card = cardIid != null ? findCardByIid(cardIid) : null;
   if (card && isCardActionOption(option)) {
@@ -6784,6 +6907,12 @@ function arenaPlaymatStyle(human, opponent) {
   const humanUrl = human && human.profile && human.profile.playmatUrl;
   const opponentUrl = opponent && opponent.profile && opponent.profile.playmatUrl;
   const rules = [];
+  if (globalThis.ZZStage && !replayReadonlyMode && appView === "duel") {
+    const underlay = (id) => playmatById(id)?.assetUrl;
+    const lower = underlay("playmat_illust_767369"), upper = underlay("playmat_illust_767357");
+    if (!humanUrl && lower) rules.push(`--human-playmat:url(${cssUrl(lower)})`);
+    if (!opponentUrl && upper) rules.push(`--opponent-playmat:url(${cssUrl(upper)})`);
+  }
   if (humanUrl) rules.push(`--human-playmat:url(${cssUrl(humanUrl)})`);
   if (opponentUrl) rules.push(`--opponent-playmat:url(${cssUrl(opponentUrl)})`);
   return rules.join(";");
@@ -7225,7 +7354,8 @@ function renderPlayerDetail() {
   if (!player) return "";
   const title = esc(player.name || player.side || "Player");
   const codeman = player.profile && player.profile.codeman;
-  const artUrl = codeman && (codeman.portraitUrl || codeman.assetUrl || codeman.thumbnailUrl);
+  const pilot = duelPilot(player, player.side !== state.players.human.side) || codeman;
+  const artUrl = pilot && (pilot.portraitUrl || pilot.assetUrl || pilot.thumbnailUrl);
   const art = artUrl
     ? `<img src="${esc(artUrl)}" alt="${title}">`
     : `<div class="card-detail-fallback">${title}</div>`;
@@ -7796,6 +7926,18 @@ function renderSavedDeckManager() {
           <h2>${esc(t("savedDecks"))}</h2>
           <button data-new-deck>${esc(t("newDeck"))}</button>
         </div>
+        <details class="featured-decks">
+          <summary>${esc(t("featuredDecks"))} · ${catalog.defaultDecks.length}</summary>
+          <div class="deck-launch-grid deck-manager-grid">
+            ${catalog.defaultDecks.map((deck) => `
+              <article class="saved-deck-card">
+                <strong>${esc(featuredDeckName(deck))}</strong>
+                <div class="saved-deck-forces">${deck.forces.map((id) => `<span>${esc(forceTitle(forceById(id) || { id }))}</span>`).join("")}</div>
+                <button data-edit-template="${esc(deck.id)}">${esc(t("editDeckCopy"))}</button>
+              </article>
+            `).join("")}
+          </div>
+        </details>
         <div class="deck-launch-grid deck-manager-grid">
           ${savedDecks.length ? savedDecks.map((deck) => `
             <article class="saved-deck-card">
@@ -7848,21 +7990,57 @@ function renderGameLobby(error = null) {
   `;
 }
 
+const ENVIRONMENTS = [1, 2, 3, 4];
+
+function environmentLabel(level, compact = false) {
+  const cutoffs = compact ? ["PC:02R", "EVOLVE", "EX:04"] : ["PC:02R DIVINE", "PC:03 EVOLVE", "EX:04 KAMEN RIDER"];
+  const cutoff = cutoffs[level - 1] ?? t("allCards");
+  return `${level} · ${cutoff}`;
+}
+
+function renderEnvironmentSelect(editor = false) {
+  const value = editor ? deckEditor.environment : multiplayerUi.hostEnvironment;
+  return `
+    <label class="${editor ? "deck-filter" : "online-field"} environment-select">
+      <span>${esc(t("environment"))}</span>
+      <select ${editor ? "data-deck-environment" : "data-room-environment"}>
+        ${ENVIRONMENTS.map((level) => `
+          <option value="${level}" ${level === value ? "selected" : ""}>${esc(environmentLabel(level, editor))}</option>
+        `).join("")}
+      </select>
+    </label>
+  `;
+}
+
+function outsideRoomPool(deck) {
+  const level = multiplayerUi.room?.environment ?? 4;
+  return Object.keys(deck.recipe).filter((id) => (cardById(id)?.minEnvironment ?? 4) > level);
+}
+
 function renderOnlineDeckPicker() {
   const entries = launchDeckEntries();
   const selected = selectedPlayerDeckEntry();
+  const excluded = entries.map((entry) => outsideRoomPool(entry.deck));
   if (!entries.length) return `<div class="empty">${esc(t("empty"))}</div>`;
   return `
     <label class="online-field online-deck-field">
       <span>${esc(t("onlineSelectDeck"))}</span>
       <select data-player-deck>
-        ${entries.map((entry) => `
-          <option value="${esc(entry.key)}" ${selected && selected.key === entry.key ? "selected" : ""}>
-            ${esc(entry.deck.name)} · ${esc(entry.source)}
+        ${entries.map((entry, index) => `
+          <option value="${esc(entry.key)}" ${selected?.key === entry.key ? "selected" : ""} ${excluded[index].length ? "disabled" : ""}>
+            ${esc(entry.deck.name)} · ${esc(excluded[index].length ? t("outsideEnvironment") : entry.source)}
           </option>
         `).join("")}
       </select>
     </label>
+    ${excluded.some((ids) => ids.length) ? `
+      <details class="online-excluded">
+        <summary>${esc(t("outsideEnvironment"))} · ${excluded.filter((ids) => ids.length).length}</summary>
+        ${excluded.map((ids, index) => ids.length ? `
+          <div><strong>${esc(entries[index].deck.name)}</strong> · ${ids.map((id) => esc(localizedName(cardById(id), id))).join(" / ")}</div>
+        ` : "").join("")}
+      </details>
+    ` : ""}
   `;
 }
 
@@ -7917,6 +8095,8 @@ function renderOnlineRoom() {
   const room = multiplayerUi.room;
   if (!room) return "";
   const player = currentOnlineRoomPlayer();
+  const selected = selectedPlayerDeckEntry();
+  const canSubmit = selected && !player?.ready && !outsideRoomPool(selected.deck).length;
   const canEditLoadout = ["WAITING_FOR_PLAYERS", "READY_CHECK"].includes(room.status)
     && !["OFFLINE", "ERROR", "RECONNECTING"].includes(multiplayerUi.status);
   return `
@@ -7925,6 +8105,7 @@ function renderOnlineRoom() {
         <div>
           <span>${esc(t("onlineRoomCode"))}</span>
           <h2>${esc(room.roomCode || "-")}</h2>
+          <strong class="room-environment">${esc(t("environment"))} ${esc(environmentLabel(room.environment ?? 4))}</strong>
         </div>
         <strong class="online-status-value">${esc(room.status || multiplayerUi.status)}</strong>
       </div>
@@ -7941,7 +8122,7 @@ function renderOnlineRoom() {
       ${canEditLoadout ? `
         <div class="online-room-actions">
           ${renderOnlineDeckPicker()}
-          <button data-online-select-deck>${esc(t("onlineSelectDeck"))}</button>
+          <button data-online-select-deck ${canSubmit ? "" : "disabled"}>${esc(t("onlineSelectDeck"))}</button>
           <button class="primary" data-online-ready ${player && player.deckSelected && room.status === "READY_CHECK" ? "" : "disabled"}>
             ${esc(player && player.ready ? t("onlineCancelReady") : t("onlineReady"))}
           </button>
@@ -7963,6 +8144,7 @@ function renderLanControls() {
         <span>${esc(t("lanServerName"))}</span>
         <input data-lan-server-name value="ZZ LAN Room" maxlength="40" ${hosting ? "disabled" : ""}>
       </label>
+      ${!hosting && multiplayerUi.status === "OFFLINE" ? renderEnvironmentSelect() : ""}
       ${hosting
         ? `<button data-lan-stop ${multiplayerUi.room ? "disabled" : ""}>${esc(t("lanStopHost"))}</button>`
         : `<button class="primary" data-lan-host ${multiplayerUi.status === "OFFLINE" ? "" : "disabled"}>${esc(t("lanHost"))}</button>`}
@@ -8035,6 +8217,7 @@ function renderOnlineGamePage(error = null) {
           ${canRetryRecovery ? `<div class="online-status-line"><span>${esc(t("onlineRecoveryRoom"))}</span><strong>${esc(recoveryRoomCode)}</strong></div>` : ""}
           ${connected && !multiplayerUi.room ? `
             <div class="online-room-entry">
+              ${renderEnvironmentSelect()}
               <button class="primary" data-online-create>${esc(t("onlineCreateRoom"))}</button>
               <label class="online-field">
                 <span>${esc(t("onlineRoomCode"))}</span>
@@ -8058,14 +8241,16 @@ function renderOnlineGamePage(error = null) {
 
 function renderOnlinePlayerProfile() {
   const profile = normalizeProfile(settings.playerProfile);
+  const selectedId = profileCharacterId(profile);
+  const appearance = globalThis.ZZWardrobe?.resolve(profile);
   return `
     <div class="online-connect-grid">
       <label class="online-field">
         <span>${esc(t("playerCodeman"))}</span>
         <select data-profile-codeman="playerProfile">
-          <option value="" ${profile.codemanId ? "" : "selected"}>${esc(t("originalAvatar"))}</option>
+          <option value="" ${selectedId ? "" : "selected"}>${esc(t("originalAvatar"))}${appearance && !selectedId ? " · "+esc(characterTitle(appearance.pilot)) : ""}</option>
           ${characters().map((character) => `
-            <option value="${esc(character.id)}" ${character.id === profile.codemanId ? "selected" : ""}>${esc(characterTitle(character))}</option>
+            <option value="${esc(character.id)}" ${character.id === selectedId ? "selected" : ""}>${esc(characterTitle(character))}</option>
           `).join("")}
         </select>
       </label>
@@ -8078,6 +8263,7 @@ function renderOnlinePlayerProfile() {
           `).join("")}
         </select>
       </label>
+      ${globalThis.ZZWardrobe?.button("playerProfile",appearance) || ""}
     </div>
   `;
 }
@@ -8154,6 +8340,11 @@ function renderSettingsPage(error = null) {
             <h2>${esc(t("basicSettings"))}</h2>
             ${renderLanguageSwitch()}
             ${renderBgmTrackPicker()}
+            <label class="settings-row voice-control">
+              <span>${esc(t("voiceVolume"))}</span>
+              <input type="range" min="0" max="100" step="1" data-voice-volume value="${globalThis.ZZVoice?.volume ?? 78}">
+              <output>${globalThis.ZZVoice?.volume ?? 78}%</output>
+            </label>
             <label class="settings-row">
               <span>${esc(t("duelScale"))}</span>
               <select data-duel-scale>
@@ -8189,6 +8380,13 @@ function renderSettingsPage(error = null) {
               `}
           </article>
         </div>
+        <details class="game-credits">
+          <summary>${esc(t("creditsTitle"))} · ZZ V1.0</summary>
+          <p>${esc(t("creditsLead"))} · <strong>TohmaN233</strong></p>
+          <p>${esc(t("creditsThanks"))}</p>
+          <p>Three.js / GLTFLoader · Effekseer · Electron · 7-Zip · ygo-agent</p>
+          <p>${esc(t("creditsNotice"))}</p>
+        </details>
       </section>
     </main>
   `;
@@ -8225,7 +8423,10 @@ function renderProfileSetup() {
 
 function renderCodemanPicker(profileKey, label) {
   const profile = normalizeProfile(settings[profileKey]);
-  const selected = characterById(profile.codemanId);
+  const selectedId = profileCharacterId(profile);
+  const wardrobe=globalThis.ZZWardrobe;
+  const look=wardrobe?.resolve(profile,profileKey==="opponentProfile");
+  const selected = wardrobe?.photo(look) || characterById(selectedId);
   const art = selected && (selected.portraitUrl || selected.assetUrl || selected.thumbnailUrl);
   const fallback = profileKey === "playerProfile" ? "P" : "O";
   return `
@@ -8240,9 +8441,9 @@ function renderCodemanPicker(profileKey, label) {
         <label>
           <span>${esc(label)}</span>
           <select data-profile-codeman="${esc(profileKey)}">
-            <option value="" ${selected ? "" : "selected"}>${esc(t("originalAvatar"))}</option>
+            <option value="" ${selectedId ? "" : "selected"}>${esc(t("originalAvatar"))}${!selectedId && look ? " · "+esc(characterTitle(selected)) : ""}</option>
             ${characters().map((character) => `
-              <option value="${esc(character.id)}" ${character.id === profile.codemanId ? "selected" : ""}>
+              <option value="${esc(character.id)}" ${character.id === selectedId ? "selected" : ""}>
                 ${esc(characterTitle(character))}
               </option>
             `).join("")}
@@ -8252,6 +8453,7 @@ function renderCodemanPicker(profileKey, label) {
           <strong>${esc(selected ? characterTitle(selected) : t("originalAvatar"))}</strong>
           <span>${esc(selected ? (characterCatchphrase(selected) || characterTitle(selected)) : (profileKey === "playerProfile" ? t("player") : t("opponent")))}</span>
         </div>
+        ${wardrobe?.button(profileKey,look) || ""}
         ${renderPlaymatPicker(profileKey, profileKey === "playerProfile" ? t("playerPlaymat") : t("opponentPlaymat"))}
       </div>
     </article>
@@ -8674,9 +8876,10 @@ function renderOpponentDeckPicker() {
 function renderOfficialFilterControls() {
   const groups = filterGroups();
   if (!groups.length) return "";
-  const activeCount = activeOfficialFilters().length;
+  const activeCount = activeOfficialFilters().length + Number(deckEditor.environment !== 4);
   return `
     <div class="deck-filter-grid">
+      ${renderEnvironmentSelect(true)}
       ${groups.map((group) => `
         <label class="deck-filter">
           <span>${esc(localizedCatalogLabel(group, group.id))}</span>
@@ -8699,6 +8902,7 @@ function filteredDeckCatalogCards() {
   const search = deckEditor.search.trim().toLowerCase();
   return catalog.cards.filter((card) => {
     return card.deckBuildable !== false &&
+      (card.minEnvironment ?? 4) <= deckEditor.environment &&
       cardMatchesOfficialFilters(card) &&
       cardMatchesSearch(card, search);
   });
@@ -8716,6 +8920,18 @@ function renderDeckLoadWarnings() {
     <p>${esc(t("deckLoadWarning"))}</p>
     ${savedDeckWarnings.map((warning) => `<p>${esc(warning.file)}: ${esc(warning.message)}</p>`).join("")}
   </div>`;
+}
+
+function renderDeckEnvironments(valid) {
+  const minimum = Math.max(1, ...Object.keys(deckEditor.recipe).map((id) => cardById(id)?.minEnvironment ?? 4));
+  return `
+    <div class="deck-environments" aria-live="polite">
+      <span>${esc(t(valid ? "legalEnvironments" : "deckPool"))}</span>
+      ${ENVIRONMENTS.filter((level) => level >= minimum).map((level) => `
+        <span class="pool-level" title="${esc(environmentLabel(level))}">${level}</span>
+      `).join("")}
+    </div>
+  `;
 }
 
 function renderDeckBuilder(error = null) {
@@ -8743,6 +8959,7 @@ function renderDeckBuilder(error = null) {
           <span>${esc(deckReadyText)}</span>
           <span>${esc(t("force"))} ${esc(deckEditor.selectedForceIds.length)} / 2</span>
         </div>
+        ${renderDeckEnvironments(valid)}
         <button class="deck-ai-complete" data-ai-complete-deck ${aiCompleteReady && !deckCompletionLoading ? "" : "disabled"}>
           ${esc(deckCompletionLoading ? t("loading") : t("aiCompleteDeck"))}
         </button>
@@ -8775,7 +8992,7 @@ function renderDeckBuilder(error = null) {
                   <button class="deck-row-art" data-catalog-detail="${esc(cardId)}" aria-label="${esc(card ? localizedName(card, cardId) : cardId)}">
                     ${renderDeckRowArt(card, cardId)}
                   </button>
-                  <span class="deck-row-name">${esc(card ? localizedName(card, cardId) : cardId)}</span>
+                  <span class="deck-row-name">${(card?.minEnvironment ?? 4) > deckEditor.environment ? `<b class="out-of-pool">${esc(t("outsideEnvironment"))}</b> ` : ""}${esc(card ? localizedName(card, cardId) : cardId)}</span>
                   <strong>${esc(count)}</strong>
                   <button data-deck-remove="${esc(cardId)}">-</button>
                   <button data-deck-add="${esc(cardId)}" ${canAddDeckCard(cardId) ? "" : "disabled"}>+</button>
@@ -9067,14 +9284,38 @@ function battleSfxUrl(id) {
   return id ? `/audio/${encodeURIComponent(id)}` : null;
 }
 
-function playSampledBattleSfx(event) {
+function voicePilotId(side) {
+  const player = findPlayerBySide(side);
+  if (!player) return null;
+  return duelPilot(player, player === state.players.opponent)?.id || player.profile?.codemanId;
+}
+
+function syncBattleVoice(live) {
+  const voice = globalThis.ZZVoice;
+  if (!voice) return;
+  if (!live || replayReadonlyMode) return voice.reset();
+  const prompt = activePrompt();
+  const localSide = state.humanSide || state.players.human?.side;
+  const waiting = prompt && prompt.playerSide === localSide &&
+    (state.mode === "human-vs-ai" || isOnlineDuel()) &&
+    !state.gameOver && !hasBlockingAutoVisuals() &&
+    !rulebookModalOpen && !logModalOpen && !battleDebugOpen;
+  if (waiting) voice.waitForPlayer(prompt.playerSide + ":" + prompt.id, voicePilotId(prompt.playerSide), aiAdviceLoading);
+  else voice.waitForPlayer(null, null);
+}
+
+function playSampledBattleSfx(event, onContact) {
   const id = battleSfxId(event);
   const url = battleSfxUrl(id);
   if (!url || typeof Audio !== "function") return false;
   try {
     const audio = new Audio(url);
     audio.volume = battleSfxVolume(event, id);
-    audio.play().catch(() => {});
+    const play = () => {
+      audio.play().catch(() => {});
+      onContact?.();
+    };
+    if (!globalThis.ZZStage?.timeSound?.(event, play)) play();
     return true;
   } catch (_) {
     return false;
@@ -9083,10 +9324,20 @@ function playSampledBattleSfx(event) {
 
 function playBattleSfx(event) {
   if (!event || event.type === "status_applied") return;
-  playSampledBattleSfx(event);
+  const voice = globalThis.ZZVoice;
+  const reaction = voice && appView === "duel" && !replayReadonlyMode && !document.hidden
+    ? voice.reaction(event) : null;
+  const speaker = reaction && voicePilotId(reaction[0]);
+  const speak = speaker ? () => voice.speak(speaker, reaction[1]) : null;
+  // Use the existing contact callback for damage, including reduced motion.
+  const onContact = event.type === "damage" ? speak : null;
+  if (speak && !onContact) speak();
+  if (!playSampledBattleSfx(event, onContact)) onContact?.();
 }
 
 function clearDuelUiState() {
+  globalThis.ZZVoice?.reset();
+  globalThis.ZZStage?.reset();
   if (globalThis.ZZFx) globalThis.ZZFx.onEventEnd(null);
   appView = "duel";
   selectedCardIid = null;
@@ -9586,6 +9837,15 @@ app.addEventListener("dblclick", (event) => {
 });
 
 app.addEventListener("click", async (event) => {
+  const fitKey = event.target.closest("[data-fit]")?.dataset.fit;
+  if (fitKey && globalThis.ZZWardrobe) {
+    globalThis.ZZWardrobe.open(fitKey,settings[fitKey],profile=>{
+      settings={...settings,[fitKey]:profile};
+      render();
+      saveSettings();
+    });
+    return;
+  }
   if (Date.now() < suppressCardDetailUntil && event.target.closest("[data-card-iid]")) {
     event.preventDefault();
     return;
@@ -9956,7 +10216,7 @@ app.addEventListener("click", async (event) => {
   const editTemplate = event.target.closest("[data-edit-template]");
   if (editTemplate) {
     const deck = catalog.defaultDecks.find((item) => item.id === editTemplate.dataset.editTemplate);
-    if (deck) startDeckBuilder({ ...deck, id: null, name: `${deck.name} Copy` });
+    if (deck) startDeckBuilder({ ...deck, id: null, name: featuredDeckName(deck) });
     return;
   }
   const startSaved = event.target.closest("[data-start-saved]");
@@ -10179,6 +10439,11 @@ app.addEventListener("click", async (event) => {
 });
 
 app.addEventListener("input", (event) => {
+  if (event.target.matches("[data-voice-volume]")) {
+    globalThis.ZZVoice?.setVolume(event.target.value);
+    event.target.nextElementSibling.textContent = event.target.value + "%";
+    return;
+  }
   const onlineName = event.target.closest("[data-online-name]");
   if (onlineName) {
     persistOnlineDisplayName(onlineName.value);
@@ -10300,6 +10565,15 @@ app.addEventListener("change", (event) => {
   const opponentDeck = event.target.closest("[data-opponent-deck]");
   if (opponentDeck) {
     setOpponentDeckKey(opponentDeck.value);
+    return;
+  }
+  if (event.target.matches("[data-room-environment]")) {
+    multiplayerUi.hostEnvironment = Number(event.target.value);
+    return;
+  }
+  if (event.target.matches("[data-deck-environment]")) {
+    deckEditor.environment = Number(event.target.value);
+    render();
     return;
   }
   const playerDeck = event.target.closest("[data-player-deck]");

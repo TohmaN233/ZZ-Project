@@ -3,7 +3,7 @@
   "scenario_id": "green_06_02_02r_00_positive",
   "card_id": "green_06_02_02r_00",
   "scenario_kind": "positive",
-  "official_rule": "JP: 【常時】\nこのミニオンは相手の効果で手札やデッキに戻らな EN: Pierce\n[Passive]\nThis minion cannot be sent back to the\ndeck or return to your hand by your\nopponent's card effects.",
+  "official_rule": "JP: 貫通\n【常時】\nこのミニオンは相手の効果で手札やデッキに戻らない。 EN: Pierce\n[Passive]\nThis minion cannot be sent back to the\ndeck or return to your hand by your\nopponent's card effects.",
   "setup": [
     {
       "path": "/api/debug/setup",

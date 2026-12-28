@@ -8,9 +8,12 @@
     "magic": 6,
     "token_minion": 3
   },
-  "excluded_packs": [
-    "EX:04c HEROIC_MASQUERADE (_EX04c_)"
-  ],
+  "equivalent_prints": {
+    "pack_jp": "EX:04 HEROIC_MASQUERADE",
+    "pairs": "data/ex04_ex04c_equivalences.tsv",
+    "buildable_pairs": 65,
+    "token_pairs": 3
+  },
   "png_discrepancies_fixed": {
     "blue_00_00_EX04_00": "PNG missed Bless restriction header '加護：青＋「仮面」' and OCR-corrupted 'に変身' into 'こ変身'.",
     "blue_00_00_EX04_01": "PNG missed Bless restriction header '加護：「仮面」'.",
@@ -47,17 +50,10 @@
     },
     {
       "id": "ex04_div_double_driver_entry_state",
-      "topic": "ダブルドライバー从破壊時进入フィールド后的召唤酔い/入场事件",
-      "question": "「《付与能力》【破壊時】このカードをフィールドに出す。そうした場合、デッキ上から5枚破棄し、緑の仮面ミニオンに変身する。」在自身从Base入场后再变身时，换入的新緑仮面ミニオン继承的召唤酔い（summoning_sickness）是否为True（刚进场）及无合法目标留在场上时是否带召唤酔い？",
-      "implemented_default": "ダブルドライバー以非召喚の「フィールドに出す」主动入场（active，summoning_sickness=True，触发 ON_ENTER_FIELD、不触发 ON_SUMMON），再触发変身继承 rested=False 與 summoning_sickness=True（除非新卡拥有襲撃）。",
-      "impact": "仅当ダブルドライバー在自己回合被破坏并触发変身、且换入的緑仮面本回合是否能立刻アタックプレイヤー時有关。"
-    },
-    {
-      "id": "ex04_div_ooo_driver_after_already_morphed",
-      "topic": "オーズドライバー在玩家本回合已変身过时的アタック時处理",
-      "question": "「自分の移動権を1消費する。消費した場合、種族「仮面」を持つ青のミニオンに変身する。」若玩家本回合已使用过变身（且宿主没有摩托加护例外）但仍有移动权，攻击时是否仍须强制消耗1点移动权（随后因已用完变身次数而不变身）？",
-      "implemented_default": "严格按卡面文本先强制消耗1点移动权（「消費する。消費した場合、...」），随后变身检查发现无法再次变身则不换牌。",
-      "impact": "影响玩家本回合剩余移动权计数。"
+      "topic": "W 驱动器宿主回场后的召唤醉态",
+      "question": "宿主因赋予能力从 Trash 回场后是否有召唤醉态？",
+      "implemented_default": "宿主激活回场，触发 ON_ENTER_FIELD，不触发 ON_SUMMON。变身后继承宿主回场时的召唤醉态。",
+      "impact": "仅影响宿主或变身后的绿色仮面在回场当回合攻击玩家的条件。驱动器本身留在 Base。"
     }
   ],
   "cards": [

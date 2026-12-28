@@ -7,7 +7,8 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
-from zz.decks import validate_forces, validate_user_deck_recipe
+from zz.decks import card_min_environment, validate_forces, validate_user_deck_recipe
+from zz.web.profiles import outfit_fields
 
 
 class RoomStatus(str, Enum):
@@ -83,6 +84,7 @@ class Room:
         room_code: str,
         host_connection_id: str,
         host_name: str = "Host",
+        environment: int = 4,
         clock: Callable[[], float] = time.time,
         reconnect_token_factory: Callable[[], str] | None = None,
     ) -> None:
@@ -91,6 +93,9 @@ class Room:
         self._require_identifier(host_connection_id, "host_connection_id")
         self.room_id = room_id
         self.room_code = room_code
+        if type(environment) is not int or environment not in range(1, 5):
+            raise ValueError("environment must be an integer from 1 to 4")
+        self.environment = environment
         self.host_player_id = "player_1"
         self._clock = clock
         self._reconnect_token_factory = reconnect_token_factory or (
@@ -165,6 +170,9 @@ class Room:
         try:
             validated_deck = dict(deck_recipe)
             validate_user_deck_recipe(validated_deck)
+            for card_id in validated_deck:
+                if card_min_environment(card_id) > self.environment:
+                    raise ValueError(f"{card_id} is outside environment {self.environment}")
         except (TypeError, ValueError) as exc:
             raise RoomError("INVALID_DECK", str(exc)) from exc
         if isinstance(force_ids, (str, bytes)) or not isinstance(force_ids, Sequence):
@@ -179,6 +187,7 @@ class Room:
         player.profile = {
             "codemanId": (profile or {}).get("codemanId"),
             "playmatId": (profile or {}).get("playmatId"),
+            **outfit_fields((profile or {}).get("codemanId"), (profile or {}).get("outfitId")),
         }
         self._touch()
         return player
@@ -396,6 +405,7 @@ class Room:
         return {
             "roomId": self.room_id,
             "roomCode": self.room_code,
+            "environment": self.environment,
             "status": self.status.value,
             "hostPlayerId": self.host_player_id,
             "capacity": self.CAPACITY,

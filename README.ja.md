@@ -14,9 +14,9 @@
 
 ## インストール
 
-v0.9.0 では EX04 仮面ライダーの全68枚とバトル中の変身に対応しました。
+V1.0 では高難度 AI と対戦画面を刷新し、3D 着せ替え、キャラクターボイス、4 つの対戦環境と EX04 仮面ライダー全68枚を追加しました。
 
-[Windows インストーラー](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/ZZ-Project-v0.9.0-Windows-Setup.exe) · [Linux ポータブル版](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/ZZ-Project-v0.9.0-Linux.tar.gz) · [ソースパッケージ](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/ZZ-Project-v0.9.0-source.zip) · [対戦サーバー](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/ZZ-Multiplayer-v0.9.0.tar.gz) · [SHA256 チェックサム](https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/SHA256SUMS.txt)
+[Windows インストーラー](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.0/ZZ-Project-v1.0.0-Windows-Setup.exe) · [Linux ポータブル版](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.0/ZZ-Project-v1.0.0-Linux.tar.gz) · [ソースパッケージ](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.0/ZZ-Project-v1.0.0-source.zip) · [対戦サーバー](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.0/ZZ-Multiplayer-v1.0.0.tar.gz) · [SHA256 チェックサム](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.0/SHA256SUMS.txt)
 
 Windows ではインストーラー、Linux ではポータブル版、macOS のプレイヤーと開発者はソースパッケージを使用してください。詳しい手順は[インストールガイド](INSTALL.md)を参照してください。
 

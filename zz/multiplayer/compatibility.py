@@ -46,6 +46,7 @@ AUTHORITATIVE_DEFINITION_PATHS = tuple(sorted((
     "data/card_transformations.tsv",
     "data/cards_bilingual_v4.tsv",
     "data/ex02_ex02c_equivalences.tsv",
+    "data/ex04_ex04c_equivalences.tsv",
     "data/official_cardlist.tsv",
     "zz/basic.py",
     "zz/cards.py",

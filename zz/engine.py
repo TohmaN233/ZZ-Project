@@ -3013,37 +3013,6 @@ class Engine:
         self._resolve_triggers_if_idle()
         return chosen
 
-    def put_base_card_to_field(
-            self,
-            player: Player,
-            ci: CardInstance,
-            *,
-            rested: bool = False,
-            replace_field_iid: Optional[int] = None,
-    ) -> bool:
-        """Enter Field directly from Base via a card effect (distinct from Mana Move)."""
-        if ci not in player.base or ci.area is not AreaType.BASE:
-            return False
-        if ci.card.type is CardType.MANA_TOKEN or ci.card.is_token:
-            return False
-        if replace_field_iid is None:
-            replace_field_iid = self.select_field_replacement_iid(player)
-        replacement = self._field_replacement(player, replace_field_iid)
-        player.base.remove(ci)
-        if replacement is not None:
-            self._eject_field_card(player, replacement)
-        from zz.pc02 import on_base_mana_removed
-
-        on_base_mana_removed(self, player, ci, reason="enter_field")
-        ci.area = AreaType.FIELD
-        ci.rested = rested
-        ci.summoning_sickness = not keyword_rules.enters_without_summoning_sickness(ci)
-        player.field.append(ci)
-        self._record_zone_move(ci, AreaType.BASE, AreaType.FIELD)
-        self._emit_enter_field(player, ci)
-        self.triggers.resolve_all()
-        return True
-
     def lock_next_opponent_turn_movement(self, opponent: Player) -> None:
         opponent.flags.add("pending_next_turn:movement_locked")
 
@@ -4097,38 +4066,16 @@ class Engine:
                 self._emit_battle_win(attacker, blocker)
             elif blk_dest and not atk_dest:
                 self._emit_battle_win(blocker, attacker)
-            self._enter_effect_resolution()
-            # Both sources still have their battle identity here, even when
-            # the first destruction below resets a temporary color or owner.
-            visual_sources = (self._visual_source_card(attacker), self._visual_source_card(blocker))
-            try:
-                if atk_dest:
-                    self._destroy(
-                        blocker, source=attacker, operation="battle",
-                        battle_participants=(attacker, blocker),
-                        visual_source=visual_sources[0],
-                    )
-                if blk_dest:
-                    self._destroy(
-                        attacker, source=blocker, operation="battle",
-                        battle_participants=(attacker, blocker),
-                        visual_source=visual_sources[1],
-                    )
-            finally:
-                self._leave_effect_resolution()
+            self._resolve_battle_destructions(
+                attacker, blocker,
+                destroy_attacker=blk_dest or blocker_death_blow,
+                destroy_defender=atk_dest or attacker_death_blow,
+            )
             if penetrate_spill:
                 # Penetrate is won-battle damage, so Minotauros sees it as DP damage.
                 # The defeated blocker must already have left the Field.
                 self._apply_penetrate_spill_to_original_target(attacker, target, spill_damage)
             self.triggers.resolve_all()
-            self._apply_death_blow(
-                attacker,
-                blocker,
-                first_active=attacker_death_blow,
-                second_active=blocker_death_blow,
-                visual_sources=visual_sources,
-            )
-            self._destroy_maddoll_after_battle(attacker, blocker)
             return {
                 "attackerBp": attacker_bp,
                 "blockerBp": blocker_bp,
@@ -4141,24 +4088,17 @@ class Engine:
         else:
             # 4. Unblocked: damage to player/force = attacker.DP per rulebook p20
             if target.kind is AttackTargetKind.MINION:
-                # TBD: rulebook may forbid direct minion targeting; keep path using BP
-                # since unblocked-to-minion is modeled as a direct combat exchange.
                 ref = target.ref
-                visual_sources = (self._visual_source_card(attacker), self._visual_source_card(ref))
-                if self.effective_bp(attacker) >= self.effective_dp(ref):
-                    self._destroy(
-                        ref, source=attacker, operation="battle",
-                        battle_participants=(attacker, ref),
-                        visual_source=visual_sources[0],
-                    )
-                if self.effective_bp(ref) >= self.effective_dp(attacker):
-                    self._destroy(
-                        attacker, source=ref, operation="battle",
-                        battle_participants=(attacker, ref),
-                        visual_source=visual_sources[1],
-                    )
-                self._apply_death_blow(attacker, ref, visual_sources=visual_sources)
-                self._destroy_maddoll_after_battle(attacker, ref)
+                attacker_bp = self.effective_bp(attacker)
+                defender_bp = self.effective_bp(ref)
+                self._resolve_battle_destructions(
+                    attacker, ref,
+                    destroy_attacker=defender_bp >= attacker_bp or self._should_death_blow_destroy(
+                        ref, attacker, self.state.active),
+                    destroy_defender=attacker_bp >= defender_bp or self._should_death_blow_destroy(
+                        attacker, ref, self.state.active),
+                )
+                self.triggers.resolve_all()
             elif target.kind is AttackTargetKind.FORCE:
                 self._damage_force(
                     target.ref,
@@ -4220,34 +4160,34 @@ class Engine:
         if "turn:arondai_player_attack" in attacker.owner.flags:
             self._damage_player(blocker.owner, 1, source=attacker)
 
-    def _apply_death_blow(
+    def _resolve_battle_destructions(
             self,
-            first: CardInstance,
-            second: CardInstance,
+            attacker: CardInstance,
+            defender: CardInstance,
             *,
-            first_active: bool | None = None,
-            second_active: bool | None = None,
-            visual_sources: tuple[dict[str, Any], dict[str, Any]] | None = None,
+            destroy_attacker: bool,
+            destroy_defender: bool,
     ) -> None:
-        active = self.state.active
-        if visual_sources is None:
-            visual_sources = (self._visual_source_card(first), self._visual_source_card(second))
-        if first_active is None:
-            first_active = self._should_death_blow_destroy(first, second, active)
-        if second_active is None:
-            second_active = self._should_death_blow_destroy(second, first, active)
-        if first_active:
-            self._destroy(
-                second, source=first, operation="battle",
-                battle_participants=(first, second),
-                visual_source=visual_sources[0],
-            )
-        if second_active:
-            self._destroy(
-                first, source=second, operation="battle",
-                battle_participants=(first, second),
-                visual_source=visual_sources[1],
-            )
+        # Freeze both sources before either leaves. Destruction prompts must see
+        # the survivors after the entire battle, including Death Blow.
+        participants = (attacker, defender)
+        attacker_visual = self._visual_source_card(attacker)
+        defender_visual = self._visual_source_card(defender)
+        self._enter_effect_resolution()
+        try:
+            if destroy_defender:
+                self._destroy(
+                    defender, source=attacker, operation="battle",
+                    battle_participants=participants, visual_source=attacker_visual,
+                )
+            if destroy_attacker:
+                self._destroy(
+                    attacker, source=defender, operation="battle",
+                    battle_participants=participants, visual_source=defender_visual,
+                )
+            self._destroy_maddoll_after_battle(attacker, defender)
+        finally:
+            self._leave_effect_resolution()
 
     def _destroy_maddoll_after_battle(self, *participants: CardInstance) -> None:
         for ci in participants:

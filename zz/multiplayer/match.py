@@ -24,6 +24,7 @@ from zz.multiplayer.actions import (
 from zz.multiplayer.hashing import canonical_authoritative_state, hash_authoritative_state
 from zz.multiplayer.views import build_player_view, player_for_id, player_id_for_side
 from zz.web.session import GameSession
+from zz.web.profiles import outfit_fields
 
 
 RULES_VERSION = "0.0.5"
@@ -192,6 +193,7 @@ class AuthoritativeMatch:
         profile = dict(player.profile or {})
         profile["codemanId"] = (raw_profile or {}).get("codemanId")
         profile["playmatId"] = (raw_profile or {}).get("playmatId")
+        profile.update(outfit_fields(profile["codemanId"], (raw_profile or {}).get("outfitId")))
         player.profile = profile
 
     @property

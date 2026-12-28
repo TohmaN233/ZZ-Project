@@ -860,3 +860,19 @@ check();
 assert.equal(state.players.human.life, 8);
 assert.equal(state.pendingAttack, null);
 """)
+
+
+def test_destroy_without_an_explicit_area_defaults_to_field_and_preserves_base():
+    _run(r"""
+const base = card(8, "base");
+const victim = card(10, "field");
+const event = {type:"destroy", side:"P1", cause:"battle", card:victim};
+state = dto(player("P1", [], [base], [victim]));
+stageDuelState(dto(player("P1", [], [base], [], [card(10, "trash")]), [event]));
+check();
+assert.equal(activeAnimationEvent.type, "destroy");
+assert.deepEqual(state.players.human.base.map(c=>c.iid), [8]);
+assert.equal(state.players.human.field.length, 0);
+drain();
+assert.deepEqual(state.players.human.trash.map(c=>c.iid), [10]);
+""")

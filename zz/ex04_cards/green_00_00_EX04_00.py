@@ -15,19 +15,18 @@ COLORS = (Color.GREEN,)
 RACES = ("仮面",)
 
 
-def _entered_from_base(source: CardInstance, state: Any, _ctx: Context) -> None:
-    engine = getattr(state, "engine", None)
-    if engine is None or source.area is not AreaType.BASE or source not in source.owner.base:
+def _revive_host(_driver: CardInstance, state: Any, ctx: Context) -> None:
+    # The granted clause belongs to the host captured before Bless detached.
+    host = ctx.effect_source
+    if host is None or host.area is not AreaType.TRASH or host not in host.owner.trash:
         return
-    if not engine.put_base_card_to_field(source.owner, source, rested=False):
+    engine = state.engine
+    engine.summon_from_trash(host.owner, host, rested=False)
+    if host.area is not AreaType.FIELD or host not in host.owner.field:
         return
-    if source.area is not AreaType.FIELD or source not in source.owner.field:
-        return
-    engine.mill_deck(source.owner, 5, source=source)
-    if source.area is not AreaType.FIELD or source not in source.owner.field:
-        return
+    engine.mill_deck(host.owner, 5, source=host)
     enqueue_morph_step(
-        source,
+        host,
         state,
         colors=COLORS,
         races=RACES,
@@ -45,7 +44,7 @@ def build_card(row: dict[str, Any]):
     card.effects.append(
         EffectSpec(
             EffectTiming.ON_DESTROY,
-            _entered_from_base,
+            _revive_host,
             active_areas=(AreaType.BLESSING,),
             params={"granted_by_blessing": True, "source_enters_field": True},
             official_effect=OFFICIAL,

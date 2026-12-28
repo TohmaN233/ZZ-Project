@@ -7,7 +7,7 @@ from typing import Callable
 import unicodedata
 
 from zz.cards import CARD_REGISTRY
-from zz.card_identity import explicit_deck_copy_identity
+from zz.card_identity import explicit_card_equivalence_pairs, explicit_deck_copy_identity
 from zz.deckcode0 import (
     DECKCODE0_GREEN_FORCES,
     DECKCODE0_YELLOW_FORCES,
@@ -115,6 +115,36 @@ def is_catalog_card_id(card_id: str) -> bool:
         and not card.is_token
         and card.type is not CardType.MANA_TOKEN
     )
+
+
+# Earliest cumulative room pool for each printing. Future sets default to open.
+@lru_cache(maxsize=1)
+def _card_environments() -> dict[str, int]:
+    packs = {
+        1: {"ベーシック", "PC:01 AWAKEN", "EX:01 魔術都市の9戦士",
+            "PC:01R BEYOND", "PC:02 CONTRACT", "PC:02R DIVINE"},
+        2: {"EXCODE:02C SAO", "PC:03 EVOLVE"},
+        3: {"EX:02 幻影の剣士", "PC:04 FORBIDDEN", "EX:03 Battle Spirits",
+            "EX:04 KAMEN RIDER", "EX:04 HEROIC_MASQUERADE"},
+    }
+    by_pack = {name: tier for tier, names in packs.items() for name in names}
+    source = Path(__file__).resolve().parents[1] / "data" / "official_cardlist.tsv"
+    with source.open(encoding="utf-8-sig", newline="") as handle:
+        tiers = {
+            row["image_id"]: by_pack.get(row["pack_jp_official"], 4)
+            for row in csv.DictReader(handle, delimiter="\t")
+        }
+    # SAO includes Kirito and Asuna, filed under CAMPAIGN in the official list.
+    tiers.update(dict.fromkeys(zz.ex02c.EX02C_CARD_IDS, 2))
+    # A language variant may be printed after the cutoff of its partner.
+    for pack in ("ex02", "ex04"):
+        for left, right in explicit_card_equivalence_pairs(pack):
+            tiers[left] = tiers[right] = min(tiers[left], tiers[right])
+    return tiers
+
+
+def card_min_environment(card_id: str) -> int:
+    return _card_environments().get(card_id, 4)
 
 
 def is_user_deck_card_id(card_id: str) -> bool:

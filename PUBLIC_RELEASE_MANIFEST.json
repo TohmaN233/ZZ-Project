@@ -1,6 +1,6 @@
 {
   "kind": "zz_public_release_manifest_v2",
-  "releaseVersion": "0.9.0",
+  "releaseVersion": "1.0.0",
   "sourceWorkspace": "clean_runtime_release_v2",
   "currentCardPacks": [
     "basic",
@@ -34,33 +34,35 @@
     }
   ],
   "windowsInstaller": {
-    "filename": "ZZ-Project-v0.9.0-Windows-Setup.exe",
+    "filename": "ZZ-Project-v1.0.0-Windows-Setup.exe",
     "contains": [
       "Electron desktop client",
       "frozen Python web server with EX03, PC04 FORBIDDEN and EX04 KAMEN RIDER card content",
       "first-launch asset downloader and bundled 7-Zip",
-      "updated full-card-pool High-difficulty AI and public runtime models"
+      "updated full-card-pool High-difficulty AI and public runtime models",
+      "86 playable 3D outfits with previews, 354 voice clips, 8 original decks and 11 featured decks"
     ],
     "sampleDecks": "read-only default samples under resources/default-decks; saved decks under installation-root data/decks; previous per-user decks are migrated without overwriting",
     "privateData": "data/codeman_ai, ai_challenges, training traces, and local training actors are excluded",
     "training": "source package only; optional CUDA/PyTorch training dependencies are not bundled",
     "asserts": "external sibling directory next to ZZ-Project.exe",
-    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/ZZ-Project-v0.9.0-Windows-Setup.exe",
-    "bytes": 161514405,
-    "sha256": "2BA862BA84573A34A3B846B992801F0EA998D7F85B34E2B096ADF39960D34679"
+    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.0/ZZ-Project-v1.0.0-Windows-Setup.exe",
+    "bytes": 595210103,
+    "sha256": "43A4B9DE9759E35D5CAA2A2C80B307E983BEE982F3934BD3120F7BE44474E9E4"
   },
   "linuxBundle": {
-    "filename": "ZZ-Project-v0.9.0-Linux.tar.gz",
+    "filename": "ZZ-Project-v1.0.0-Linux.tar.gz",
     "contains": [
       "portable Linux source/runtime bundle",
-      "launch-electron.sh with private runtime bootstrap"
+      "launch-electron.sh with private runtime bootstrap",
+      "86 playable 3D outfits with previews, 354 voice clips, 8 original decks and 11 featured decks"
     ],
     "firstLaunch": "extract and run ./launch-electron.sh; Node.js, Electron and Python runtime are prepared in the user cache",
     "asserts": "external asserts directory at the bundle root",
     "training": "source package only; optional CUDA/PyTorch training dependencies are not bundled",
-    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/ZZ-Project-v0.9.0-Linux.tar.gz",
-    "bytes": 23772394,
-    "sha256": "F99F0666013F6D3C0E23E15D8A921787D2740BDA96CB0127DABEEF5797691410"
+    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.0/ZZ-Project-v1.0.0-Linux.tar.gz",
+    "bytes": 248076450,
+    "sha256": "2B87DEFADC918DDBBCF3757E0A7ED2978EC23B76D311DEF75FA52AA2E18B3AF7"
   },
   "externalAssetPack": {
     "archive": "asserts.7z",
@@ -75,33 +77,39 @@
   "runtimeModels": [
     {
       "role": "public_deep_fallback",
-      "path": "data/ai_training/curve2/policy.json",
-      "bytes": 513,
-      "sha256": "D2C6FADD188082677B282FA3064A3CD2D92B3CE57670D0022412D3E764ADA228"
+      "path": "data/ai_training/high/policy.json",
+      "bytes": 2734,
+      "sha256": "6DF7F718BC2B0748DBF65349697B11B86C00E0AE0D88F1F763E2CF55EE443ED2"
     },
     {
-      "role": "curve2_actor",
-      "path": "data/ai_training/curve2/actor.npz",
+      "role": "high_ex03_actor",
+      "path": "data/ai_training/high/actor.npz",
       "bytes": 20974,
-      "sha256": "6C0BA8AF3B1B49C908BEE4BBA9DDEBD7DC91D8BD58796C8C426FE3F6CD4784BE"
+      "sha256": "5BAE084AF859758EC7F8CD84F1DA03101C4CADA8523D08F6E0B72F0002B1D0DA"
     },
     {
-      "role": "curve2_position",
-      "path": "data/ai_training/curve2/value.npz",
+      "role": "high_general_actor",
+      "path": "data/ai_training/high/general.npz",
+      "bytes": 20974,
+      "sha256": "22E94E865C17C04BB07385BC8C1C2E840BD9C4C025048E2A863392DB75164A0A"
+    },
+    {
+      "role": "high_position",
+      "path": "data/ai_training/high/value.npz",
       "bytes": 3952,
-      "sha256": "0480E01E4E62FAD9C17BE40FA7A9B70292C79CCBC5E9588897F319A76ABFB91D"
+      "sha256": "22A8841BF13D73D4CB634332734E2D3BAE3339AA79128F7228736FBC7B469F46"
     },
     {
-      "role": "curve2_training_priors",
-      "path": "data/ai_training/curve2/priors.json.gz",
+      "role": "high_training_priors",
+      "path": "data/ai_training/high/priors.json.gz",
       "bytes": 52663,
       "sha256": "81B0F9D75435C9EEB8901729B7004CB9D9C7EAD8C3B8664D73B859A1D60A9EB5"
     },
     {
-      "role": "legacy_deep_advice",
-      "path": "data/ai_training/deep_p2_specialist_v1_latest/best_greedy.runtime.npz",
-      "bytes": 15559037,
-      "sha256": "2D51B07EE06B5BE54AD622919F3681B2B37DFF711C34B4AF6EF28359BF549490"
+      "role": "high_card_features",
+      "path": "data/ai_training/high/attrs.json",
+      "bytes": 62560,
+      "sha256": "E1FFEA27152117318EF87FBB97CE5E7D5A88770B5D18FE92BD520EFE8F73926A"
     },
     {
       "role": "public_normal_fallback",
@@ -122,31 +130,32 @@
     "large media assets stored in the external asset pack",
     "local deck screenshot corpus and OCR working files"
   ],
-  "releaseStatus": "local-test",
+  "releaseStatus": "published",
   "sourcePackage": {
-    "filename": "ZZ-Project-v0.9.0-source.zip",
+    "filename": "ZZ-Project-v1.0.0-source.zip",
     "contains": [
       "current product source, build tools and deployment examples",
       "focused tests and PC02R, EX02C, PC03 and EX04 semantic scenarios",
-      "public runtime models and public Windows rebuild checkpoint"
+      "public runtime models",
+      "86 playable 3D outfits with previews, 354 voice clips, 8 original decks and 11 featured decks"
     ],
-    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/ZZ-Project-v0.9.0-source.zip",
-    "bytes": 41444288,
-    "sha256": "455F2FF3D75CF22B30E79783E51383DA4D611F87E42FA9B082EF838E4AD24FF7"
+    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.0/ZZ-Project-v1.0.0-source.zip",
+    "bytes": 250212954,
+    "sha256": "5923D94F0C7577E16781B5B8907C9955EB1D0F8ACBA2C70FB4D504A10551714C"
   },
   "multiplayerServer": {
-    "filename": "ZZ-Multiplayer-v0.9.0.tar.gz",
+    "filename": "ZZ-Multiplayer-v1.0.0.tar.gz",
     "contains": [
       "authoritative multiplayer server with EX03, PC04 FORBIDDEN and EX04 KAMEN RIDER card content",
       "public card data, translations, rules and deployment examples"
     ],
     "excluded": "desktop UI, media assets, AI model files and private training data",
-    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/ZZ-Multiplayer-v0.9.0.tar.gz",
-    "bytes": 972386,
-    "sha256": "667F3DFADDD2ED04A2816DEDE2A310080A1B067A0196B011FCEB8B2CB3AD504E"
+    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.0/ZZ-Multiplayer-v1.0.0.tar.gz",
+    "bytes": 982663,
+    "sha256": "048F4434665B9ED4ACA92F62B898BBB2E1724D62A0FB6511BACA37AC267BD81C"
   },
   "artifactIntegrity": "SHA256SUMS.txt distributed beside the release artifacts",
-  "releasePage": "https://github.com/TohmaN233/ZZ-Project/releases/tag/v0.9.0",
-  "checksumUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v0.9.0/SHA256SUMS.txt",
-  "releaseSummary": "Adds EX04 KAMEN RIDER and fixes PC02R Anju transformations."
+  "releasePage": "https://github.com/TohmaN233/ZZ-Project/releases/tag/v1.0.0",
+  "checksumUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.0/SHA256SUMS.txt",
+  "releaseSummary": "V1.0 updates the High AI and battle interface, adds 3D outfits, character voices and four multiplayer formats, and introduces all 68 EX04 KAMEN RIDER cards."
 }

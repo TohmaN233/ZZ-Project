@@ -53,10 +53,10 @@ def _return_low_bp(source, state, _ctx) -> None:
         if minion.area is not AreaType.FIELD or minion not in minion.owner.field:
             continue
         owner = minion.owner
-        real = not minion.card.is_token
         if not engine.return_to_deck(minion, source=source, to_bottom=True):
             continue
-        if real and owner is source.owner and minion in owner.deck:
+        # A successful return counts even when a token vanishes on leaving Field.
+        if owner is source.owner:
             returned_own = True
     if returned_own:
         engine.draw(source.owner, 1)

@@ -1,4 +1,4 @@
-"""Visible-seat adapter for Curve2. Only this adapter handles private Engine objects."""
+"""Visible-seat adapter shared by public High and legacy Curve2 actors."""
 
 from __future__ import annotations
 
@@ -172,7 +172,7 @@ class PublicHistory:
         self.just_revealed = None
 
 
-class Curve2Policy:
+class VisibleSeatPolicy:
     """Keep private game objects outside the actor, even during lookahead."""
 
     def __init__(self, policy, priors, seed):
@@ -180,12 +180,6 @@ class Curve2Policy:
         self.priors = priors
         self.seed = seed
         self.seat = None
-
-    def for_seed(self, seed):
-        """Templates share immutable weights, never RNGs, histories or a search copy."""
-        actor = type(self.policy)(self.policy.weights, seed)
-        actor.configure(self.policy.cfg)
-        return Curve2Policy(actor, self.priors, seed)
 
     def bind_deck(self, seat, recipe, forces):
         if self.seat == seat:
@@ -214,7 +208,8 @@ class Curve2Policy:
     def __getattr__(self, name):
         if name != "choose" and not name.startswith("choose_"):
             raise AttributeError(name)
-        method = getattr(self.policy, name)
+        if not hasattr(self.policy, name):
+            raise AttributeError(name)
 
         def invoke(engine, *args, **kwargs):
             if self.seat is None:
@@ -226,7 +221,8 @@ class Curve2Policy:
                 counts = Counter(c.card.id for zone in zones for c in zone)
                 self.bind_deck(seat, counts, [f.force.id for f in me.forces])
             with self.view(engine, name, args, kwargs) as (public_args, public_kw, redirect):
-                result = method(engine, *public_args, **public_kw)
+                # Binding a starting deck may select a different actor on the first call.
+                result = getattr(self.policy, name)(engine, *public_args, **public_kw)
             if name == "choose_target":
                 result = [redirect.get(id(option), option) for option in result]
             return result
@@ -360,3 +356,11 @@ class Curve2Policy:
                     del engine.legal_actions
                 else:
                     engine.legal_actions = original
+
+
+class Curve2Policy(VisibleSeatPolicy):
+    def for_seed(self, seed):
+        """Templates share immutable weights, never RNGs, histories or a search copy."""
+        actor = type(self.policy)(self.policy.weights, seed)
+        actor.configure(self.policy.cfg)
+        return Curve2Policy(actor, self.priors, seed)

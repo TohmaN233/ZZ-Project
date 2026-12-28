@@ -132,7 +132,13 @@ class CleanReleaseAssetTests(unittest.TestCase):
         )
 
         characters = character_catalog(self.index)
-        self.assertEqual(len(characters), 19)
+        self.assertEqual(len(characters), 21)
+        guests = {c["id"]: c for c in characters if c.get("appearanceModel")}
+        self.assertEqual(set(guests), {"guest_kirito", "guest_asuna"})
+        for c in guests.values():
+            self.assertTrue(all(c[key] for key in ("nameZh", "nameJp", "nameEn")))
+            self.assertEqual(c["role"], "guest_character")
+            self.assertTrue((PROJECT_ROOT / "zz/web" / c["portraitUrl"].lstrip("/")).is_file())
         self.assertTrue(all(character["portraitUrl"] for character in characters))
         self.assertIsNotNone(home_guide_catalog(self.index))
 

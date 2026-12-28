@@ -31,6 +31,7 @@ def test_checksum_scope_covers_the_authoritative_card_and_rules_sources() -> Non
     required = {
         "data/cards_bilingual_v4.tsv",
         "data/ex02_ex02c_equivalences.tsv",
+        "data/ex04_ex04c_equivalences.tsv",
         "zz/basic.py",
         "zz/card_identity.py",
         "zz/deckcode0.py",

@@ -6,6 +6,8 @@ import re
 from pathlib import Path
 from urllib.parse import quote, urlparse
 
+from zz.card_identity import explicit_card_equivalence_pairs
+
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_ASSET_ROOT = PROJECT_ROOT / "asserts"
@@ -200,6 +202,11 @@ class AssetIndex:
                     english_root, "english", card_id, relative_path
                 )
                 self._english_asset_ids[card_id] = synthetic_id
+        # The English archive labels HEROIC_MASQUERADE artwork with Rider IDs.
+        # Keep the actual image registered once and let Riders use their own art.
+        for rider, masquerade in explicit_card_equivalence_pairs("ex04"):
+            if rider in self._english_asset_ids and masquerade not in self._english_asset_ids:
+                self._english_asset_ids[masquerade] = self._english_asset_ids.pop(rider)
         mana_entries = data.get("mana")
         if not isinstance(mana_entries, dict):
             raise ValueError("English card asset manifest is missing mana")

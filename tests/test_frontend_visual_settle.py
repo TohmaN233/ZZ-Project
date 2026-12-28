@@ -28,7 +28,8 @@ def test_destroy_and_heal_settle_held_visual_state() -> None:
     layer = _function_source("animationEventLayerMode")
     assert 'event.type === "refresh") return "none"' in layer
     assert 'event.phase === "refresh" ? "overlay"' in layer
-    assert "removeVisualCardFromArea(player, \"field\", card.iid)" in destroy
+    assert 'const area = event.fromArea || "field";' in destroy
+    assert "removeVisualCardFromArea(player, area, card.iid)" in destroy
     assert "player.life" in heal
     assert "rememberDestroySource(activeAnimationEvent)" in show_next
 

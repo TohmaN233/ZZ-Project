@@ -25,7 +25,7 @@ TRANSLATIONS = ("GLOSSARY.json", "zz_card_pool_zh.tsv", "zz_force_pool_zh.tsv")
 RULEBOOKS = ("zz_rulebook_zh.md", "zz_rulebook_en.md", "zz_rulebook_ja.md")
 PACKAGING_FILES = (
     "build_linux_bundle.py", "build_source_package.py", "build_windows_package.py",
-    "release_files.py", "runtime_model_export.py", "zz_server_entry.py",
+    "release_files.py", "zz_server_entry.py",
     "build_network_diagnostic.py",
 )
 SOURCE_TOOLS = (
@@ -50,11 +50,9 @@ SERVER_WEB_MODULES = (
     "__init__", "assets", "localization", "profiles", "serialize", "session",
     "settings_store",
 )
-DEEP_SOURCE_RELATIVE = Path("data/ai_training/deep_p2_specialist_v1_latest/best_greedy.pt")
-DEEP_RUNTIME_RELATIVE = DEEP_SOURCE_RELATIVE.with_name("best_greedy.runtime.npz")
 NORMAL_MODEL_RELATIVE = Path("data/ai_training/quality_tactical_latest/best_league.json")
-CURVE2_FILES = tuple(Path("data/ai_training/curve2") / name for name in (
-    "policy.json", "actor.npz", "value.npz", "priors.json.gz",
+HIGH_FILES = tuple(Path("data/ai_training/high") / name for name in (
+    "policy.json", "actor.npz", "general.npz", "value.npz", "priors.json.gz", "attrs.json",
 ))
 FORBIDDEN_PARTS = {
     ".git", ".agents", ".codex", ".codegraph", ".pytest_cache", "__pycache__",
@@ -161,11 +159,32 @@ def release_files(root: Path, kind: str) -> list[Path]:
         paths.update(Path(name) for name in ("image.png", "launch-electron.sh", "launch-electron.cmd", "package.json", "package-lock.json", "docs/index.html"))
         paths.update(Path("electron") / name for name in ELECTRON_FILES)
         paths.update(Path("zz/web/static") / name for name in STATIC_FILES)
+        paths.update(Path("zz/web/static/duel3d") / name for name in (
+            "stage.js", "stage.css", "actors.js", "cues.js", "impact.js", "optics.js", "frame.svg", "three-gltf.js", "three-LICENSE.txt",
+            "wardrobe.js", "wardrobe.css", "Asun000.png", "Kiri000.png", "Kiri000.glb",
+            "Dans000.glb", *(f"Shin{i:03d}.glb" for i in range(4)),
+            "voice-bank.js", "voices.js",
+            "Asun000.glb", "Publ000.glb", "Wrec100.glb",
+            *(f"{character}{variant}.glb"
+              for character in ("Dete", "Nurs", "Idol", "Neet", "Deal", "Figh", "Maid", "Wrec",
+                                "Poli", "Thie", "Ente", "Cart", "Tail")
+              for variant in ("000", "001", "200", "300", "400")),
+            *(f"{character}{variant}.glb"
+              for character in ("Cost", "Resc", "Masc")
+              for variant in ("000", "001", "200", "300")),
+        ))
+        paths.update(Path("zz/web/static/duel3d/look") / f"{model.stem}.webp"
+                     for model in list(paths) if model.suffix == ".glb")
+        paths.update(duel_voice_files(root))
         paths.update(duel_fx_files(root))
         paths.update(Path("docs/assets") / name for name in SITE_ASSETS)
         paths.update(Path("data/decks") / name for name in DEFAULT_DECKS)
+        paths.add(Path("data/featured_decks.json"))
         paths.add(NORMAL_MODEL_RELATIVE)
-        paths.update(CURVE2_FILES)
+        paths.update(HIGH_FILES)
+        paths.update(Path("zz/high") / f"{name}.py" for name in (
+            "__init__", "trace", "features", "ex03",
+        ))
         paths.update(Path("zz/curve2") / f"{name}.py" for name in (
             "__init__", "combat", "endgame", "observation", "policy", "position", "pursuit", "tactics",
         ))
@@ -174,7 +193,7 @@ def release_files(root: Path, kind: str) -> list[Path]:
         paths.update(Path("packaging") / name for name in PACKAGING_FILES)
         paths.update(Path("tools") / name for name in SOURCE_TOOLS)
         paths.update(Path("tests") / name for name in (
-            *FOCUSED_TESTS, "test_release_archive_inventory.py", "test_curve2_runtime.py", "test_curve2_tactics.py",
+            *FOCUSED_TESTS, "frontend_duel3d.test.js", "frontend_voice.test.js", "test_wardrobe.py", "frontend_wardrobe.test.js", "test_frontend_duel3d.py", "test_release_archive_inventory.py", "test_curve2_runtime.py", "test_curve2_tactics.py",
         ))
         paths.add(Path("tests/test_ex02c_cards.py"))
         paths.add(Path("tests/test_ex02_cards.py"))
@@ -210,7 +229,6 @@ def release_files(root: Path, kind: str) -> list[Path]:
             "tests/test_ex04_hooks.py", "tests/test_ex04_surgical_repairs.py", "tools/verify_ex04_all.py",
             "docs/EX04_RULES.md", "docs/ex04_verified_spec.json",
         ))
-        paths.add(DEEP_SOURCE_RELATIVE)
     files = sorted(paths, key=lambda path: path.as_posix())
     for relative in files:
         if relative.is_absolute() or ".." in relative.parts or FORBIDDEN_PARTS.intersection(relative.parts):
@@ -221,6 +239,16 @@ def release_files(root: Path, kind: str) -> list[Path]:
         if source.is_symlink() or not source.resolve().is_relative_to(root.resolve()):
             raise ValueError(f"Release file escapes workspace: {source}")
     return files
+
+
+def duel_voice_files(root: Path) -> set[Path]:
+    directory = Path("zz/web/static/duel3d")
+    script = (root / directory / "voice-bank.js").read_text(encoding="utf-8")
+    bank = json.loads(script.split("globalThis.ZZVoiceBank =", 1)[1].strip().removesuffix(";"))
+    clips = {clip for group in bank.values() for lines in group.values() for clip in lines}
+    if not clips or not all(re.fullmatch(r"[A-Za-z0-9_-]+", clip) for clip in clips):
+        raise ValueError("Invalid voice bank clip names")
+    return {directory / "voices" / f"{clip}.mp3" for clip in clips}
 
 
 def duel_fx_files(root: Path) -> list[Path]:
@@ -310,7 +338,7 @@ ELECTRON_FILES = ('adaptive-websocket.js', 'asset-bootstrap.js', 'asset-setup-pr
 
 STATIC_FILES = ('api-client.js', 'app.js', 'duel-dom.js', 'duel-layout.js', 'duel.html', 'duel.js', 'fx-core.js', 'fx.css', 'index.html', 'multiplayer-card-policy.js', 'styles.css')
 
-PUBLIC_TSVS = ('base_minion_face_verified.tsv', 'card_ability_face_verified.tsv', 'card_cost_face_verified.tsv', 'card_cost_pips.tsv', 'card_cost_text_verified.tsv', 'card_stat_face_verified.tsv', 'card_transformations.tsv', 'cards_bilingual_v4.tsv', 'ex02_ex02c_equivalences.tsv', 'forces.tsv', 'official_card_search.tsv', 'official_cardlist.tsv', 'official_filters.tsv', 'pc01r_image_reconciliation.tsv', 'pc02_image_reconciliation.tsv', 'seesaa.tsv')
+PUBLIC_TSVS = ('base_minion_face_verified.tsv', 'card_ability_face_verified.tsv', 'card_cost_face_verified.tsv', 'card_cost_pips.tsv', 'card_cost_text_verified.tsv', 'card_stat_face_verified.tsv', 'card_transformations.tsv', 'cards_bilingual_v4.tsv', 'ex02_ex02c_equivalences.tsv', 'ex04_ex04c_equivalences.tsv', 'forces.tsv', 'official_card_search.tsv', 'official_cardlist.tsv', 'official_filters.tsv', 'pc01r_image_reconciliation.tsv', 'pc02_image_reconciliation.tsv', 'seesaa.tsv')
 
 DEFAULT_DECKS = ('aice.json', 'deck-060837.json', 'deck-b70677.json', 'deck-c80751.json', 'deck-e83cf0.json', 'deck-f9b075.json', 'deck.json', 'h.json')
 

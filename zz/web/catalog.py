@@ -1,16 +1,14 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from typing import Any
 
 from zz.cards import CARD_REGISTRY
 from zz.decks import (
-    DECKCODE0_GREEN_FORCES,
-    DECKCODE0_YELLOW_FORCES,
-    DEMETE_GREEN_RECIPE,
-    KANATANA_YELLOW_RECIPE,
     card_allows_unlimited_copies,
+    card_min_environment,
     deck_card_copy_identity,
     deck_card_max_copies,
     is_catalog_card_id,
@@ -28,7 +26,7 @@ from zz.forces import ALL_FORCES
 from zz.web.assets import AssetIndex, DEFAULT_OFFICIAL_CARDLIST
 from zz.web.filter_localization import filter_group_labels, filter_option_labels
 from zz.web.localization import card_japanese_ability, card_translation, force_translation
-from zz.web.profiles import character_catalog, home_guide_catalog
+from zz.web.profiles import WARDROBE, character_catalog, home_guide_catalog
 
 
 DEFAULT_OFFICIAL_FILTERS = DEFAULT_OFFICIAL_CARDLIST.with_name("official_filters.tsv")
@@ -223,8 +221,8 @@ def catalog_dto(asset_index: AssetIndex) -> dict[str, Any]:
         )
         ability_jp = card_japanese_ability(card)
         name_jp = _first(official.get("official_name_jp"), bilingual.get("name_jp"), card.name_jp)
-        name_en = _first(bilingual.get("name_en"), card.name_en)
         translation = card_translation(card.id)
+        name_en = _first(translation.get("name_en"), bilingual.get("name_en"), card.name_en)
         ability_en = _first(translation.get("ability_en"), bilingual.get("ability_en"), card.ability_en)
         name_zh = _first(translation.get("name_zh"))
         ability_zh = _first(translation.get("ability_zh"))
@@ -233,6 +231,7 @@ def catalog_dto(asset_index: AssetIndex) -> dict[str, Any]:
         cards.append({
             "id": card.id,
             "deckBuildable": is_user_deck_card_id(card.id),
+            "minEnvironment": card_min_environment(card.id),
             "transformationIds": list(card.transformation_ids),
             "nameJp": name_jp,
             "nameEn": name_en,
@@ -300,24 +299,12 @@ def catalog_dto(asset_index: AssetIndex) -> dict[str, Any]:
         "cards": cards,
         "forces": forces,
         "characters": character_catalog(asset_index),
+        "wardrobe": WARDROBE,
         "homeGuide": home_guide_catalog(asset_index),
         "playmats": asset_index.playmat_catalog(),
         "manaAssets": asset_index.mana_asset_catalog(),
         "uiAssets": asset_index.ui_asset_catalog(),
         "filters": filters,
         "effectTemplates": effect_template_catalog(),
-        "defaultDecks": [
-            {
-                "id": "kanatana_yellow",
-                "name": "Kanatana Yellow",
-                "recipe": dict(KANATANA_YELLOW_RECIPE),
-                "forces": list(DECKCODE0_YELLOW_FORCES),
-            },
-            {
-                "id": "demete_green",
-                "name": "Demete Green",
-                "recipe": dict(DEMETE_GREEN_RECIPE),
-                "forces": list(DECKCODE0_GREEN_FORCES),
-            },
-        ],
+        "defaultDecks": json.loads(DEFAULT_OFFICIAL_CARDLIST.with_name("featured_decks.json").read_bytes()),
     }

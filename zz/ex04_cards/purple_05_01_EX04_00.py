@@ -5,6 +5,7 @@ from typing import Any
 from zz.cards import CARD_REGISTRY
 from zz.effects import EffectSpec, EffectTiming
 from zz.enums import AreaType
+from zz.ex04_helpers import ex04_print_id, ex04_token_effect
 from zz.model import CardInstance, Context
 from zz.pc01 import _card_from_row
 
@@ -28,7 +29,7 @@ def _left_field(minion) -> bool:
 
 def _spawn_token(source, state, _ctx) -> None:
     engine = getattr(state, "engine", None)
-    token = CARD_REGISTRY.get(TOKEN_ID)
+    token = CARD_REGISTRY.get(ex04_print_id(source, TOKEN_ID))
     if engine is None or token is None:
         return
     engine.create_tokens(source.owner, [token], source=source)
@@ -50,7 +51,7 @@ def _optional_destroy_then_token(source, state, _ctx, timing: EffectTiming, labe
         _spawn_token,
         template_id="create_tokens",
         params={"amount": 1, "announcement_group": "ex04_nazca_token"},
-        official_effect=OFFICIAL,
+        official_effect=ex04_token_effect(source, TOKEN_ID, OFFICIAL),
         official_timing=label,
         active_areas=(AreaType.FIELD, AreaType.TRASH),
     )

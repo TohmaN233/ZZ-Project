@@ -289,10 +289,16 @@ class MultiplayerDesktopClient {
     return this.disconnect({ preserveRecovery: true });
   }
 
-  createRoom({ displayName } = {}) {
+  createRoom({ displayName, environment } = {}) {
     this.#requireState("CREATE_ROOM", new Set([MultiplayerClientState.CONNECTED]));
     const payload = {};
     if (displayName !== undefined) payload.displayName = requireNonBlankString(displayName, "displayName");
+    if (environment !== undefined) {
+      if (!Number.isInteger(environment) || environment < 1 || environment > 4) {
+        throw new TypeError("environment must be an integer from 1 to 4");
+      }
+      payload.environment = environment;
+    }
     this.#sendCommand("CREATE_ROOM", payload);
   }
 

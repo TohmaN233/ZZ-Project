@@ -306,9 +306,7 @@ def add_debug_card_to_zone(
             from zz.pc02 import DRAGON_TOKEN
             card = DRAGON_TOKEN
         else:
-            card = Card(id=card_id, name_jp="S・ガーディアン・トークン", name_en="S Guardian Token",
-                        type=CardType.F_MINION, cost={Color.COLORLESS: 2}, bp=200, dp=1,
-                        printed_color=Color.YELLOW, race_jp="ガーディアン", is_token=True)
+            card = CARD_REGISTRY[card_id]
         ci = CardInstance(card=card, owner=player, iid=session.engine.state.allocate_iid(), area=area)
     else:
         if not is_catalog_card_id(card_id):

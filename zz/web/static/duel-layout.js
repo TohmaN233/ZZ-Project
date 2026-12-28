@@ -33,6 +33,7 @@
         const hud = cockpit.querySelector(".cockpit-hud");
         const hudStyle = getComputedStyle(hud);
         const fixedHeight = [...hud.children].filter(e => e.classList.contains("cockpit-force-row") || e.classList.contains("cockpit-command-row"))
+          .filter(e => getComputedStyle(e).position !== "absolute")
           .reduce((sum, e) => sum + e.getBoundingClientRect().height, 0);
         const reservedHeight = fixedHeight + parseFloat(hudStyle.getPropertyValue("--cockpit-identity-min"))
           + parseFloat(hudStyle.paddingTop) + parseFloat(hudStyle.paddingBottom)
@@ -55,7 +56,8 @@
       onResize();
     };
     const observer = new ResizeObserver(refresh);
-    for (const element of app.querySelectorAll(".arena .zone-cards, .cockpit")) observer.observe(element);
+    // The prompt can shrink after the end-turn artwork or advice finishes laying out.
+    for (const element of app.querySelectorAll(".arena .zone-cards, .cockpit, .cockpit-command-row")) observer.observe(element);
     window.addEventListener("resize", refresh);
     return { refresh, setScale(value) { scale = normalizeScale(value); },
       disconnect() { observer.disconnect(); window.removeEventListener("resize", refresh); } };

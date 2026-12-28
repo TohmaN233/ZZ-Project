@@ -3,11 +3,28 @@ from __future__ import annotations
 from copy import copy
 from typing import Any, Callable, Iterable
 
+from zz.card_identity import explicit_card_equivalence_pairs
+from zz.cards import CARD_REGISTRY
 from zz.effects import EffectCondition, EffectSpec, EffectTiming
 from zz.enums import AreaType, CardType, Color, Keyword, TriggerTiming
 from zz.ex03_helpers import has_race, is_on_field, opponent_of, require_engine
 from zz.model import Card, CardInstance, Context, Player, card_color
 from zz.pc01 import _card_from_row
+
+
+EX04C_BY_ID = dict(explicit_card_equivalence_pairs("ex04"))
+_EX04C_IDS = frozenset(EX04C_BY_ID.values())
+
+
+def ex04_print_id(source: CardInstance, card_id: str) -> str:
+    """Generated tokens use the same printing as the card creating them."""
+    return EX04C_BY_ID[card_id] if source.card.id in _EX04C_IDS else card_id
+
+
+def ex04_token_effect(source: CardInstance, token_id: str, text: str) -> str:
+    """Follow-up steps are built after the printed effects have been registered."""
+    printed_id = ex04_print_id(source, token_id)
+    return text.replace(CARD_REGISTRY[token_id].name_jp, CARD_REGISTRY[printed_id].name_jp)
 
 
 def has_all_races(card_or_ci: Card | CardInstance, *races: str) -> bool:

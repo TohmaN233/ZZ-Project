@@ -3,7 +3,7 @@
   "scenario_id": "green_06_02_02r_00_boundary",
   "card_id": "green_06_02_02r_00",
   "scenario_kind": "boundary",
-  "official_rule": "JP: 【常時】\nこのミニオンは相手の効果で手札やデッキに戻らな EN: Pierce\n[Passive]\nThis minion cannot be sent back to the\ndeck or return to your hand by your\nopponent's card effects.",
+  "official_rule": "JP: 貫通\n【常時】\nこのミニオンは相手の効果で手札やデッキに戻らない。 EN: Pierce\n[Passive]\nThis minion cannot be sent back to the\ndeck or return to your hand by your\nopponent's card effects.",
   "setup": [
     {
       "path": "/api/debug/setup",
@@ -167,10 +167,10 @@
       }
     },
     {
-      "name": "Densai targets Rachic to return to deck",
+      "name": "Densai must have exactly one legal target: Fire Lizard",
       "prompt_kind": "effect_target",
       "select": {
-        "cardId": "green_06_02_02r_00"
+        "kind": "effect_target"
       }
     }
   ],
@@ -192,6 +192,20 @@
       "where": {
         "cardId": "yellow_09_02_02_00"
       }
+    },
+    {
+      "name": "The unprotected Fire Lizard leaves the field",
+      "path": "state.players.human.field",
+      "op": "none_where",
+      "where": {
+        "cardId": "red_02_02_02_00"
+      }
+    },
+    {
+      "name": "Densai returns one minion to the deck",
+      "path": "state.players.human.deckCount",
+      "op": "eq",
+      "value": 1
     }
   ]
 }

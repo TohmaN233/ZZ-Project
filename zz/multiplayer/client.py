@@ -101,8 +101,8 @@ class MultiplayerClientStore:
         self._last_action_result = None
         self._last_error = None
 
-    def create_room(self, *, display_name: str = "Host") -> None:
-        self._send("CREATE_ROOM", {"displayName": display_name})
+    def create_room(self, *, display_name: str = "Host", environment: int = 4) -> None:
+        self._send("CREATE_ROOM", {"displayName": display_name, "environment": environment})
 
     def join_room(self, room_code: str, *, display_name: str = "Guest") -> None:
         if not room_code:
