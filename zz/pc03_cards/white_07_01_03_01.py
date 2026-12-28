@@ -23,7 +23,9 @@ ABILITY_JP = (
     "「「機馬の召喚士」サラ」と「「サラの召喚獣」メタリック・スティード」をLv3にする。"
 )
 ABILITY_EN = (
+    "[When Summoned]\n"
     "For every point your Force with the highest point value has, deal -100BP to all your opponent's minions.\n"
+    "[Passive]\n"
     "If you have a minion belonging to the Android class on your field, this minion cannot be selected as a target for your opponent's effects.\n"
     "Evolve: Summon minion from the Android class "
     "\"Serah - Conjurer of the Metallic Steed Lv.2\" and "

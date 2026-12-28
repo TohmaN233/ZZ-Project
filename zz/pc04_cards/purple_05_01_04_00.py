@@ -34,7 +34,6 @@ def _has_purple_evoker_mana(source: CardInstance, state: Any) -> bool:
         1
         for mana in source.owner.base
         if mana.area is AreaType.BASE
-        and mana.card.type is CardType.B_MINION
         and "エヴォーカー" in mana.card.race_jp.split("|")
         and engine._mana_color_of(mana) is Color.PURPLE
     ) >= 2

@@ -41,7 +41,9 @@ def test_current_product_inventory_includes_untracked_pc02r_rules_and_public_sou
     if kind != "multiplayer":
         base = "zz/web/static/duel3d/"
         assert {base + "voice-bank.js", base + "voices.js"} <= files
-        assert len([name for name in files if name.startswith(base + "voices/") and name.endswith(".mp3")]) == 354
+        assert {name for name in files if name.startswith(base + "voices/") and name.endswith(".mp3")} == {
+            path.as_posix() for path in release.duel_voice_files(ROOT)
+        }
         models = {Path(name).stem for name in files if name.startswith(base) and name.endswith(".glb")}
         assert len(models) == 86
         assert "data/featured_decks.json" in files
@@ -179,14 +181,28 @@ def test_bundled_lobby_models_include_their_wardrobe_images(kind):
     for model in ("Kiri000", "Asun000"):
         assert f"zz/web/static/duel3d/{model}.png" in files
 
-def test_featured_decks_are_distinct_legal_copies_of_late_pool_themes():
+
+def test_featured_decks_are_distinct_legal_copies_of_selected_themes():
     from zz.decks import card_min_environment, validate_forces, validate_user_deck_recipe
 
     decks = json.loads((ROOT / "data/featured_decks.json").read_bytes())
-    assert len(decks) == len({deck["featuredCardId"] for deck in decks}) == 11
+    leaders = {deck["featuredCardId"] for deck in decks}
+    assert len(decks) == len(leaders) == 12
     assert len({deck["id"] for deck in decks}) == len(decks)
+    riders = {
+        deck["featuredCardId"] for deck in decks
+        if any("_EX04" in card for card in deck["recipe"])
+    }
+    assert riders == {"white_09_01_EX04_00", "blue_07_01_EX04_00"}
+    nova_pair = {"red_08_01_04_00", "purple_07_01_04_00"}
+    assert sum(nova_pair.issubset(deck["recipe"]) for deck in decks) == 1
+    purple = next(deck for deck in decks if deck["featuredCardId"] == "purple_07_01_04_01")
+    assert all(card.startswith("purple_") for card in purple["recipe"])
+    assert sum("_00_00_03_" in card for card in leaders) == 5
+    assert {"white_09_01_EX03_00", "yellow_02_01_EX03_00", "yellow_05_02_02c_00"} <= leaders
     for deck in decks:
+        assert deck["name"].strip()
         assert deck["featuredCardId"] in deck["recipe"]
         validate_user_deck_recipe(deck["recipe"])
         validate_forces(deck["forces"])
-        assert max(map(card_min_environment, deck["recipe"])) == 3
+        assert max(map(card_min_environment, deck["recipe"])) in (2, 3)

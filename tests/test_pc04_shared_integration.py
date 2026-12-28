@@ -31,6 +31,37 @@ def put(engine, player, card, area):
     return instance
 
 
+@pytest.mark.parametrize("bs_card", ["purple_01_01_04_00", "purple_01_01_04_01"])
+def test_shikitsuru_counts_rested_bs_field_minion_as_mana_on_summon_and_switch(bs_card):
+    engine, player, _ = game()
+    mana = put(engine, player, bs_card, AreaType.FIELD)
+    player.movement_right_count = 1
+    engine.move_card(mana, "field_to_base")
+    assert mana in player.base and mana.rested
+    put(engine, player, "purple_00_00_03_03", AreaType.BASE)
+    put(engine, player, "colorless_00_00_04_03", AreaType.BASE)
+    for _ in range(3):
+        put(engine, player, "purple_01_01_04_01", AreaType.DECK)
+    engine.play_card(put(engine, player, "purple_02_01_04_01", AreaType.HAND))
+    assert len(player.hand) == 1
+    demon = put(engine, player, "purple_02_01_04_00", AreaType.HAND)
+    engine.summon_from_hand(player, demon)
+    engine.triggers.resolve_all()
+    assert len(player.hand) == 2
+
+
+@pytest.mark.parametrize("mana,draws", [("purple_00_00_04_02", 1), ("purple_00_00_03_03", 0)])
+def test_shikitsuru_checks_only_friendly_base_races_after_payment(mana, draws):
+    engine, player, opponent = game()
+    put(engine, player, mana, AreaType.BASE)
+    put(engine, player, "colorless_00_00_04_03", AreaType.BASE)
+    put(engine, player, "purple_01_01_04_01", AreaType.FIELD)
+    put(engine, opponent, "purple_01_01_04_00", AreaType.BASE)
+    put(engine, player, "purple_01_01_04_01", AreaType.DECK)
+    engine.play_card(put(engine, player, "purple_02_01_04_01", AreaType.HAND))
+    assert len(player.hand) == draws
+
+
 def test_pc04_reduction_counts_own_field_instances_and_preserves_colored_cost():
     engine, player, opponent = game()
     hand = put(engine, player, "red_09_01_04_02", AreaType.HAND)
@@ -739,6 +770,63 @@ def test_granim_announces_chain_separately_from_resurge_grant(mana_id, chain):
         assert "抽一张牌" in events[0]["effectTextZh"]
     assert "［再起］を付与" in events[-1]["effectTextJp"]
     assert (drawn in owner.hand) is chain
+
+
+def test_igua_buggy_retreat_announces_only_the_rested_movement():
+    from tests.test_public_base_rules import choose_kind, lab
+
+    session, owner = lab("white_01_01_04_01", zone="field", base_count=2)
+    buggy = next(card for card in owner.field if card.card.id == "white_01_01_04_01")
+    owner.movement_right_count = 1
+    session._prompt_main_action()
+    dto = choose_kind(session, "move_card", iid=buggy.iid, direction="field_to_base")
+    assert buggy in owner.base and buggy.rested
+    event, = [event for event in dto["animationEvents"] if event["type"] == "effect"]
+    assert "疲劳" in event["effectTextZh"] and "对手回合" not in event["effectTextZh"]
+    assert "Rest State" in event["effectTextEn"] and "Opponent" not in event["effectTextEn"]
+    assert "レスト状態" in event["effectTextJp"] and "相手のターン" not in event["effectTextJp"]
+
+
+def test_retreat_and_passive_clauses_keep_separate_hints():
+    session = GameSession(seed=907, mode="god")
+    owner = session.engine.state.players[0]
+    mask = put(session.engine, owner, "colorless_01_01_EX04_00", AreaType.BASE)
+    effects = {e.official_timing: session._effect_text_fields(mask, e) for e in mask.card.effects}
+    passive, retreat = effects["常時"], effects["後退時"]
+    assert "疲劳" in passive["effectTextZh"] and "抽" not in passive["effectTextZh"]
+    assert "抽" in retreat["effectTextZh"] and "疲劳" not in retreat["effectTextZh"]
+    assert "Rest State" in passive["effectTextEn"] and "draw" not in passive["effectTextEn"]
+    assert "draw" in retreat["effectTextEn"] and "Rest State" not in retreat["effectTextEn"]
+
+    # Both printed paragraphs on this card have the same passive heading.
+    red = put(session.engine, owner, "red_01_01_04_00", AreaType.BASE)
+    move = next(e for e in red.card.effects if e.timing is EffectTiming.MOVE_TO_BASE)
+    fields = session._effect_text_fields(red, move)
+    assert "疲劳" in fields["effectTextZh"] and "BP+100" not in fields["effectTextZh"]
+
+
+def test_multiple_callbacks_can_share_the_same_printed_paragraph():
+    session = GameSession(seed=908, mode="god")
+    owner = session.engine.state.players[0]
+    source = put(session.engine, owner, "red_06_02_02c_00", AreaType.FIELD)
+    for effect in source.card.effects:
+        fields = session._effect_text_fields(source, effect)
+        assert "抽" in fields["effectTextZh"] and "破坏" not in fields["effectTextZh"]
+        assert "draw one card" in fields["effectTextEn"]
+
+
+def test_summoner_beast_does_not_repeat_summon_text_on_evolution():
+    session = GameSession(seed=909, mode="god")
+    owner = session.engine.state.players[0]
+    beast = put(session.engine, owner, "purple_05_01_03_03", AreaType.FIELD)
+    effects = {e.official_timing: session._effect_text_fields(beast, e) for e in beast.card.effects}
+    assert not effects["進化"]
+    assert "破坏" in effects["召喚時"]["effectTextZh"]
+    assert "BP+100" not in effects["召喚時"]["effectTextZh"]
+    assert "BP+100" in effects["常時"]["effectTextZh"]
+    assert "进化" not in effects["常時"]["effectTextZh"]
+    assert "Whenever" in effects["常時"]["effectTextEn"]
+    assert "Evolve" not in effects["常時"]["effectTextEn"]
 
 
 def test_pc04_printed_races_are_used_in_rules_and_catalog():

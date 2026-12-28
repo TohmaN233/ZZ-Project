@@ -3144,16 +3144,12 @@ function closeCodemanReplayView() {
   showHome();
 }
 
-function featuredDeckName(deck) {
-  return localizedName(cardById(deck.featuredCardId), deck.name);
-}
-
 function launchDeckEntries() {
   return [
     ...((catalog.defaultDecks || []).map((deck) => ({
       key: `template:${deck.id}`,
       source: t("featuredDecks"),
-      deck: { ...deck, name: featuredDeckName(deck) },
+      deck,
     }))),
     ...(savedDecks || []).map((deck) => ({
       key: `saved:${deck.id}`,
@@ -4754,8 +4750,8 @@ function cardEffectText(card) {
 
 function localizedTriggeredEffectText(event, card) {
   const lang = currentLanguage();
-  if (lang === "zh") return (event && event.effectTextZh) || cardEffectText(card) || (event && event.effectText) || "";
-  if (lang === "en") return (event && event.effectTextEn) || cardEffectText(card) || (event && event.effectText) || "";
+  if (lang === "zh") return (event && (event.effectTextZh || event.effectText)) || cardEffectText(card) || "";
+  if (lang === "en") return (event && (event.effectTextEn || event.effectText)) || cardEffectText(card) || "";
   return (event && (event.effectTextJp || event.effectText)) || cardEffectText(card) || "";
 }
 
@@ -5717,7 +5713,7 @@ function renderEffectTriggerOverlay(event) {
         </div>
         <div class="effect-trigger-copy">
           <b>${esc(name)}</b>
-          <span>${multiline(text)}</span>
+          <span>${esc(normalizeLineBreaks(text))}</span>
         </div>
       </div>
     </div>
@@ -7931,7 +7927,7 @@ function renderSavedDeckManager() {
           <div class="deck-launch-grid deck-manager-grid">
             ${catalog.defaultDecks.map((deck) => `
               <article class="saved-deck-card">
-                <strong>${esc(featuredDeckName(deck))}</strong>
+                <strong>${esc(deck.name)}</strong>
                 <div class="saved-deck-forces">${deck.forces.map((id) => `<span>${esc(forceTitle(forceById(id) || { id }))}</span>`).join("")}</div>
                 <button data-edit-template="${esc(deck.id)}">${esc(t("editDeckCopy"))}</button>
               </article>
@@ -8381,7 +8377,7 @@ function renderSettingsPage(error = null) {
           </article>
         </div>
         <details class="game-credits">
-          <summary>${esc(t("creditsTitle"))} · ZZ V1.0</summary>
+          <summary>${esc(t("creditsTitle"))} · ZZ V1.0.1</summary>
           <p>${esc(t("creditsLead"))} · <strong>TohmaN233</strong></p>
           <p>${esc(t("creditsThanks"))}</p>
           <p>Three.js / GLTFLoader · Effekseer · Electron · 7-Zip · ygo-agent</p>
@@ -9287,7 +9283,8 @@ function battleSfxUrl(id) {
 function voicePilotId(side) {
   const player = findPlayerBySide(side);
   if (!player) return null;
-  return duelPilot(player, player === state.players.opponent)?.id || player.profile?.codemanId;
+  const pilot = duelPilot(player, player === state.players.opponent);
+  return ZZVoice.pilotKey(pilot) || player.profile?.codemanId;
 }
 
 function syncBattleVoice(live) {
@@ -9326,7 +9323,8 @@ function playBattleSfx(event) {
   if (!event || event.type === "status_applied") return;
   const voice = globalThis.ZZVoice;
   const reaction = voice && appView === "duel" && !replayReadonlyMode && !document.hidden
-    ? voice.reaction(event) : null;
+    ? voice.reaction(event, state?.humanSide || state?.players?.human?.side,
+        pendingVisualState?.state?.logEvents || state?.logEvents) : null;
   const speaker = reaction && voicePilotId(reaction[0]);
   const speak = speaker ? () => voice.speak(speaker, reaction[1]) : null;
   // Use the existing contact callback for damage, including reduced motion.
@@ -10216,7 +10214,7 @@ app.addEventListener("click", async (event) => {
   const editTemplate = event.target.closest("[data-edit-template]");
   if (editTemplate) {
     const deck = catalog.defaultDecks.find((item) => item.id === editTemplate.dataset.editTemplate);
-    if (deck) startDeckBuilder({ ...deck, id: null, name: featuredDeckName(deck) });
+    if (deck) startDeckBuilder({ ...deck, id: null });
     return;
   }
   const startSaved = event.target.closest("[data-start-saved]");

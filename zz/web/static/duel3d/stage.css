@@ -41,6 +41,20 @@
   gap:clamp(6px,1.1vh,12px);padding:clamp(10px,1.2vw,22px);
   grid-template-rows:minmax(52px,.44fr) minmax(105px,1fr) minmax(105px,1.05fr) minmax(52px,.48fr);
 }
+/* Each mat spans its owner's field and Base, including the gap between them. */
+.zz-live .arena::before,.zz-live .arena::after {
+  grid-column:1 / -1;
+  inset:0;
+  height:auto;
+  opacity:1;
+  filter:none;
+  transform:none;
+  border-radius:9px;
+  background:var(--mat) center / contain no-repeat,
+    linear-gradient(#071624c9,#071624c9),var(--mat) center / cover no-repeat;
+}
+.zz-live .arena::before {grid-row:1 / 3;--mat:var(--opponent-playmat)}
+.zz-live .arena::after {grid-row:3 / 5;--mat:var(--human-playmat)}
 .zz-live .zone-band {
   --hue:117,225,255;
   --trim:rgb(var(--hue));
@@ -48,16 +62,14 @@
   grid-template-columns:clamp(66px,5.5vw,96px) minmax(0,1fr);
   border:1px solid rgba(var(--hue),.8);
   box-shadow:inset 0 0 0 3px #071a2bca,inset 0 0 0 4px rgba(var(--hue),.36),inset 0 0 25px rgba(var(--hue),.2),0 0 6px #081420;
-  --mat:var(--human-playmat,none);
   --veil:linear-gradient(112deg,#062844e8,#338cbe56 45%,#15283966 70%,#0a2d48c9);
   background: url("./frame.svg") center / 100% 100% no-repeat,
     radial-gradient(ellipse at 44% 44%,#dbf9ff11,transparent 60%,#04091b9c),
     linear-gradient(167deg,#d1f0ff1f,transparent 32% 60%,#b7daff10 65%,transparent 70%),
-    var(--veil),var(--mat) center 48% / cover;
+    var(--veil);
 }
 .zz-live .battlefield.opponent {
   --hue:255,206,126;
-  --mat:var(--opponent-playmat,none);
   --veil:linear-gradient(112deg,#40212bef,#b77b3b5c 41%,#64432b69 70%,#502831c9);
 }
 .zz-live .base-lane {
@@ -65,7 +77,7 @@
   background:
     linear-gradient(90deg,#030a15a0,transparent 18% 82%,#030a15a0),
     repeating-linear-gradient(90deg,transparent 0 9.86%,#aacfe622 9.86% 10%),
-    linear-gradient(180deg,#050d15 0%,#182d3d 14%,#192b39 75%,#0d1926 96%,#456270);
+    linear-gradient(180deg,#050d15aa 0%,#182d3d66 14%,#192b3966 75%,#0d1926a8 96%,#456270);
   box-shadow:inset 0 0 0 3px #0a1824,inset 0 -4px 14px #0c131f,0 2px 2px #91aec6;
 }
 .zz-live .battlefield::before,.zz-live .battlefield::after {
@@ -287,7 +299,6 @@
 .zz-live .cockpit .deck-pile {transform:none}
 .zz-live .deck-pile-art {width:53%}
 .zz-live .cockpit .deck-pile-count {padding:0}
-.zz-live .arena::before,.zz-live .arena::after {display:none}
 .zz-live .battlefield .card:has(.card-field-stats) .card-overlay {bottom:23px;padding:10px 4px 3px;justify-content:center}
 .zz-live .battlefield .card-field-stats {background:#020813d9;bottom:0;left:0;right:0;padding:2px 3px;}
 .zz-live .battlefield .card-field-stats span {padding:1px 3px;font-variant-numeric:tabular-nums;white-space:nowrap}

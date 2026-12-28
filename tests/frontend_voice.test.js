@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const dir = path.resolve(__dirname, "../zz/web/static/duel3d");
-const { create, reaction, suggestion, idleMs } = require(path.join(dir, "voices.js"));
+const { create, reaction, suggestion, pilotKey, idleMs } = require(path.join(dir, "voices.js"));
 require(path.join(dir, "voice-bank.js"));
 const bank = globalThis.ZZVoiceBank;
 const charlotte = "codeman_09_charlotte_seems";
@@ -41,13 +41,57 @@ test("all installed reactions have alternate local takes, both entry points load
       referenced.add(name + ".mp3");
     }
   }
-  assert.equal(Object.keys(bank).length,20);
+  assert.equal(Object.keys(bank).length,21);
   assert.ok(Object.values(bank.guest_kirito).flat().every(name=>name.startsWith("KIRITO_")));
   assert.equal(bank.guest_asuna,undefined);
   assert.deepEqual(new Set(fs.readdirSync(path.join(dir,"voices")).filter(f=>f.endsWith(".mp3"))), referenced);
   for (const page of ["duel","index"]) {
     const markup = fs.readFileSync(path.resolve(dir,"..",page+".html"),"utf8");
     assert.match(markup,/voice-bank\.js[\s\S]*voices\.js[\s\S]*app\.js/);
+  }
+});
+
+test("only Wrec100 uses the boy's takes, including advice and result lines",()=>{
+  const id = "codeman_16_rowill_devira_lewill_devira";
+  const male = new Set(Object.values(bank.Wrec100).flat());
+  assert.equal(pilotKey({id,model:"Wrec100"}),"Wrec100");
+  for (const model of ["Wrec000","Wrec001","Wrec200","Wrec300","Wrec400",undefined]) {
+    assert.equal(pilotKey({id,model}),id);
+  }
+  for (const name of Object.values(bank[id]).flat()) assert.ok(!male.has(name),name);
+  for (const name of ["WREC_100","WREC_101","WREC_105","WREC_110"]) assert.ok(male.has(name));
+});
+
+test("play once at cast start, not on a pass, hidden move, or cast cleanup",()=>{
+  const cast={type:"zone_move",side:"P2",fromArea:"hand",toArea:"resolving",cause:"cast_start",card:{type:"magic"}};
+  assert.deepEqual(reaction(cast),["P2","magic"]);
+  assert.equal(reaction({...cast,card:{faceDown:true}}),null);
+  assert.equal(reaction({...cast,fromArea:"resolving",toArea:"trash"}),null);
+  assert.equal(reaction({type:"phase",phase:"flash",side:"P2"}),null);
+  const base={type:"zone_move",side:"P1",fromArea:"hand",toArea:"base",card:{type:"b_minion"}};
+  assert.deepEqual(reaction(base),["P1","base"]);
+  assert.deepEqual(reaction({...base,fromArea:"removed",card:{type:"mana_token"}}),["P1","base"]);
+  assert.equal(reaction({...base,fromArea:"field"}),null);
+  const main={type:"phase",phase:"main",side:"P2"};
+  const mana={type:"action",actorSide:"P2",actionKind:"place_colorless_mana"};
+  assert.deepEqual(reaction(main,"P1",[mana]),["P2","base"]);
+  for(const actionKind of ["skip_mana","play_to_base"]) {
+    assert.equal(reaction(main,"P1",[mana,{...mana,actionKind}]),null);
+  }
+});
+
+test("result belongs to the local side and interrupts the last battle line",()=>{
+  const result={type:"game_result",winnerSide:"P2"};
+  assert.deepEqual(reaction(result,"P2"),["P2","win"]);
+  assert.deepEqual(reaction(result,"P1"),["P1","lose"]);
+  assert.equal(reaction({...result,winnerSide:null},"P1"),null);
+  for(const [id,group] of Object.entries(bank)) {
+    const {voice,clips}=rig();
+    for (const cue of ["magic","base","win","lose"]) {
+      voice.speak(id,cue);
+      assert.ok(group[cue].includes(clips.at(-1).name),id+" "+cue);
+    }
+    assert.notEqual(clips.at(-1).name,clips.at(-2).name);
   }
 });
 

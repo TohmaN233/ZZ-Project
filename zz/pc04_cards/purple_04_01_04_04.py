@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from zz.effects import EffectSpec, EffectTiming
-from zz.enums import AreaType, CardType, Color
+from zz.enums import AreaType, Color
 from zz.model import CardInstance, Context
 from zz.pc01 import _card_from_row
 
@@ -35,7 +35,6 @@ def _has_purple_evoker_mana(source: CardInstance, state: Any) -> bool:
         raise RuntimeError(f"{CARD_ID} requires an Engine")
     return any(
         mana.area is AreaType.BASE
-        and mana.card.type is CardType.B_MINION
         and "エヴォーカー" in mana.card.race_jp.split("|")
         and engine._mana_color_of(mana) is Color.PURPLE
         for mana in source.owner.base

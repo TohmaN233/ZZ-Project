@@ -1,6 +1,6 @@
 {
   "kind": "zz_public_release_manifest_v2",
-  "releaseVersion": "1.0.0",
+  "releaseVersion": "1.0.1",
   "sourceWorkspace": "clean_runtime_release_v2",
   "currentCardPacks": [
     "basic",
@@ -34,35 +34,35 @@
     }
   ],
   "windowsInstaller": {
-    "filename": "ZZ-Project-v1.0.0-Windows-Setup.exe",
+    "filename": "ZZ-Project-v1.0.1-Windows-Setup.exe",
     "contains": [
       "Electron desktop client",
       "frozen Python web server with EX03, PC04 FORBIDDEN and EX04 KAMEN RIDER card content",
       "first-launch asset downloader and bundled 7-Zip",
       "updated full-card-pool High-difficulty AI and public runtime models",
-      "86 playable 3D outfits with previews, 354 voice clips, 8 original decks and 11 featured decks"
+      "86 playable 3D outfits with previews, 423 voice clips, 8 original decks and 12 featured decks"
     ],
     "sampleDecks": "read-only default samples under resources/default-decks; saved decks under installation-root data/decks; previous per-user decks are migrated without overwriting",
     "privateData": "data/codeman_ai, ai_challenges, training traces, and local training actors are excluded",
     "training": "source package only; optional CUDA/PyTorch training dependencies are not bundled",
     "asserts": "external sibling directory next to ZZ-Project.exe",
-    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.0/ZZ-Project-v1.0.0-Windows-Setup.exe",
-    "bytes": 595210103,
-    "sha256": "43A4B9DE9759E35D5CAA2A2C80B307E983BEE982F3934BD3120F7BE44474E9E4"
+    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.1/ZZ-Project-v1.0.1-Windows-Setup.exe",
+    "bytes": 598429075,
+    "sha256": "74A9B796CC6BB1DB2F1A8462C34E3124F3CF652261C6D766A4E08116AF79A9DF"
   },
   "linuxBundle": {
-    "filename": "ZZ-Project-v1.0.0-Linux.tar.gz",
+    "filename": "ZZ-Project-v1.0.1-Linux.tar.gz",
     "contains": [
       "portable Linux source/runtime bundle",
       "launch-electron.sh with private runtime bootstrap",
-      "86 playable 3D outfits with previews, 354 voice clips, 8 original decks and 11 featured decks"
+      "86 playable 3D outfits with previews, 423 voice clips, 8 original decks and 12 featured decks"
     ],
     "firstLaunch": "extract and run ./launch-electron.sh; Node.js, Electron and Python runtime are prepared in the user cache",
     "asserts": "external asserts directory at the bundle root",
     "training": "source package only; optional CUDA/PyTorch training dependencies are not bundled",
-    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.0/ZZ-Project-v1.0.0-Linux.tar.gz",
-    "bytes": 248076450,
-    "sha256": "2B87DEFADC918DDBBCF3757E0A7ED2978EC23B76D311DEF75FA52AA2E18B3AF7"
+    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.1/ZZ-Project-v1.0.1-Linux.tar.gz",
+    "bytes": 249687745,
+    "sha256": "6680A8095D1C2249A297A67DFA39CF1D45EEC610C8FC656B6E67CC2F258B6622"
   },
   "externalAssetPack": {
     "archive": "asserts.7z",
@@ -132,30 +132,30 @@
   ],
   "releaseStatus": "published",
   "sourcePackage": {
-    "filename": "ZZ-Project-v1.0.0-source.zip",
+    "filename": "ZZ-Project-v1.0.1-source.zip",
     "contains": [
       "current product source, build tools and deployment examples",
       "focused tests and PC02R, EX02C, PC03 and EX04 semantic scenarios",
       "public runtime models",
-      "86 playable 3D outfits with previews, 354 voice clips, 8 original decks and 11 featured decks"
+      "86 playable 3D outfits with previews, 423 voice clips, 8 original decks and 12 featured decks"
     ],
-    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.0/ZZ-Project-v1.0.0-source.zip",
-    "bytes": 250212954,
-    "sha256": "5923D94F0C7577E16781B5B8907C9955EB1D0F8ACBA2C70FB4D504A10551714C"
+    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.1/ZZ-Project-v1.0.1-source.zip",
+    "bytes": 251836293,
+    "sha256": "8E2A66316CF6D6AD3813FF4875F299F677ED450B34331AC9F47E5ADED0E43580"
   },
   "multiplayerServer": {
-    "filename": "ZZ-Multiplayer-v1.0.0.tar.gz",
+    "filename": "ZZ-Multiplayer-v1.0.1.tar.gz",
     "contains": [
       "authoritative multiplayer server with EX03, PC04 FORBIDDEN and EX04 KAMEN RIDER card content",
       "public card data, translations, rules and deployment examples"
     ],
     "excluded": "desktop UI, media assets, AI model files and private training data",
-    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.0/ZZ-Multiplayer-v1.0.0.tar.gz",
-    "bytes": 982663,
-    "sha256": "048F4434665B9ED4ACA92F62B898BBB2E1724D62A0FB6511BACA37AC267BD81C"
+    "downloadUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.1/ZZ-Multiplayer-v1.0.1.tar.gz",
+    "bytes": 984493,
+    "sha256": "FE85AFCFA33FE95E505C4BE3364CAEEA4D3EC3C23E83C008E71D65CD3774FE1A"
   },
   "artifactIntegrity": "SHA256SUMS.txt distributed beside the release artifacts",
-  "releasePage": "https://github.com/TohmaN233/ZZ-Project/releases/tag/v1.0.0",
-  "checksumUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.0/SHA256SUMS.txt",
-  "releaseSummary": "V1.0 updates the High AI and battle interface, adds 3D outfits, character voices and four multiplayer formats, and introduces all 68 EX04 KAMEN RIDER cards."
+  "releasePage": "https://github.com/TohmaN233/ZZ-Project/releases/tag/v1.0.1",
+  "checksumUrl": "https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.1/SHA256SUMS.txt",
+  "releaseSummary": "V1.0.1 fixes effect prompts and mana race checks, adjusts playmats and character voices, and offers 12 featured decks."
 }

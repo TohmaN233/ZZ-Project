@@ -15,8 +15,7 @@ def _yellow_evoker_mana_count(owner: Any, engine: Any) -> int:
     return sum(
         1
         for mana in owner.base
-        if mana.card.type is CardType.B_MINION
-        and "エヴォーカー" in mana.card.race_jp.split("|")
+        if "エヴォーカー" in mana.card.race_jp.split("|")
         and engine._mana_color_of(mana) is Color.YELLOW
     )
 

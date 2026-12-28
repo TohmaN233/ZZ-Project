@@ -14,9 +14,9 @@
 
 ## 安装
 
-V1.0 更新了高难度 AI 和对战界面，加入 3D 换装、角色语音、四档联机卡池及 EX04 假面骑士的 68 张卡。
+V1.0.1 修正了多段效果提示和费用区种族判定，调整了卡垫与角色语音，并将精选卡组扩充到 12 套。
 
-[Windows 安装包](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.0/ZZ-Project-v1.0.0-Windows-Setup.exe) · [Linux 便携包](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.0/ZZ-Project-v1.0.0-Linux.tar.gz) · [源码包](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.0/ZZ-Project-v1.0.0-source.zip) · [自建联机服务器](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.0/ZZ-Multiplayer-v1.0.0.tar.gz) · [SHA256 校验清单](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.0/SHA256SUMS.txt)
+[Windows 安装包](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.1/ZZ-Project-v1.0.1-Windows-Setup.exe) · [Linux 便携包](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.1/ZZ-Project-v1.0.1-Linux.tar.gz) · [源码包](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.1/ZZ-Project-v1.0.1-source.zip) · [自建联机服务器](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.1/ZZ-Multiplayer-v1.0.1.tar.gz) · [SHA256 校验清单](https://github.com/TohmaN233/ZZ-Project/releases/download/v1.0.1/SHA256SUMS.txt)
 
 Windows 玩家使用安装包，Linux 玩家使用便携包；macOS 玩家和开发者使用源码包。完整步骤见[安装说明](INSTALL.md)。
 

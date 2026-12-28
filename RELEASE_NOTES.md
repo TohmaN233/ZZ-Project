@@ -1,3 +1,26 @@
+# V1.0.1 — Battle prompts, voices and featured decks
+
+## 简体中文
+
+- 修复移动到 Base、同名多段效果与进化提示串段的问题。敷鹤可以识别移动到费用区的 BS 随从，相关种族判定也已修正。
+- 调整卡垫显示范围。拉维尔按服装区分男女声，补充灵动、放置和胜负语音。客户端共收录 423 条语音。
+- 精选卡组增至 12 套，新增纯紫 BS，更新白、红、蓝召唤兽构筑，保留原有 8 套基础卡组。
+- 联机双方及自建服务器请一同升级到 v1.0.1。
+
+## 日本語
+
+- ベース移動時や進化時に別の効果が表示される問題を修正しました。シキツルはベースに移動した BS ミニオンもマナとして認識します。
+- プレイマットの表示範囲を調整しました。衣装に応じた男女ボイスの切り替えと、フラッシュ、配置、勝敗のボイスを追加しました。全423音声を収録しています。
+- 紫単 BS を追加し、おすすめデッキは全12種になりました。白・赤・青の召喚獣デッキも更新しました。従来の8デッキは引き続き使えます。
+- オンライン対戦では両プレイヤーと自前のサーバーを v1.0.1 に更新してください。
+
+## English
+
+- Fixed incorrect effect prompts for retreats, evolution and cards with multiple abilities sharing a timing. Shikitsuru now counts BS minions moved to the base as mana.
+- Adjusted playmat coverage and separated male and female voice lines by outfit. Added Flash, placement, victory and defeat lines for a total of 423 clips.
+- Added Mono Purple BS and revised the White, Red and Blue Summoner lists. Choose from 12 featured decks alongside the original 8 decks.
+- Both players and self-hosted servers should update to v1.0.1.
+
 # V1.0 — High AI · 3D Codeman · EX04 KAMEN RIDER
 
 ## 简体中文

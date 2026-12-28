@@ -3,16 +3,35 @@
   "use strict";
   const idleMs = 20000, storageKey = "zz.duel.voiceVolume";
 
-  function reaction(event) {
+  function pilotKey(pilot) {
+    return pilot?.model === "Wrec100" ? "Wrec100" : pilot?.id;
+  }
+
+  function reaction(event, localSide, logEvents) {
     if (!event) return null;
+    if (event.type === "game_result" && localSide && event.winnerSide) {
+      return [localSide, event.winnerSide === localSide ? "win" : "lose"];
+    }
+    // Manual colorless placement advances directly to Main without a zone move.
+    if (event.type === "phase" && event.phase === "main") {
+      const action = logEvents?.findLast(row => row?.type === "action" && row.actorSide === event.side);
+      if (action?.actionKind === "place_colorless_mana") return [event.side, "base"];
+    }
     if (event.type === "attack") return [event.side, "attack"];
     if (event.type === "block") return [event.blocker?.ownerSide || event.targetSide, "guard"];
     if (event.type === "damage" && event.amount > 0) {
       if (event.targetKind === "player") return [event.side, "hit"];
       if (event.targetKind === "force") return [event.side, "force"];
     }
-    if (event.type === "zone_move" && event.fromArea === "hand" && event.toArea === "field" && !event.card?.faceDown) {
-      return [event.side, "play"];
+    if (event.type === "zone_move" && !event.card?.faceDown) {
+      if (event.fromArea === "hand") {
+        if (event.toArea === "field") return [event.side, "play"];
+        if (event.toArea === "resolving" && event.cause === "cast_start") return [event.side, "magic"];
+        if (event.toArea === "base" && event.card?.type === "b_minion") return [event.side, "base"];
+      }
+      if (event.fromArea === "removed" && event.toArea === "base" && event.card?.type === "mana_token") {
+        return [event.side, "base"];
+      }
     }
     return null;
   }
@@ -47,7 +66,7 @@
 
   function create(bank, env = root) {
     const bags = new Map(), lastClips = new Map();
-    let playing = null, pending = null, timer = null, volume = 78, lastPlay = -Infinity;
+    let playing = null, pending = null, timer = null, volume = 78;
     try {
       const saved = env.localStorage.getItem(storageKey);
       if (saved !== null && Number.isFinite(+saved)) volume = Math.max(0, Math.min(100, +saved));
@@ -84,14 +103,11 @@
         (cue === "suggestAttack" ? group.attack : cue === "suggestReturnBase" ? group.suggestBase : null);
       const lines = specific || (advice ? group.advice : cue === "force" ? group.hit : null);
       if (!lines?.length) return;
-      const now = env.performance.now();
-      if ((cue === "play" && (playing || now - lastPlay < 3000)) ||
-          (cue === "think" && playing)) return;
+      if (playing && (cue === "think" || cue === "play" || (cue === "base" && playing.cue === "base"))) return;
       const clip = choose(id, lines);
       try {
         const audio = new env.Audio("/static/duel3d/voices/" + encodeURIComponent(clip) + ".mp3");
         silence();
-        if (cue === "play") lastPlay = now;
         playing = {audio, cue, advice};
         const done = () => { if (playing?.audio === audio) playing = null; };
         audio.onended = audio.onerror = done;
@@ -129,7 +145,6 @@
     }
     function reset() {
       pending = null;
-      lastPlay = -Infinity;
       arm();
       silence();
     }
@@ -147,11 +162,11 @@
   }
 
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = {create, reaction, suggestion, idleMs};
+    module.exports = {create, reaction, suggestion, pilotKey, idleMs};
     return;
   }
   const voice = create(root.ZZVoiceBank || {});
-  root.ZZVoice = Object.assign(voice, {reaction, suggestion});
+  root.ZZVoice = Object.assign(voice, {reaction, suggestion, pilotKey});
   for (const type of ["pointerdown", "keydown", "wheel", "touchstart"]) {
     document.addEventListener(type, voice.input, {passive:true, capture:true});
   }

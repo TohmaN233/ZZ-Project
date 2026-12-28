@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from zz.effects import EffectSpec, EffectTiming, build_effect
-from zz.enums import AreaType, CardType, Color
+from zz.enums import AreaType, Color
 from zz.model import CardInstance, Context
 from zz.pc01 import _card_from_row
 
@@ -16,8 +16,7 @@ def _yellow_evoker_mana_count(owner: Any, engine: Any) -> int:
     return sum(
         1
         for mana in owner.base
-        if mana.card.type is CardType.B_MINION
-        and "エヴォーカー" in mana.card.race_jp.split("|")
+        if "エヴォーカー" in mana.card.race_jp.split("|")
         and engine._mana_color_of(mana) is Color.YELLOW
     )
 

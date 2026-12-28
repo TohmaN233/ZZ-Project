@@ -1103,13 +1103,22 @@ class GameSession:
         self._queue_animation_event(event)
 
     def _effect_text_segments(self, text: str) -> list[tuple[tuple[str, ...], str]]:
-        lines = (text or "").splitlines()
+        # Some translated headings wrap mid-word or contain literal line breaks.
+        text = (text or "").replace("\\n", "\n")
+        text = re.sub(r"(?<=\.)[ \t]+(?=\[(?:Main|Passive|When Blessed)\])", "\n", text)
+        text = text.replace("。«ベース»", "。\n《ベース》\n")
+        if text.startswith("“") and "”" not in text:
+            text = text[1:]
+        # Keep wrapped markers intact in the displayed source text. Only
+        # normalize their whitespace for comparison with timing names.
+        lines = re.split(r"\r?\n(?![^\n【】\[\]]*[\]】])", text)
         segments: list[tuple[tuple[str, ...], list[str]]] = []
         current_markers: tuple[str, ...] = ()
         current_lines: list[str] = []
         marker_pattern = re.compile(r"【([^】]+)】|［([^］]+)］|\[([^\]]+)\]")
         timing_markers = {
             "常時", "常时", "Passive", "自分のターン", "相手のターン",
+            "Evolve",
             "自己回合", "对手回合", "On Your Turn", "On Opponent's Turn", "On Your Opponent's Turn",
         }
         for timing, label in TIMING_LABELS.items():
@@ -1117,7 +1126,10 @@ class GameSession:
         timing_markers = {marker.casefold() for marker in timing_markers}
         quote_closers: list[str] = []
         grant_body = False
-        quote_pairs = {"「": "」", "『": "』", "“": "”", '"': '"'}
+        quote_pairs = {"「": "」", "『": "』", "“": "”"}
+        # A mistranscribed list of quoted names can otherwise swallow the next heading.
+        if text.count('"') % 2 == 0:
+            quote_pairs['"'] = '"'
         zone_only = re.compile(r"^(?:《[^》]+》|<[^>]+>)$")
         pending_zone_lines: list[str] = []
         for line in lines:
@@ -1129,12 +1141,15 @@ class GameSession:
                 continue
             # Only a top-level heading opens a clause. Bracketed keywords in
             # its body and quoted timings in granted abilities stay with it.
-            heading = re.sub(r"^(?:《[^》]+》|<[^>]+>)\s*", "", stripped)
+            heading = re.sub(r"^(?:《[^》]+》|[/«<]*<[^>]+>|:)\s*", "", stripped)
+            if re.match(r"^(?:進化|进化|Evolve|Evoive)[:：]", heading):
+                heading = "[Evolve] " + heading
             raw_markers: list[str] = []
             if not quote_closers and not grant_body:
                 position = 0
                 while match := marker_pattern.match(heading, position):
-                    raw_markers.append(next(part for part in match.groups() if part))
+                    marker = next(part for part in match.groups() if part)
+                    raw_markers.append(marker.replace("\n", " " if match.group(3) else ""))
                     position = match.end()
                     separator = re.match(r"\s*(?:[&＆/／]\s*)?", heading[position:])
                     position += separator.end()
@@ -1190,6 +1205,7 @@ class GameSession:
         # Match semantic timing in each language. Keyword/Boost prefaces can
         # shift paragraph indexes, so indexes are not translation identities.
         aliases = {
+            "常時": ("常时", "Passive", "Constant"),
             "召喚時": ("召唤时", "When Summoned"),
             "配置時": ("配置时", "When Placed"),
             "メイン": ("主要", "主阶段", "Main"),
@@ -1203,7 +1219,7 @@ class GameSession:
             "フォース破壊時": ("Force破坏时", "When a Force Is Destroyed"),
             "バトル勝利時": ("战斗胜利时", "When Winning a Battle"),
             "フィールドに出る": ("进入场地时", "When Entering the Field"),
-            "加護時": ("加护时", "When Boosted"),
+            "加護時": ("加护时", "When Boosted", "When Blessed"),
             "変形時": ("变形时", "When Transformed"),
             "変身時": ("变身时", "When Morphed"),
             "フォースレスト時": ("Force横置时", "When Force Rested"),
@@ -1236,7 +1252,9 @@ class GameSession:
         timing = getattr(effect, "timing", getattr(effect, "when", None))
         continuous_markers = {"常時", "自分のターン", "相手のターン"}
         timing_label = getattr(effect, "official_timing", None) or TIMING_LABELS.get(timing)
-        if timing is EffectTiming.CONTINUOUS:
+        # Evolution already has its own animation. Its ON_SUMMON listener
+        # must not announce the beast's unrelated summon ability again.
+        if timing is EffectTiming.CONTINUOUS or timing_label == "進化":
             return None, None
         official_effect = getattr(effect, "official_effect", None)
         official_condition = getattr(effect, "official_condition", None)
@@ -1249,17 +1267,20 @@ class GameSession:
         wanted = self._effect_marker_candidates(timing, timing_label)
         wanted.update(self._effect_marker_candidates(None, official_condition))
         wanted_lower = {marker.casefold() for marker in wanted}
+        printed = {m.casefold() for m in self._effect_marker_candidates(None, timing_label)}
 
         def _norm_clause_text(text: str | None) -> str:
             return re.sub(r"[\s。．、,.\u3000]+", "", text or "").casefold()
 
         def _matching_segments(text_block: str) -> list[tuple[int, tuple[str, ...], str]]:
             parsed = self._effect_text_segments(text_block)
-            return [
+            matches = [
                 (index, markers, segment)
                 for index, (markers, segment) in enumerate(parsed)
                 if wanted_lower.intersection(marker.casefold() for marker in markers)
             ]
+            # Prefer the printed heading over the generic engine event.
+            return [row for row in matches if printed.intersection(m.casefold() for m in row[1])] or matches
 
         def _text_match_ordinal(candidates: list[tuple[int, tuple[str, ...], str]]) -> int | None:
             norm_effect = _norm_clause_text(official_effect)
@@ -1277,7 +1298,15 @@ class GameSession:
                 if score > 0:
                     scored.append((score, pos))
             if not scored:
-                return None
+                # A callback can describe only part of a printed paragraph.
+                # Use an exact condition or action only if it identifies one
+                # paragraph unambiguously (two callbacks can share it).
+                parts = {_norm_clause_text(p) for p in re.split(r"[、。]", official_effect or "") if p.strip()}
+                positions = {
+                    pos for pos, (_, _, segment) in enumerate(candidates)
+                    if any(part and part in _norm_clause_text(segment) for part in parts)
+                }
+                return next(iter(positions)) if len(positions) == 1 else None
             max_score = max(score for score, _pos in scored)
             best = [pos for score, pos in scored if score == max_score]
             return best[0] if len(best) == 1 else None
@@ -1321,14 +1350,7 @@ class GameSession:
                 return None, None
             return segment, idx
 
-        segments = self._effect_text_segments(ability)
-        if not segments:
-            return ability, None
-        top_candidates = [
-            (index, markers, segment)
-            for index, (markers, segment) in enumerate(segments)
-            if wanted_lower.intersection(marker.casefold() for marker in markers)
-        ]
+        top_candidates = _matching_segments(ability)
         if top_candidates:
             return _pick_candidate(top_candidates)
         # A granted callback later resolves under the timing inside its quoted
@@ -1368,7 +1390,17 @@ class GameSession:
             if not ability:
                 continue
             text, _ = self._matched_effect_segment(ci, effect, ability)
-            texts[lang] = text or ability
+            if text:
+                texts[lang] = text
+                continue
+            translated = self._effect_text_segments(ability)
+            if jp_text == abilities["jp"] and len(translated) == 1:
+                texts[lang] = ability
+            elif len(translated) == 2 and not translated[0][0] and "Evolve" in translated[1][0]:
+                # Some beast translations omit the sole heading before Evolve.
+                original = self._effect_text_segments(abilities["jp"])
+                if len(original) == 2 and original[0][1] == jp_text and "Evolve" in original[1][0]:
+                    texts[lang] = translated[0][1]
         return texts
 
     def _effect_text_fields(self, ci: CardInstance, effect: Any, ctx: Context | None = None) -> dict[str, str]:

@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from zz.effects import EffectSpec, EffectTiming
-from zz.enums import AreaType, CardType
+from zz.enums import AreaType
 from zz.model import CardInstance, Context
 from zz.pc01 import _card_from_row
 
@@ -15,8 +15,7 @@ DRAW_MANA_RACES = frozenset(("BS", "カードバトラー"))
 
 def _eligible_base_race_mana(source: CardInstance) -> bool:
     return any(
-        mana.card.type is CardType.B_MINION
-        and bool(DRAW_MANA_RACES.intersection(mana.card.race_jp.split("|")))
+        not DRAW_MANA_RACES.isdisjoint(mana.card.race_jp.split("|"))
         for mana in source.owner.base
     )
 
